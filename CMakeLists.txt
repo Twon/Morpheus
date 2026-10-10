@@ -24,22 +24,6 @@ include(GNUInstallDirs)
 include(CMakeDependentOption)
 include(CMakePackageConfigHelpers)
 
-if(WIN32)
-    option(MORPHEUS_RENDER_SYSTEM_DIRECT_X12 "Build with support for the Dirext X 12 render system" ON)
-endif(WIN32)
-
-if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*")
-    option(MORPHEUS_RENDER_SYSTEM_METAL "Build with support for the Metal render system" ON)
-endif(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*")
-
-option(MORPHEUS_RENDER_SYSTEM_OPENGL4 "Build with support for the Open GL 4.0+ render system" ON)
-option(MORPHEUS_RENDER_SYSTEM_VULKAN "Build with support for the Vulkan render system" ON)
-cmake_dependent_option(MORPHEUS_LINK_WITH_MOLD "Enable the mold linker" ON "LINUX" OFF)
-cmake_dependent_option(MORPHEUS_CODE_COVERAGE "Enable code coverage" ON "\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"Clang\" OR \"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"GNU\"" OFF)
-cmake_dependent_option(MORPHEUS_INCLUDE_NATVIS "Enable inclusion of a natvis files for debugging" ON "\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"MSVC\"" OFF)
-
-set(BUILD_SHARED_LIBS NO)
-
 # Include necessary submodules
 list(APPEND CMAKE_MODULE_PATH
     ${CMAKE_BINARY_DIR}
@@ -88,6 +72,7 @@ cmake_dependent_option(MORPHEUS_LINK_WITH_MOLD "Enable the mold linker" ON "LINU
 cmake_dependent_option(MORPHEUS_CODE_COVERAGE "Enable code coverage" ON "\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"Clang\" OR \"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"GNU\"" OFF)
 cmake_dependent_option(MORPHEUS_INCLUDE_NATVIS "Enable inclusion of a natvis files for debugging" ON "\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"MSVC\"" OFF)
 cmake_dependent_option(MORPHEUS_USE_MODULES "Enable C++20 modules support" ON "MODULES_SUPPORTED" OFF)
+cmake_dependent_option(MORPHEUS_IMPORT_STD "Enable using the import std module" ON "MODULES_SUPPORTED" OFF)
 
 
 find_package(ClangTidy)
@@ -133,6 +118,19 @@ endif()
 
 if(APPLE)
     enable_language(OBJCXX)
+endif()
+
+    message(STATUS "Morpheus: MODULES_SUPPORTED = ${MODULES_SUPPORTED}")
+    message(STATUS "Morpheus: MORPHEUS_USE_MODULES = ${MORPHEUS_USE_MODULES}")
+    message(STATUS "Morpheus: MORPHEUS_IMPORT_STD = ${MORPHEUS_IMPORT_STD}")
+
+if(MORPHEUS_USE_MODULES OR MORPHEUS_IMPORT_STD)
+    set(CMAKE_CXX_SCAN_FOR_MODULES TRUE)
+endif()
+
+if(MORPHEUS_IMPORT_STD)
+    set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "f35a9ac6-8463-4d38-8eec-5d6008153e7d")
+    set(CMAKE_CXX_MODULE_STD TRUE)
 endif()
 
 add_subdirectory(libraries)

@@ -55,7 +55,9 @@ class Morpheus(ConanFile):
     no_copy_source = True
     options = {
         "build_docs": [True, False],
+        "cxx_modules": [True, False],
         "fPIC": [True, False],
+        "import_std": [True, False],
         "link_with_mold": [True, False],
         "shared": [True, False],
         "tools": [True, False],
@@ -66,7 +68,9 @@ class Morpheus(ConanFile):
     }
     default_options = {
         "build_docs": False,
+        "cxx_modules": False,
         "fPIC": True,
+        "import_std": False,
         "link_with_mold": True,
         "shared": False,
         "tools": True,
@@ -278,6 +282,9 @@ class Morpheus(ConanFile):
         tc.variables["MORPHEUS_RENDER_SYSTEM_METAL"] = self.options.get_safe("with_rs_metal", False)
         tc.variables["MORPHEUS_RENDER_SYSTEM_OPENGL4"] = self.options.get_safe("with_rs_opengl", False)
         tc.variables["MORPHEUS_RENDER_SYSTEM_VULKAN"] = self.options.get_safe("with_rs_vulkan", False)
+        tc.variables["MORPHEUS_USE_MODULES"] = self.options.get_safe("cxx_modules", False)
+        tc.variables["MORPHEUS_IMPORT_STD"] = self.options.get_safe("import_std", False)
+
         tc.generate()
         deps = CMakeDeps(self)
         deps.generate()
