@@ -70,6 +70,29 @@ RenderWindow::RenderWindow(WindowHandle const window)
     }
 }
 
+RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
+    : gfx::RenderWindow(std::move(rhs))
+    , mHandle(std::exchange(rhs.mHandle, nullptr))
+{}
+
+RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
+{
+    if (this != &rhs)
+    {
+        @autoreleasepool
+        {
+            if (mHandle)
+            {
+                [(NSWindow*)mHandle close];
+                [(NSWindow*)mHandle release];
+            }
+        }
+        gfx::RenderWindow::operator=(std::move(rhs));
+        mHandle = std::exchange(rhs.mHandle, nullptr);
+    }
+    return *this;
+}
+
 RenderWindow::~RenderWindow()
 {
     @autoreleasepool
