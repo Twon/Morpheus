@@ -1,16 +1,24 @@
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
 #include <string>
+#include <type_traits>
+
+#include <X11/Xlib.h>
+#include <X11/extensions/Xrandr.h>
 
 using namespace std::literals;
 
 namespace morpheus::gfx::x11
 {
 
+static_assert(std::is_same_v<Display, ::Display>);
+static_assert(std::is_same_v<Window, ::Window>);
+static_assert(std::is_same_v<ScreenResources, ::XRRScreenResources>);
+
 namespace detail
 {
 // LCOV_EXCL_START
-void XCloseDisplayDispatch::operator()(::Display* display)
+void XCloseDisplayDispatch::operator()(Display* display)
 {
     if (display)
     {
@@ -18,7 +26,7 @@ void XCloseDisplayDispatch::operator()(::Display* display)
     }
 }
 
-XDestroyWindowDispatch::XDestroyWindowDispatch(::Display* display) noexcept
+XDestroyWindowDispatch::XDestroyWindowDispatch(Display* display) noexcept
     : mDisplay(display)
 {}
 
@@ -79,7 +87,7 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
     return std::tuple{std::move(display), std::move(windowPtr)};
 }
 
-conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(::Display* display, ::Window window)
+conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* display, ::Window window)
 {
     ::XRRScreenResources* resources = XRRGetScreenResources(display, window);
     if (!resources)
