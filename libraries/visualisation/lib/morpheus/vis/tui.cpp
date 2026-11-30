@@ -15,12 +15,15 @@
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/screen_interactive.hpp>
 #include <ftxui/dom/elements.hpp>
+#include <ftxui/screen/screen.hpp>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -31,15 +34,6 @@ namespace morpheus::vis
 namespace
 {
 
-/// \struct RenderSystemEntry
-///     Holds descriptor metadata for an available graphics API backend.
-struct RenderSystemEntry
-{
-    API api;
-    std::string name;
-    std::string description;
-};
-
 /// \struct HardwareAdapterEntry
 ///     Describes a queried graphics hardware device and its supported video modes.
 struct HardwareAdapterEntry
@@ -49,6 +43,15 @@ struct HardwareAdapterEntry
     std::vector<gfx::VideoMode> videoModes;
     std::vector<std::string> videoModeLabels;
 };
+
+/// \brief Format a video mode into a human-readable display label.
+/// \param[in] vm
+///     Video mode to format.
+/// \return Formatted label string.
+auto formatVideoModeLabel(gfx::VideoMode const& vm) -> std::string
+{
+    return conf::fmt::format("{} x {} @ {} Hz ({} bpp)", vm.width(), vm.height(), vm.refreshRate(), vm.colourDepth());
+}
 
 /// \brief Parse a string to an unsigned 16-bit integer with fallback.
 /// \param[in] str
@@ -73,9 +76,9 @@ auto parseUInt16(std::string const& str, std::uint16_t const fallback) -> std::u
 
 /// \brief Query all available graphics backends from the RenderSystemFactory.
 /// \return List of supported render system entries.
-auto getAvailableSystems() -> std::vector<RenderSystemEntry>
+auto getAvailableSystems() -> std::vector<RenderSystemInfo>
 {
-    std::vector<RenderSystemEntry> systems;
+    std::vector<RenderSystemInfo> systems;
     boost::hana::for_each(RenderSystemFactory::availableAPIs(),
                           [&](auto const& pair)
                           {
@@ -94,10 +97,13 @@ auto getAvailableSystems() -> std::vector<RenderSystemEntry>
 /// \brief Query available render systems and resolve initial selection.
 /// \param[in] initialApi
 ///     The initial API backend to select.
+/// \param[in] queryRenderSystems
+///     Optional override for querying available render systems.
 /// \return Tuple of (available systems, display names, initially selected index).
-auto getRenderSystemsInfo(API const initialApi) -> std::tuple<std::vector<RenderSystemEntry>, std::vector<std::string>, int>
+auto getRenderSystemsInfo(API const initialApi, std::function<std::vector<RenderSystemInfo>()> const& queryRenderSystems)
+    -> std::tuple<std::vector<RenderSystemInfo>, std::vector<std::string>, int>
 {
-    auto availableSystems = getAvailableSystems();
+    auto availableSystems = queryRenderSystems ? queryRenderSystems() : getAvailableSystems();
 #if defined(__cpp_lib_ranges_to_container) && __cpp_lib_ranges_to_container >= 202202L
     auto renderSystemNames =
         availableSystems | conf::ranges::views::transform([](auto const& e) { return e.name; }) | conf::ranges::to<std::vector<std::string>>();
@@ -121,11 +127,14 @@ auto queryFallbackVideoModes() -> std::vector<gfx::VideoMode>
     std::vector<gfx::VideoMode> modes;
     for (auto const& monitor : gfx::os::enumerateMonitors())
     {
+        // LCOV_EXCL_START
+        // Headless CI runners have no physical monitors attached.
         gfx::VideoMode const vm{static_cast<std::uint16_t>(monitor.width()), static_cast<std::uint16_t>(monitor.height()), 32, 60};
         if (std::find(modes.begin(), modes.end(), vm) == modes.end())
         {
             modes.push_back(vm);
         }
+        // LCOV_EXCL_STOP
     }
     if (modes.empty())
     {
@@ -172,7 +181,7 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
 
             for (auto const& vm : entry.videoModes)
             {
-                entry.videoModeLabels.push_back(conf::fmt::format("{} x {} @ {} Hz ({} bpp)", vm.width(), vm.height(), vm.refreshRate(), vm.colourDepth()));
+                entry.videoModeLabels.push_back(formatVideoModeLabel(vm));
             }
             result.push_back(std::move(entry));
         }
@@ -189,7 +198,7 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
         fallbackEntry.videoModes = queryFallbackVideoModes();
         for (auto const& vm : fallbackEntry.videoModes)
         {
-            fallbackEntry.videoModeLabels.push_back(conf::fmt::format("{} x {} @ {} Hz ({} bpp)", vm.width(), vm.height(), vm.refreshRate(), vm.colourDepth()));
+            fallbackEntry.videoModeLabels.push_back(formatVideoModeLabel(vm));
         }
         result.push_back(std::move(fallbackEntry));
     }
@@ -197,12 +206,77 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
     return result;
 }
 
+/// \brief Convert a custom adapter query callback into an internal HardwareAdapterEntry provider.
+/// \param[in] queryAdapters
+///     Optional user-supplied adapter query callback.
+/// \return Adapter entry query callback.
+auto makeAdapterQuery(std::function<std::vector<HardwareAdapterInfo>(API)> queryAdapters) -> std::function<std::vector<HardwareAdapterEntry>(API)>
+{
+    if (!queryAdapters)
+    {
+        return queryAdaptersForApi;
+    }
+
+    return [query = std::move(queryAdapters)](API const api)
+    {
+        std::vector<HardwareAdapterEntry> entries;
+        for (auto& info : query(api))
+        {
+            HardwareAdapterEntry entry;
+            entry.name = std::move(info.name);
+            entry.details = std::move(info.details);
+            entry.videoModes = std::move(info.videoModes);
+            for (auto const& vm : entry.videoModes)
+            {
+                entry.videoModeLabels.push_back(formatVideoModeLabel(vm));
+            }
+            entries.push_back(std::move(entry));
+        }
+        return entries;
+    };
+}
+
+/// \brief Map a TuiKey enumerator to the corresponding FTXUI Event.
+/// \param[in] key
+///     The synthetic key input to map.
+/// \return Equivalent ftxui::Event.
+auto toFtxuiEvent(TuiKey const key) -> ftxui::Event
+{
+    switch (key)
+    {
+    case TuiKey::Tab:
+        return ftxui::Event::Tab;
+    case TuiKey::ShiftTab:
+        return ftxui::Event::TabReverse;
+    case TuiKey::ArrowUp:
+        return ftxui::Event::ArrowUp;
+    case TuiKey::ArrowDown:
+        return ftxui::Event::ArrowDown;
+    case TuiKey::ArrowLeft:
+        return ftxui::Event::ArrowLeft;
+    case TuiKey::ArrowRight:
+        return ftxui::Event::ArrowRight;
+    case TuiKey::Return:
+        return ftxui::Event::Return;
+    case TuiKey::Space:
+        return ftxui::Event::Character(' ');
+    case TuiKey::Backspace:
+        return ftxui::Event::Backspace;
+    case TuiKey::Escape:
+        break;
+    }
+    return ftxui::Event::Escape;
+}
+
 /// \struct TuiContext
 ///     Shared state across the individual TUI tabs.
 struct TuiContext
 {
+    // Adapter query provider
+    std::function<std::vector<HardwareAdapterEntry>(API)> queryAdapters;
+
     // Render system state
-    std::vector<RenderSystemEntry> availableSystems;
+    std::vector<RenderSystemInfo> availableSystems;
     std::vector<std::string> renderSystemNames;
     int selectedRenderSystem = 0;
 
@@ -262,11 +336,11 @@ struct TuiContext
     {
         if (selectedRenderSystem >= 0 && selectedRenderSystem < static_cast<int>(availableSystems.size()))
         {
-            adapters = queryAdaptersForApi(availableSystems[selectedRenderSystem].api);
+            adapters = queryAdapters(availableSystems[selectedRenderSystem].api);
         }
         else
         {
-            adapters = queryAdaptersForApi(API::Metal);
+            adapters = queryAdapters(API::Metal);
         }
 
         adapterNames.clear();
@@ -758,131 +832,203 @@ auto createNavigationBar(TuiContext& context, int const numTabs, std::function<v
 
 } // namespace
 
-auto Tui::run(VisualisationConfig const& initial) -> std::optional<VisualisationConfig>
+struct Tui::Impl
 {
-    using namespace ftxui;
-
+    VisualisationConfig initial;
     TuiContext context;
-    auto [availableSystems, renderSystemNames, selectedRenderSystem] = getRenderSystemsInfo(initial.selectedApi);
-    context.availableSystems = std::move(availableSystems);
-    context.renderSystemNames = std::move(renderSystemNames);
-    context.selectedRenderSystem = selectedRenderSystem;
+    std::function<void()> onExit = [] {};
+    bool finished = false;
 
-    // Query hardware adapters and video modes for the active API
-    context.refreshAdaptersAndModes();
+    ftxui::Component tabMenu;
+    ftxui::Component tabContent;
+    ftxui::Component navBar;
+    ftxui::Component rootWithEvents;
 
-    // Initial window state
-    context.windowTitle = initial.windowConfig.windowName;
-    context.widthStr = std::to_string(initial.windowConfig.width);
-    context.heightStr = std::to_string(initial.windowConfig.height);
-    context.startXStr = std::to_string(initial.windowConfig.startX);
-    context.startYStr = std::to_string(initial.windowConfig.startY);
-    context.selectedColourDepth = (initial.windowConfig.colourDepth == 16 ? 2 : (initial.windowConfig.colourDepth == 24 ? 1 : 0));
-    context.isFullscreen = initial.windowConfig.fullScreen;
-    context.isVisible = initial.windowConfig.visible;
-
-    // Initial render and vis flags
-    context.enableValidation = initial.enableValidationLayers;
-    context.enableDebugOutput = initial.enableDebugOutput;
-    context.preferIntegratedGpu = initial.preferIntegratedGpu;
-    context.enableTearing = initial.enableTearing;
-    context.enableDxil = initial.enableDxil;
-    context.coreProfile = initial.coreProfile;
-    context.vsync = initial.vsync;
-
-    auto screen = ScreenInteractive::TerminalOutput();
-
-    auto onLaunch = [&context, &screen]
+    explicit Impl(VisualisationConfig const& initialConfig, TuiBackend backend)
+        : initial(initialConfig)
     {
-        context.confirmed = true;
-        screen.Exit();
-    };
+        using namespace ftxui;
 
-    auto onCancel = [&context, &screen]
-    {
-        context.confirmed = false;
-        screen.Exit();
-    };
+        context.queryAdapters = makeAdapterQuery(std::move(backend.queryAdapters));
 
-    auto onReturn = [&context] { context.activeTab = 0; };
+        auto [availableSystems, renderSystemNames, selectedRenderSystem] = getRenderSystemsInfo(initial.selectedApi, backend.queryRenderSystems);
+        context.availableSystems = std::move(availableSystems);
+        context.renderSystemNames = std::move(renderSystemNames);
+        context.selectedRenderSystem = selectedRenderSystem;
 
-    // Build tabs using single responsibility principle
-    auto tab0 = createRenderSystemTab(context, [&context] { context.refreshAdaptersAndModes(); });
-    auto tab1 = createAdapterVideoModeTab(context, [&context] { context.updateVideoModesForSelectedAdapter(); }, [] {});
-    auto tab2 = createRenderSettingsTab(context);
-    auto tab3 = createVisualisationTab(context);
-    auto tab4 = createWindowSummaryTab(context, onLaunch, onReturn, onCancel);
+        // Query hardware adapters and video modes for the active API
+        context.refreshAdaptersAndModes();
 
-    auto tabContent = Container::Tab({tab0, tab1, tab2, tab3, tab4}, &context.activeTab);
-    auto tabMenu = Menu(&context.tabTitles, &context.activeTab, MenuOption::HorizontalAnimated());
-    auto navBar = createNavigationBar(context, static_cast<int>(context.tabTitles.size()), onLaunch, onCancel);
+        // Initial window state
+        context.windowTitle = initial.windowConfig.windowName;
+        context.widthStr = std::to_string(initial.windowConfig.width);
+        context.heightStr = std::to_string(initial.windowConfig.height);
+        context.startXStr = std::to_string(initial.windowConfig.startX);
+        context.startYStr = std::to_string(initial.windowConfig.startY);
+        context.selectedColourDepth = (initial.windowConfig.colourDepth == 16 ? 2 : (initial.windowConfig.colourDepth == 24 ? 1 : 0));
+        context.isFullscreen = initial.windowConfig.fullScreen;
+        context.isVisible = initial.windowConfig.visible;
 
-    auto mainLayout = Container::Vertical({
-        tabMenu,
-        tabContent,
-        navBar,
-    });
+        // Initial render and vis flags
+        context.enableValidation = initial.enableValidationLayers;
+        context.enableDebugOutput = initial.enableDebugOutput;
+        context.preferIntegratedGpu = initial.preferIntegratedGpu;
+        context.enableTearing = initial.enableTearing;
+        context.enableDxil = initial.enableDxil;
+        context.coreProfile = initial.coreProfile;
+        context.vsync = initial.vsync;
 
-    auto rootRenderer = Renderer(mainLayout,
-                                 [&]
-                                 {
-                                     return vbox({
-                                                createHeader(),
-                                                tabMenu->Render() | center,
-                                                separator(),
-                                                tabContent->Render() | flex,
-                                                separator(),
-                                                navBar->Render(),
-                                                createFooter(),
-                                            }) |
-                                            border;
-                                 });
+        auto onLaunch = [this] { finish(true); };
+        auto onCancel = [this] { finish(false); };
+        auto onReturn = [this] { context.activeTab = 0; };
 
-    auto rootWithEvents = CatchEvent(rootRenderer,
-                                     [&](Event event)
+        // Build tabs using single responsibility principle
+        auto tab0 = createRenderSystemTab(context, [this] { context.refreshAdaptersAndModes(); });
+        auto tab1 = createAdapterVideoModeTab(context, [this] { context.updateVideoModesForSelectedAdapter(); }, [] {});
+        auto tab2 = createRenderSettingsTab(context);
+        auto tab3 = createVisualisationTab(context);
+        auto tab4 = createWindowSummaryTab(context, onLaunch, onReturn, onCancel);
+
+        tabContent = Container::Tab({tab0, tab1, tab2, tab3, tab4}, &context.activeTab);
+        tabMenu = Menu(&context.tabTitles, &context.activeTab, MenuOption::HorizontalAnimated());
+        navBar = createNavigationBar(context, static_cast<int>(context.tabTitles.size()), onLaunch, onCancel);
+
+        auto mainLayout = Container::Vertical({
+            tabMenu,
+            tabContent,
+            navBar,
+        });
+
+        auto rootRenderer = Renderer(mainLayout,
+                                     [this]
                                      {
-                                         if (event == Event::Escape)
-                                         {
-                                             context.confirmed = false;
-                                             screen.Exit();
-                                             return true;
-                                         }
-                                         return false;
+                                         return vbox({
+                                                    createHeader(),
+                                                    tabMenu->Render() | center,
+                                                    separator(),
+                                                    tabContent->Render() | flex,
+                                                    separator(),
+                                                    navBar->Render(),
+                                                    createFooter(),
+                                                }) |
+                                                border;
                                      });
 
-    screen.Loop(rootWithEvents);
-
-    if (!context.confirmed)
-    {
-        return std::nullopt;
+        rootWithEvents = CatchEvent(rootRenderer,
+                                    [this](Event event)
+                                    {
+                                        if (event == Event::Escape)
+                                        {
+                                            finish(false);
+                                            return true;
+                                        }
+                                        return false;
+                                    });
     }
 
-    VisualisationConfig result = initial;
-    result.selectedApi = context.availableSystems[context.selectedRenderSystem].api;
-    result.renderSystemName = context.availableSystems[context.selectedRenderSystem].name;
+    void finish(bool const confirmed)
+    {
+        context.confirmed = confirmed;
+        finished = true;
+        onExit();
+    }
 
-    result.windowConfig.windowName = context.windowTitle;
-    result.windowConfig.width = parseUInt16(context.widthStr, initial.windowConfig.width);
-    result.windowConfig.height = parseUInt16(context.heightStr, initial.windowConfig.height);
-    result.windowConfig.startX = parseUInt16(context.startXStr, initial.windowConfig.startX);
-    result.windowConfig.startY = parseUInt16(context.startYStr, initial.windowConfig.startY);
-    result.windowConfig.colourDepth = (context.selectedColourDepth == 2 ? 16 : (context.selectedColourDepth == 1 ? 24 : 32));
-    result.windowConfig.fullScreen = context.isFullscreen;
-    result.windowConfig.visible = context.isVisible;
+    [[nodiscard]] auto buildResult() const -> std::optional<VisualisationConfig>
+    {
+        if (!context.confirmed)
+        {
+            return std::nullopt;
+        }
 
-    result.enableValidationLayers = context.enableValidation;
-    result.enableDebugOutput = context.enableDebugOutput;
-    result.preferIntegratedGpu = context.preferIntegratedGpu;
-    result.enableTearing = context.enableTearing;
-    result.enableDxil = context.enableDxil;
-    result.coreProfile = context.coreProfile;
-    result.vsync = context.vsync;
+        VisualisationConfig result = initial;
+        result.selectedApi = context.availableSystems[context.selectedRenderSystem].api;
+        result.renderSystemName = context.availableSystems[context.selectedRenderSystem].name;
 
-    result.msaaSamples = context.msaaValues[context.selectedMsaa];
-    result.targetFps = context.fpsValues[context.selectedFps];
-    result.theme = context.themeOptions[context.selectedTheme];
+        result.windowConfig.windowName = context.windowTitle;
+        result.windowConfig.width = parseUInt16(context.widthStr, initial.windowConfig.width);
+        result.windowConfig.height = parseUInt16(context.heightStr, initial.windowConfig.height);
+        result.windowConfig.startX = parseUInt16(context.startXStr, initial.windowConfig.startX);
+        result.windowConfig.startY = parseUInt16(context.startYStr, initial.windowConfig.startY);
+        result.windowConfig.colourDepth = (context.selectedColourDepth == 2 ? 16 : (context.selectedColourDepth == 1 ? 24 : 32));
+        result.windowConfig.fullScreen = context.isFullscreen;
+        result.windowConfig.visible = context.isVisible;
 
-    return result;
+        result.enableValidationLayers = context.enableValidation;
+        result.enableDebugOutput = context.enableDebugOutput;
+        result.preferIntegratedGpu = context.preferIntegratedGpu;
+        result.enableTearing = context.enableTearing;
+        result.enableDxil = context.enableDxil;
+        result.coreProfile = context.coreProfile;
+        result.vsync = context.vsync;
+
+        result.msaaSamples = context.msaaValues[context.selectedMsaa];
+        result.targetFps = context.fpsValues[context.selectedFps];
+        result.theme = context.themeOptions[context.selectedTheme];
+
+        return result;
+    }
+};
+
+Tui::Tui(VisualisationConfig const& initial, TuiBackend backend)
+    : mImpl(std::make_unique<Impl>(initial, std::move(backend)))
+{}
+
+Tui::~Tui() = default;
+
+Tui::Tui(Tui&&) noexcept = default;
+
+auto Tui::operator=(Tui&&) noexcept -> Tui& = default;
+
+auto Tui::render(int const width, int const height) -> std::string
+{
+    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(width), ftxui::Dimension::Fixed(height));
+    ftxui::Render(screen, mImpl->rootWithEvents->Render());
+    return screen.ToString();
 }
+
+auto Tui::sendKey(TuiKey const key) -> bool
+{
+    return mImpl->rootWithEvents->OnEvent(toFtxuiEvent(key));
+}
+
+auto Tui::sendCharacter(char const ch) -> bool
+{
+    return mImpl->rootWithEvents->OnEvent(ftxui::Event::Character(ch));
+}
+
+auto Tui::sendText(std::string_view const text) -> void
+{
+    for (char const ch : text)
+    {
+        sendCharacter(ch);
+    }
+}
+
+auto Tui::activeTab() const noexcept -> int
+{
+    return mImpl->context.activeTab;
+}
+
+auto Tui::isFinished() const noexcept -> bool
+{
+    return mImpl->finished;
+}
+
+auto Tui::result() const -> std::optional<VisualisationConfig>
+{
+    return mImpl->buildResult();
+}
+
+// LCOV_EXCL_START
+// Requires an interactive TTY to run ScreenInteractive::Loop.
+auto Tui::run(VisualisationConfig const& initial) -> std::optional<VisualisationConfig>
+{
+    Tui tui(initial);
+    auto screen = ftxui::ScreenInteractive::TerminalOutput();
+    tui.mImpl->onExit = [&screen] { screen.Exit(); };
+    screen.Loop(tui.mImpl->rootWithEvents);
+    return tui.result();
+}
+// LCOV_EXCL_STOP
 
 } // namespace morpheus::vis

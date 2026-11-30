@@ -4,8 +4,69 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <string>
+#include <utility>
+#include <vector>
+
 namespace morpheus::vis
 {
+
+namespace
+{
+
+auto makeAllApisBackend(bool const withMockAdapters = false) -> TuiBackend
+{
+    TuiBackend backend;
+    backend.queryRenderSystems = []
+    {
+        return std::vector<RenderSystemInfo>{
+            {API::Vulkan, "Vulkan", "Khronos Vulkan API"},
+            {API::OpenGL4, "OpenGL 4", "OpenGL 4 Core API"},
+            {API::Metal, "Metal", "Apple Metal API"},
+            {API::D3D12, "Direct3D 12", "Microsoft Direct3D 12 API"},
+        };
+    };
+
+    if (withMockAdapters)
+    {
+        backend.queryAdapters = [](API const)
+        {
+            return std::vector<HardwareAdapterInfo>{
+                {
+                    "Primary Mock GPU",
+                    "Discrete GPU | 16 GB VRAM",
+                    {
+                        gfx::VideoMode{1920, 1080, 32, 60},
+                        gfx::VideoMode{1280, 720, 24, 120},
+                        gfx::VideoMode{800, 600, 16, 144},
+                    },
+                },
+                {
+                    "Secondary Mock GPU",
+                    "Integrated GPU | No custom modes",
+                    {},
+                },
+            };
+        };
+    }
+
+    return backend;
+}
+
+void clearAndType(Tui& tui, std::size_t const charsToDelete, std::string_view const replacement)
+{
+    for (std::size_t i = 0; i < charsToDelete; ++i)
+    {
+        tui.sendKey(TuiKey::ArrowRight);
+    }
+    for (std::size_t i = 0; i < charsToDelete; ++i)
+    {
+        tui.sendKey(TuiKey::Backspace);
+    }
+    tui.sendText(replacement);
+}
+
+} // namespace
 
 TEST_CASE("Test VisualisationConfig default and custom configuration", "[morpheus.vis.config]")
 {
@@ -76,6 +137,429 @@ TEST_CASE("Test Visualisation template and window association", "[morpheus.vis.v
         STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::WindowType, gfx::metal::RenderSystem::Window>);
         STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::WindowType, gfx::macos::RenderWindow>);
 #endif
+    }
+}
+
+TEST_CASE("Test headless Tui initialisation, move semantics, and escape cancellation", "[morpheus.vis.tui]")
+{
+    SECTION("Default backend renders header, footer, and tab 1 and cancels on Escape")
+    {
+        VisualisationConfig initial;
+        initial.selectedApi = API::Vulkan;
+        initial.windowConfig.colourDepth = 24;
+
+        Tui tui(initial);
+        Tui movedCtor(std::move(tui));
+        Tui movedAssign(VisualisationConfig{});
+        movedAssign = std::move(movedCtor);
+
+        REQUIRE(movedAssign.activeTab() == 0);
+        REQUIRE_FALSE(movedAssign.isFinished());
+        REQUIRE_FALSE(movedAssign.result().has_value());
+
+        auto const frame = movedAssign.render();
+        REQUIRE(frame.find("MORPHEUS") != std::string::npos);
+        REQUIRE(frame.find("1. Select Target Graphics Render System") != std::string::npos);
+        REQUIRE(frame.find("Cancel") != std::string::npos);
+
+        REQUIRE(movedAssign.sendKey(TuiKey::Escape));
+        REQUIRE(movedAssign.isFinished());
+        REQUIRE_FALSE(movedAssign.result().has_value());
+    }
+
+    SECTION("Unavailable initial API falls back to index 0 and 16-bit depth initialises cleanly")
+    {
+        VisualisationConfig initial;
+        initial.selectedApi = API::D3D12;
+        initial.windowConfig.colourDepth = 16;
+
+        Tui tui(initial);
+        REQUIRE(tui.activeTab() == 0);
+        REQUIRE_FALSE(tui.render().empty());
+    }
+
+    SECTION("Empty render systems list exercises fallback adapter query")
+    {
+        TuiBackend emptyBackend;
+        emptyBackend.queryRenderSystems = [] { return std::vector<RenderSystemInfo>{}; };
+
+        Tui tui(VisualisationConfig{}, std::move(emptyBackend));
+        REQUIRE_FALSE(tui.isFinished());
+        REQUIRE_FALSE(tui.result().has_value());
+    }
+}
+
+TEST_CASE("Test headless Tui navigation bar and all API render settings tabs", "[morpheus.vis.tui]")
+{
+    VisualisationConfig initial;
+    initial.selectedApi = API::Vulkan;
+
+    SECTION("Navigate tabs via tab menu Tab/ShiftTab and nav bar Next, Previous, and Cancel buttons")
+    {
+        Tui tui(initial, makeAllApisBackend(false));
+        REQUIRE(tui.activeTab() == 0);
+
+        // Tab/ShiftTab cycle within the horizontal tab menu
+        tui.sendKey(TuiKey::Tab);
+        REQUIRE(tui.activeTab() == 1);
+        tui.sendKey(TuiKey::ShiftTab);
+        REQUIRE(tui.activeTab() == 0);
+
+        // Move focus down: tabMenu -> tab0 radiobox (4 entries: 0, 1, 2, 3) -> navBar (< Previous)
+        for (int i = 0; i < 5; ++i)
+        {
+            tui.sendKey(TuiKey::ArrowDown);
+        }
+
+        // Focus Next > and press Return
+        tui.sendKey(TuiKey::ArrowRight);
+        tui.sendKey(TuiKey::Return);
+        REQUIRE(tui.activeTab() == 1);
+
+        // Focus < Previous and press Return
+        tui.sendKey(TuiKey::ArrowLeft);
+        tui.sendKey(TuiKey::Return);
+        REQUIRE(tui.activeTab() == 0);
+
+        // Focus Cancel / Exit (index 3 in navBar) and press Return
+        tui.sendKey(TuiKey::ArrowRight); // Next >
+        tui.sendKey(TuiKey::ArrowRight); // Launch Window
+        tui.sendKey(TuiKey::ArrowRight); // Cancel / Exit
+        tui.sendKey(TuiKey::Return);
+        REQUIRE(tui.isFinished());
+        REQUIRE_FALSE(tui.result().has_value());
+    }
+
+    SECTION("Switching render system in Tab 1 updates Tab 3 API-specific settings across all APIs")
+    {
+        Tui tui(initial, makeAllApisBackend(false));
+
+        // 0: Vulkan
+        tui.sendKey(TuiKey::ArrowRight); // tab 1
+        tui.sendKey(TuiKey::ArrowRight); // tab 2 (Render Settings)
+        REQUIRE(tui.activeTab() == 2);
+        auto const vulkanFrame = tui.render();
+        REQUIRE(vulkanFrame.find("VK_LAYER_KHRONOS_validation") != std::string::npos);
+
+        // Toggle validation checkbox on Tab 3 and return focus to tabMenu
+        tui.sendKey(TuiKey::ArrowDown);
+        tui.sendKey(TuiKey::Space);
+        tui.sendKey(TuiKey::ArrowUp);
+
+        // Go back to Tab 0 and switch to OpenGL4 (index 1)
+        tui.sendKey(TuiKey::ArrowLeft);
+        tui.sendKey(TuiKey::ArrowLeft);
+        REQUIRE(tui.activeTab() == 0);
+        tui.sendKey(TuiKey::ArrowDown); // focus radiobox item 0
+        tui.sendKey(TuiKey::ArrowDown); // item 1: OpenGL 4
+        tui.sendKey(TuiKey::Space);     // select OpenGL 4
+        REQUIRE(tui.render().find("OpenGL 4") != std::string::npos);
+
+        tui.sendKey(TuiKey::ArrowUp);    // item 0
+        tui.sendKey(TuiKey::ArrowUp);    // back to tabMenu
+        tui.sendKey(TuiKey::ArrowRight); // tab 1
+        tui.sendKey(TuiKey::ArrowRight); // tab 2
+        REQUIRE(tui.render().find("OpenGL Core Profile") != std::string::npos);
+
+        // Switch to Metal (index 2)
+        tui.sendKey(TuiKey::ArrowLeft);
+        tui.sendKey(TuiKey::ArrowLeft);
+        tui.sendKey(TuiKey::ArrowDown); // radiobox item 0
+        tui.sendKey(TuiKey::ArrowDown); // item 1
+        tui.sendKey(TuiKey::ArrowDown); // item 2: Metal
+        tui.sendKey(TuiKey::Space);
+        REQUIRE(tui.render().find("Metal") != std::string::npos);
+
+        tui.sendKey(TuiKey::ArrowUp);
+        tui.sendKey(TuiKey::ArrowUp);
+        tui.sendKey(TuiKey::ArrowUp); // back to tabMenu
+        tui.sendKey(TuiKey::ArrowRight);
+        tui.sendKey(TuiKey::ArrowRight);
+        REQUIRE(tui.render().find("Metal validation") != std::string::npos);
+
+        // Switch to D3D12 (index 3)
+        tui.sendKey(TuiKey::ArrowLeft);
+        tui.sendKey(TuiKey::ArrowLeft);
+        tui.sendKey(TuiKey::ArrowDown); // radiobox item 0
+        tui.sendKey(TuiKey::ArrowDown); // item 1
+        tui.sendKey(TuiKey::ArrowDown); // item 2
+        tui.sendKey(TuiKey::ArrowDown); // item 3: Direct3D 12
+        tui.sendKey(TuiKey::Space);
+        REQUIRE(tui.render().find("Direct3D 12") != std::string::npos);
+
+        tui.sendKey(TuiKey::ArrowUp);
+        tui.sendKey(TuiKey::ArrowUp);
+        tui.sendKey(TuiKey::ArrowUp);
+        tui.sendKey(TuiKey::ArrowUp); // back to tabMenu
+        tui.sendKey(TuiKey::ArrowRight);
+        tui.sendKey(TuiKey::ArrowRight);
+        REQUIRE(tui.render().find("DXIL") != std::string::npos);
+    }
+}
+
+TEST_CASE("Test headless Tui Tab 2 adapters and video modes", "[morpheus.vis.tui]")
+{
+    VisualisationConfig initial;
+    initial.selectedApi = API::Vulkan;
+
+    Tui tui(initial, makeAllApisBackend(true));
+
+    // Switch to Tab 2 (Adapters & Modes)
+    tui.sendKey(TuiKey::ArrowRight);
+    REQUIRE(tui.activeTab() == 1);
+    auto const initialTab2 = tui.render();
+    REQUIRE(initialTab2.find("Primary Mock GPU") != std::string::npos);
+    REQUIRE(initialTab2.find("1920 x 1080") != std::string::npos);
+
+    // ArrowDown through adapterRadiobox (2 items: 0, 1) into modeRadiobox (item 0)
+    tui.sendKey(TuiKey::ArrowDown); // adapter 0
+    tui.sendKey(TuiKey::ArrowDown); // adapter 1
+    tui.sendKey(TuiKey::ArrowDown); // mode 0
+
+    // Select mode 1 (1280x720 @ 120 Hz, 24 bpp)
+    tui.sendKey(TuiKey::ArrowDown);
+    tui.sendKey(TuiKey::Space);
+    REQUIRE_FALSE(tui.render().empty());
+
+    // Select mode 2 (800x600 @ 144 Hz, 16 bpp)
+    tui.sendKey(TuiKey::ArrowDown);
+    tui.sendKey(TuiKey::Space);
+    REQUIRE_FALSE(tui.render().empty());
+
+    // ArrowDown to Apply Video Mode button and click it
+    tui.sendKey(TuiKey::ArrowDown);
+    tui.sendKey(TuiKey::Return);
+
+    // ArrowDown to navBar (< Previous), ArrowRight x2 -> Launch Window
+    tui.sendKey(TuiKey::ArrowDown);
+    tui.sendKey(TuiKey::ArrowRight);
+    tui.sendKey(TuiKey::ArrowRight);
+    tui.sendKey(TuiKey::Return);
+
+    REQUIRE(tui.isFinished());
+    auto const res = tui.result();
+    REQUIRE(res.has_value());
+    REQUIRE(res->windowConfig.width == 800);
+    REQUIRE(res->windowConfig.height == 600);
+    REQUIRE(res->windowConfig.colourDepth == 16);
+    REQUIRE(res->targetFps == 144);
+
+    SECTION("Switching to an adapter with no video modes falls back cleanly")
+    {
+        Tui tui2(initial, makeAllApisBackend(true));
+        tui2.sendKey(TuiKey::ArrowRight); // Tab 2
+        REQUIRE_FALSE(tui2.render().empty());
+
+        tui2.sendKey(TuiKey::ArrowDown); // adapterRadiobox item 0
+        tui2.sendKey(TuiKey::ArrowDown); // item 1: Secondary Mock GPU
+        tui2.sendKey(TuiKey::Space);
+        auto const frame = tui2.render();
+        REQUIRE(frame.find("Secondary Mock GPU") != std::string::npos);
+        REQUIRE(frame.find("1920 x 1080 @ 60 Hz (32 bpp)") != std::string::npos);
+    }
+}
+
+TEST_CASE("Test headless Tui Tab 4 visualisation parameters", "[morpheus.vis.tui]")
+{
+    VisualisationConfig initial;
+    initial.selectedApi = API::Vulkan;
+
+    Tui tui(initial, makeAllApisBackend(true));
+
+    // Switch to Tab 4 (index 3)
+    tui.sendKey(TuiKey::ArrowRight);
+    tui.sendKey(TuiKey::ArrowRight);
+    tui.sendKey(TuiKey::ArrowRight);
+    REQUIRE(tui.activeTab() == 3);
+    REQUIRE(tui.render().find("4. Visualisation Parameters") != std::string::npos);
+
+    // MSAA (4 items: 0..3): enter at 0, move to index 2 (4x MSAA), select
+    tui.sendKey(TuiKey::ArrowDown); // msaa 0
+    tui.sendKey(TuiKey::ArrowDown); // msaa 1
+    tui.sendKey(TuiKey::ArrowDown); // msaa 2
+    tui.sendKey(TuiKey::Space);
+    tui.sendKey(TuiKey::ArrowDown); // msaa 3
+
+    // FPS (5 items: 0..4, starts focused at selectedFps = 1): move to index 2 (120 FPS), select
+    tui.sendKey(TuiKey::ArrowDown); // enter fpsRadiobox at focused index 1 (60 FPS)
+    tui.sendKey(TuiKey::ArrowDown); // fps 2 (120 FPS)
+    tui.sendKey(TuiKey::Space);
+    tui.sendKey(TuiKey::ArrowDown); // fps 3
+    tui.sendKey(TuiKey::ArrowDown); // fps 4
+
+    // Theme (4 items: 0..3): enter at 0, move to index 1 (Midnight Black), select
+    tui.sendKey(TuiKey::ArrowDown); // theme 0
+    tui.sendKey(TuiKey::ArrowDown); // theme 1
+    tui.sendKey(TuiKey::Space);
+    tui.sendKey(TuiKey::ArrowDown); // theme 2
+    tui.sendKey(TuiKey::ArrowDown); // theme 3
+
+    // Launch via navBar
+    tui.sendKey(TuiKey::ArrowDown); // navBar < Previous
+    tui.sendKey(TuiKey::ArrowRight);
+    tui.sendKey(TuiKey::ArrowRight);
+    tui.sendKey(TuiKey::Return);
+
+    auto const res = tui.result();
+    REQUIRE(res.has_value());
+    REQUIRE(res->msaaSamples == 4);
+    REQUIRE(res->targetFps == 120);
+    REQUIRE(res->theme.find("Midnight Black") != std::string::npos);
+}
+
+TEST_CASE("Test headless Tui Tab 5 window configuration, parsing fallbacks, and buttons", "[morpheus.vis.tui]")
+{
+    VisualisationConfig initial;
+    initial.selectedApi = API::Vulkan;
+    initial.windowConfig.windowName = "App";
+    initial.windowConfig.width = 800;
+    initial.windowConfig.height = 600;
+    initial.windowConfig.startX = 10;
+    initial.windowConfig.startY = 20;
+
+    SECTION("Edit window fields, toggle options, and confirm via Tab 5 Launch Window button")
+    {
+        Tui tui(initial, makeAllApisBackend(true));
+
+        // Navigate to Tab 5 (index 4)
+        for (int i = 0; i < 4; ++i)
+        {
+            tui.sendKey(TuiKey::ArrowRight);
+        }
+        REQUIRE(tui.activeTab() == 4);
+        REQUIRE(tui.render().find("5. Window Setup & Configuration Summary") != std::string::npos);
+
+        // Title input
+        tui.sendKey(TuiKey::ArrowDown);
+        clearAndType(tui, initial.windowConfig.windowName.size(), "MyViewer");
+
+        // Width input
+        tui.sendKey(TuiKey::Tab);
+        clearAndType(tui, 4, "1600");
+
+        // Height input
+        tui.sendKey(TuiKey::Tab);
+        clearAndType(tui, 4, "900");
+
+        // Start X input
+        tui.sendKey(TuiKey::Tab);
+        clearAndType(tui, 4, "120");
+
+        // Start Y input
+        tui.sendKey(TuiKey::Tab);
+        clearAndType(tui, 4, "240");
+
+        // Colour depth radiobox (3 items: 0, 1, 2) -> select index 1 (24-bit)
+        tui.sendKey(TuiKey::Tab);       // depth 0
+        tui.sendKey(TuiKey::ArrowDown); // depth 1
+        tui.sendKey(TuiKey::Space);
+        tui.sendKey(TuiKey::ArrowDown); // depth 2
+
+        // Fullscreen checkbox -> toggle to true
+        tui.sendKey(TuiKey::ArrowDown);
+        tui.sendKey(TuiKey::Space);
+
+        // Visible checkbox -> toggle to false
+        tui.sendKey(TuiKey::ArrowDown);
+        tui.sendKey(TuiKey::Space);
+
+        // Launch Window button (first button in Tab 5 button row)
+        tui.sendKey(TuiKey::ArrowDown);
+        tui.sendKey(TuiKey::Return);
+
+        REQUIRE(tui.isFinished());
+        auto const res = tui.result();
+        REQUIRE(res.has_value());
+        REQUIRE(res->windowConfig.windowName == "MyViewer");
+        REQUIRE(res->windowConfig.width == 1600);
+        REQUIRE(res->windowConfig.height == 900);
+        REQUIRE(res->windowConfig.startX == 120);
+        REQUIRE(res->windowConfig.startY == 240);
+        REQUIRE(res->windowConfig.colourDepth == 24);
+        REQUIRE(res->windowConfig.fullScreen);
+        REQUIRE_FALSE(res->windowConfig.visible);
+    }
+
+    SECTION("Invalid and out-of-range numeric inputs fall back to initial configuration values")
+    {
+        Tui tui(initial, makeAllApisBackend(true));
+
+        for (int i = 0; i < 4; ++i)
+        {
+            tui.sendKey(TuiKey::ArrowRight);
+        }
+
+        // Skip Title
+        tui.sendKey(TuiKey::ArrowDown);
+
+        // Width: non-numeric string -> catch(...) fallback
+        tui.sendKey(TuiKey::Tab);
+        clearAndType(tui, 4, "abc");
+
+        // Height: 0 -> out-of-range fallback
+        tui.sendKey(TuiKey::Tab);
+        clearAndType(tui, 4, "0");
+
+        // Start X: > 65535 -> out-of-range fallback
+        tui.sendKey(TuiKey::Tab);
+        clearAndType(tui, 4, "70000");
+
+        // Skip Start Y, Depth (3 items), Fullscreen, Visible -> Launch Window
+        tui.sendKey(TuiKey::Tab);       // Start Y
+        tui.sendKey(TuiKey::Tab);       // Depth 0
+        tui.sendKey(TuiKey::ArrowDown); // Depth 1
+        tui.sendKey(TuiKey::ArrowDown); // Depth 2
+        tui.sendKey(TuiKey::ArrowDown); // Fullscreen
+        tui.sendKey(TuiKey::ArrowDown); // Visible
+        tui.sendKey(TuiKey::ArrowDown); // Launch Window
+        tui.sendKey(TuiKey::Return);
+
+        auto const res = tui.result();
+        REQUIRE(res.has_value());
+        REQUIRE(res->windowConfig.width == initial.windowConfig.width);
+        REQUIRE(res->windowConfig.height == initial.windowConfig.height);
+        REQUIRE(res->windowConfig.startX == initial.windowConfig.startX);
+        REQUIRE(res->windowConfig.startY == initial.windowConfig.startY);
+    }
+
+    SECTION("Tab 5 Return to Settings resets active tab and Exit without Launching cancels")
+    {
+        auto navigateToTab5Buttons = [](Tui& t)
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                t.sendKey(TuiKey::ArrowRight);
+            }
+            t.sendKey(TuiKey::ArrowDown); // Title
+            for (int i = 0; i < 5; ++i)
+            {
+                t.sendKey(TuiKey::Tab); // Width, Height, StartX, StartY, Depth 0
+            }
+            for (int i = 0; i < 5; ++i)
+            {
+                t.sendKey(TuiKey::ArrowDown); // Depth 1, Depth 2, Fullscreen, Visible, Launch Window
+            }
+        };
+
+        Tui tui(initial, makeAllApisBackend(true));
+        navigateToTab5Buttons(tui);
+        REQUIRE(tui.activeTab() == 4);
+
+        // Move to Return to Settings and click
+        tui.sendKey(TuiKey::ArrowRight);
+        tui.sendKey(TuiKey::Return);
+        REQUIRE(tui.activeTab() == 0);
+        REQUIRE_FALSE(tui.isFinished());
+
+        // Return to Tab 5 and click Exit without Launching
+        Tui tui2(initial, makeAllApisBackend(true));
+        navigateToTab5Buttons(tui2);
+        tui2.sendKey(TuiKey::ArrowRight); // Return to Settings
+        tui2.sendKey(TuiKey::ArrowRight); // Exit without Launching
+        tui2.sendKey(TuiKey::Return);
+
+        REQUIRE(tui2.isFinished());
+        REQUIRE_FALSE(tui2.result().has_value());
     }
 }
 
