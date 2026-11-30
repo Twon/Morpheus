@@ -130,7 +130,7 @@ auto queryFallbackVideoModes() -> std::vector<gfx::VideoMode>
         // LCOV_EXCL_START
         // Headless CI runners have no physical monitors attached.
         gfx::VideoMode const vm{static_cast<std::uint16_t>(monitor.width()), static_cast<std::uint16_t>(monitor.height()), 32, 60};
-        if (std::find(modes.begin(), modes.end(), vm) == modes.end())
+        if (conf::ranges::find(modes, vm) == modes.end())
         {
             modes.push_back(vm);
         }

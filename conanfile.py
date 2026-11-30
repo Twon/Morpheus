@@ -48,7 +48,7 @@ class Morpheus(ConanFile):
     name = "morpheus"
     homepage = "https://github.com/Twon/Morpheus"
     description = "Cross plafrom game engine build using C++23"
-    topics = ("game-engine", "rendering-engine")
+    topics = ("low-latency", "game-engine", "rendering-engine")
     license = "MIT"
     url = "https://github.com/Twon/Morpheus"
     settings = "os", "compiler", "build_type", "arch"
