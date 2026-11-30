@@ -20,10 +20,10 @@ auto makeAllApisBackend(bool const withMockAdapters = false) -> TuiBackend
     backend.queryRenderSystems = []
     {
         return std::vector<RenderSystemInfo>{
-            {API::Vulkan, "Vulkan", "Khronos Vulkan API"},
-            {API::OpenGL4, "OpenGL 4", "OpenGL 4 Core API"},
-            {API::Metal, "Metal", "Apple Metal API"},
-            {API::D3D12, "Direct3D 12", "Microsoft Direct3D 12 API"},
+            { API::Vulkan,      "Vulkan",        "Khronos Vulkan API"},
+            {API::OpenGL4,    "OpenGL 4",         "OpenGL 4 Core API"},
+            {  API::Metal,       "Metal",           "Apple Metal API"},
+            {  API::D3D12, "Direct3D 12", "Microsoft Direct3D 12 API"},
         };
     };
 
@@ -33,19 +33,16 @@ auto makeAllApisBackend(bool const withMockAdapters = false) -> TuiBackend
         {
             return std::vector<HardwareAdapterInfo>{
                 {
-                    "Primary Mock GPU",
-                    "Discrete GPU | 16 GB VRAM",
-                    {
-                        gfx::VideoMode{1920, 1080, 32, 60},
-                        gfx::VideoMode{1280, 720, 24, 120},
-                        gfx::VideoMode{800, 600, 16, 144},
-                    },
-                },
+                 "Primary Mock GPU",        "Discrete GPU | 16 GB VRAM",
+                 {
+                 gfx::VideoMode{1920, 1080, 32, 60},
+                 gfx::VideoMode{1280, 720, 24, 120},
+                 gfx::VideoMode{800, 600, 16, 144},
+                 }, },
                 {
-                    "Secondary Mock GPU",
-                    "Integrated GPU | No custom modes",
-                    {},
-                },
+                 "Secondary Mock GPU", "Integrated GPU | No custom modes",
+                 {},
+                 },
             };
         };
     }
