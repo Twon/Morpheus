@@ -1,5 +1,6 @@
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
+#include "morpheus/gfx/platform/concepts/adapter.hpp"
 #include "morpheus/gfx/platform/os.hpp"
 #include "morpheus/gfx/platform/video_mode.hpp"
 #include "morpheus/vis/render_system_factory.hpp"
