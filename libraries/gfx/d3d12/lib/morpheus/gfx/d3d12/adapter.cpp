@@ -88,8 +88,7 @@ auto getOutputModes(DXGIAdapter const& adapter)
         {
             continue;
         }
-        displayModes.insert(
-            displayModes.end(), std::make_move_iterator(outputDisplayModes->begin()), std::make_move_iterator(outputDisplayModes->end()));
+        displayModes.insert(displayModes.end(), std::make_move_iterator(outputDisplayModes->begin()), std::make_move_iterator(outputDisplayModes->end()));
     }
 
     return displayModes;
