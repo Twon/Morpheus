@@ -17,7 +17,9 @@ TEST_CASE("Concept checks for vulkan adapters", "[morpheus.gfx.vulkan.adapter.co
 
 TEST_CASE("Vulkan adapter stores self-contained device metadata", "[morpheus.gfx.vulkan.adapters]")
 {
-    boost::uuids::uuid const uuid{{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}};
+    boost::uuids::uuid const uuid{
+        {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
+    };
     Adapter const adapter(
         "Mock Vulkan GPU", 0x1234u, Vendor::Apple, vk::PhysicalDeviceType::eDiscreteGpu, 8ULL * 1024 * 1024 * 1024, uuid, VK_MAKE_API_VERSION(0, 1, 3, 0), 42u);
 

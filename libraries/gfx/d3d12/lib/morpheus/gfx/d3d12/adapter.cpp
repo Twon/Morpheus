@@ -111,8 +111,9 @@ auto Adapter::getVideoModes() const -> std::vector<VideoMode>
     std::vector<VideoMode> modes;
     for (auto const& desc : getOutputModes(mDxgiAdapter))
     {
-        std::uint16_t const refreshRate =
-            desc.RefreshRate.Denominator > 0 ? static_cast<std::uint16_t>(desc.RefreshRate.Numerator / desc.RefreshRate.Denominator) : static_cast<std::uint16_t>(60u);
+        std::uint16_t const refreshRate = desc.RefreshRate.Denominator > 0
+                                              ? static_cast<std::uint16_t>(desc.RefreshRate.Numerator / desc.RefreshRate.Denominator)
+                                              : static_cast<std::uint16_t>(60u);
         VideoMode const vm{static_cast<std::uint16_t>(desc.Width), static_cast<std::uint16_t>(desc.Height), 32, refreshRate};
         if (conf::ranges::find(modes, vm) == modes.end())
         {

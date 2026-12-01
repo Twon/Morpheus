@@ -28,7 +28,9 @@ TEST_CASE("Create Vulkan RenderSystem from pre-enumerated adapter", "[morpheus.g
         REQUIRE(renderSystem->selectedAdapter().has_value());
         REQUIRE(renderSystem->selectedAdapter()->name() == adapters.front().name());
 
-        boost::uuids::uuid const bogusUuid{{0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0}};
+        boost::uuids::uuid const bogusUuid{
+            {0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0}
+        };
         Adapter const missing("Missing GPU", 0xFFFFFFFFu, Vendor::Unknown, vk::PhysicalDeviceType::eOther, 0, bogusUuid, 0, 0);
         auto missingResult = RenderSystem::create(missing);
         REQUIRE_FALSE(missingResult.has_value());
