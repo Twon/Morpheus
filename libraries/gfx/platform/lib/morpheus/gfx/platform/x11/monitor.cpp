@@ -1,12 +1,15 @@
 
 #include <morpheus/core/base/prerequisites.hpp>
+#include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/x11/monitor.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
 #include <X11/Xlib.h>
 #include <X11/extensions/Xrandr.h>
 
+#include <cmath>
 #include <string>
+#include <vector>
 
 using namespace std::literals;
 
@@ -66,6 +69,49 @@ concurrency::Generator<Monitor> enumerateMonitors() noexcept
             XRRFreeOutputInfo(output);
     }
     // LCOV_EXCL_STOP
+}
+
+auto enumerateVideoModes() -> std::vector<VideoMode>
+{
+    std::vector<VideoMode> modes;
+    // LCOV_EXCL_START
+    auto displayRes = makeDisplay();
+    if (!displayRes.has_value())
+    {
+        return modes;
+    }
+
+    auto& display = displayRes.value();
+    auto const root = DefaultRootWindow(display.get());
+    auto screenRes = makeScreenResource(display.get(), root);
+    if (!screenRes.has_value())
+    {
+        return modes;
+    }
+
+    auto const& resources = screenRes.value();
+    for (int i = 0; i < resources->nmode; ++i)
+    {
+        auto const& modeInfo = resources->modes[i];
+        std::uint16_t refreshRate = 60u;
+        if (modeInfo.hTotal > 0 && modeInfo.vTotal > 0 && modeInfo.dotClock > 0)
+        {
+            double const rate = static_cast<double>(modeInfo.dotClock) / (static_cast<double>(modeInfo.hTotal) * static_cast<double>(modeInfo.vTotal));
+            if (rate > 0.0)
+            {
+                refreshRate = static_cast<std::uint16_t>(std::lround(rate));
+            }
+        }
+        VideoMode const vm{static_cast<std::uint16_t>(modeInfo.width), static_cast<std::uint16_t>(modeInfo.height), 32, refreshRate};
+        if (conf::ranges::find(modes, vm) == modes.end())
+        {
+            modes.push_back(vm);
+        }
+    }
+    // LCOV_EXCL_STOP
+
+    conf::ranges::sort(modes);
+    return modes;
 }
 
 } // namespace morpheus::gfx::x11

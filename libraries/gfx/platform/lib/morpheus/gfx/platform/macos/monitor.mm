@@ -1,6 +1,10 @@
+#include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/macos/detail/monitor.hpp>
 #include <morpheus/gfx/platform/macos/monitor.hpp>
 
+#include <CoreGraphics/CoreGraphics.h>
+
+#include <algorithm>
 #include <vector>
 
 namespace morpheus::gfx::macos

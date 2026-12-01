@@ -1,6 +1,7 @@
 #pragma once
 
 #include "morpheus/gfx/platform/vendor.hpp"
+#include "morpheus/gfx/platform/video_mode.hpp"
 
 #include <compare>
 #include <concepts>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace morpheus::gfx
 {
@@ -40,6 +42,9 @@ public:
 
     /// Access the adapter vendor.
     [[nodiscard]] constexpr auto vendor() const noexcept { return mVendor; }
+
+    /// Query available video modes supported by the adapter.
+    [[nodiscard]] auto getVideoModes() const -> std::vector<VideoMode> { return gfx::enumerateVideoModes(); }
 
     /// Compare two adapter objects.
     [[nodiscard]] constexpr auto operator<=>(Adapter const& rhs) const noexcept -> std::strong_ordering = default;

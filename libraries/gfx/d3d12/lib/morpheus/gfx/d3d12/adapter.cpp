@@ -1,6 +1,7 @@
 #include "morpheus/core/conformance/expected.hpp"
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conformance/outptr.hpp"
+#include "morpheus/core/conformance/ranges.hpp"
 #include "morpheus/gfx/d3d12/adapter.hpp"
 #include "morpheus/gfx/d3d12/exceptions.hpp"
 #include "morpheus/gfx/d3d12/types.hpp"
@@ -98,6 +99,28 @@ Adapter::Adapter(DXGIAdapter dxgiAdapter)
     auto const vendor = vendorFromPciId(mDescription.VendorId);
     DEBUG_ASSERT(vendor);
     return *vendor;
+}
+
+auto Adapter::getVideoModes() const -> std::vector<VideoMode>
+{
+    if (!mDxgiAdapter)
+    {
+        return gfx::enumerateVideoModes();
+    }
+
+    std::vector<VideoMode> modes;
+    for (auto const& desc : getOutputModes(mDxgiAdapter))
+    {
+        std::uint16_t const refreshRate =
+            desc.RefreshRate.Denominator > 0 ? static_cast<std::uint16_t>(desc.RefreshRate.Numerator / desc.RefreshRate.Denominator) : static_cast<std::uint16_t>(60u);
+        VideoMode const vm{static_cast<std::uint16_t>(desc.Width), static_cast<std::uint16_t>(desc.Height), 32, refreshRate};
+        if (conf::ranges::find(modes, vm) == modes.end())
+        {
+            modes.push_back(vm);
+        }
+    }
+    conf::ranges::sort(modes);
+    return modes;
 }
 
 concurrency::Generator<Adapter> enumerateAdapters()

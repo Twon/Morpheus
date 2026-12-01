@@ -5,10 +5,6 @@
 #include "morpheus/vis/render_system_factory.hpp"
 #include "morpheus/vis/tui.hpp"
 
-#if (MORPHEUS_RENDER_SYSTEM_METAL)
-    #include <morpheus/gfx/metal/adapter.hpp>
-#endif
-
 #include <ftxui/component/captured_mouse.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/component_options.hpp>
@@ -120,21 +116,104 @@ auto getRenderSystemsInfo(API const initialApi, std::function<std::vector<Render
     return std::tuple(std::move(availableSystems), std::move(renderSystemNames), selectedRenderSystem);
 }
 
+/// \brief Convert a narrow or wide string-like adapter name to UTF-8 std::string.
+[[maybe_unused]] auto toUtf8String(std::string_view const str) -> std::string
+{
+    return std::string(str);
+}
+
+[[maybe_unused]] auto toUtf8String(std::wstring_view const wstr) -> std::string
+{
+    std::string result;
+    result.reserve(wstr.size());
+    for (wchar_t const ch : wstr)
+    {
+        result.push_back(ch >= 0 && ch <= 0x7F ? static_cast<char>(ch) : '?');
+    }
+    return result;
+}
+
+/// \brief Format rich hardware details from any type satisfying gfx::concepts::Adapter.
+template <gfx::concepts::Adapter AdapterT>
+auto formatAdapterDetails(AdapterT const& adapter) -> std::string
+{
+    std::string details;
+    if constexpr (std::integral<std::remove_cvref_t<decltype(adapter.id())>>)
+    {
+        details = conf::fmt::format("Device ID: {:#x}", adapter.id());
+    }
+    else
+    {
+        details = conf::fmt::format("Device ID: {}", adapter.id());
+    }
+
+    if constexpr (requires { adapter.isLowPower(); })
+    {
+        if (adapter.isLowPower())
+        {
+            details += " | Low-Power GPU";
+        }
+    }
+    if constexpr (requires { adapter.isRemovable(); })
+    {
+        if (adapter.isRemovable())
+        {
+            details += " | External eGPU";
+        }
+    }
+    if constexpr (requires {
+                      adapter.isDiscrete();
+                      adapter.isIntegrated();
+                  })
+    {
+        if (adapter.isDiscrete())
+        {
+            details += " | Discrete GPU";
+        }
+        else if (adapter.isIntegrated())
+        {
+            details += " | Integrated GPU";
+        }
+    }
+    if constexpr (requires { adapter.memory(); })
+    {
+        if (adapter.memory() > 0)
+        {
+            double const memGb = static_cast<double>(adapter.memory()) / (1024.0 * 1024.0 * 1024.0);
+            details += conf::fmt::format(" | Memory: {:.1f} GB", memGb);
+        }
+    }
+    if constexpr (requires { adapter.apiVersion(); })
+    {
+        if (auto const ver = adapter.apiVersion(); ver > 0)
+        {
+            auto const major = (ver >> 22U) & 0x7FU;
+            auto const minor = (ver >> 12U) & 0x3FFU;
+            auto const patch = ver & 0xFFFU;
+            details += conf::fmt::format(" | API {}.{}.{}", major, minor, patch);
+        }
+    }
+    return details;
+}
+
 /// \brief Query hardware display modes from system monitors as a fallback or cross-platform query.
 /// \return List of video modes detected on connected displays.
 auto queryFallbackVideoModes() -> std::vector<gfx::VideoMode>
 {
-    std::vector<gfx::VideoMode> modes;
-    for (auto const& monitor : gfx::os::enumerateMonitors())
+    auto modes = gfx::enumerateVideoModes();
+    if (modes.empty())
     {
-        // LCOV_EXCL_START
-        // Headless CI runners have no physical monitors attached.
-        gfx::VideoMode const vm{static_cast<std::uint16_t>(monitor.width()), static_cast<std::uint16_t>(monitor.height()), 32, 60};
-        if (conf::ranges::find(modes, vm) == modes.end())
+        for (auto const& monitor : gfx::os::enumerateMonitors())
         {
-            modes.push_back(vm);
+            // LCOV_EXCL_START
+            // Headless CI runners have no physical monitors attached.
+            gfx::VideoMode const vm{static_cast<std::uint16_t>(monitor.width()), static_cast<std::uint16_t>(monitor.height()), 32, 60};
+            if (conf::ranges::find(modes, vm) == modes.end())
+            {
+                modes.push_back(vm);
+            }
+            // LCOV_EXCL_STOP
         }
-        // LCOV_EXCL_STOP
     }
     if (modes.empty())
     {
@@ -145,7 +224,8 @@ auto queryFallbackVideoModes() -> std::vector<gfx::VideoMode>
     return modes;
 }
 
-/// \brief Query real hardware adapters and video modes for the selected graphics API.
+/// \brief Query real hardware adapters and video modes for the selected graphics API
+///     before constructing a RenderSystem.
 /// \param[in] api
 ///     The selected graphics backend API.
 /// \return List of hardware adapters with their respective video modes.
@@ -153,40 +233,38 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
 {
     std::vector<HardwareAdapterEntry> result;
 
-#if (MORPHEUS_RENDER_SYSTEM_METAL)
-    if (api == API::Metal)
-    {
-        auto metalAdapters = gfx::metal::enumerateAdapters();
-        for (auto const& adapter : metalAdapters)
-        {
-            HardwareAdapterEntry entry;
-            entry.name = std::string(adapter.name());
+    boost::hana::for_each(RenderSystemFactory::availableAPIs(),
+                          [&](auto const& pair)
+                          {
+                              auto key = boost::hana::first(pair);
+                              auto value = boost::hana::second(pair);
+                              using KeyType = typename decltype(key)::type;
+                              using RenderSystem = typename decltype(value)::type;
 
-            std::string details = conf::fmt::format("Registry ID: {:#x}", adapter.id());
-            if (adapter.isLowPower())
-            {
-                details += " | Low-Power GPU";
-            }
-            if (adapter.isRemovable())
-            {
-                details += " | External eGPU";
-            }
-            if (adapter.memory() > 0)
-            {
-                double const memGb = static_cast<double>(adapter.memory()) / (1024.0 * 1024.0 * 1024.0);
-                details += conf::fmt::format(" | Max Working Memory: {:.1f} GB", memGb);
-            }
-            entry.details = std::move(details);
-            entry.videoModes = adapter.getVideoModes();
+                              if (KeyType::value != api)
+                              {
+                                  return;
+                              }
 
-            for (auto const& vm : entry.videoModes)
-            {
-                entry.videoModeLabels.push_back(formatVideoModeLabel(vm));
-            }
-            result.push_back(std::move(entry));
-        }
-    }
-#endif
+                              for (auto const& adapter : RenderSystem::enumerateAdapters())
+                              {
+                                  HardwareAdapterEntry entry;
+                                  entry.name = toUtf8String(adapter.name());
+                                  entry.details = formatAdapterDetails(adapter);
+
+                                  for (auto const& vm : adapter.getVideoModes())
+                                  {
+                                      gfx::VideoMode const mode{static_cast<std::uint16_t>(vm.width()),
+                                                                static_cast<std::uint16_t>(vm.height()),
+                                                                static_cast<std::uint16_t>(vm.colourDepth()),
+                                                                static_cast<std::uint16_t>(vm.refreshRate())};
+                                      entry.videoModes.push_back(mode);
+                                      entry.videoModeLabels.push_back(formatVideoModeLabel(mode));
+                                  }
+
+                                  result.push_back(std::move(entry));
+                              }
+                          });
 
     if (result.empty())
     {

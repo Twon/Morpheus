@@ -1,3 +1,4 @@
+#include <morpheus/gfx/platform/concepts/render_system.hpp>
 #include <morpheus/gfx/vulkan/render_system.hpp>
 
 #include <catch2/catch_all.hpp>
@@ -11,9 +12,27 @@
 namespace morpheus::gfx::vulkan
 {
 
-TEST_CASE("Verify the Graphics API", "[morpheus.gfx.vulkan.render_system.api]")
+TEST_CASE("Verify the Graphics API and concepts", "[morpheus.gfx.vulkan.render_system.api]")
 {
+    STATIC_REQUIRE(gfx::concepts::RenderSystem<RenderSystem>);
     STATIC_REQUIRE(RenderSystem::getGraphicsApi() == "Vulkan");
+}
+
+TEST_CASE("Create Vulkan RenderSystem from pre-enumerated adapter", "[morpheus.gfx.vulkan.render_system]")
+{
+    auto const adapters = RenderSystem::enumerateAdapters();
+    if (!adapters.empty())
+    {
+        auto renderSystem = RenderSystem::create(adapters.front());
+        REQUIRE(renderSystem.has_value());
+        REQUIRE(renderSystem->selectedAdapter().has_value());
+        REQUIRE(renderSystem->selectedAdapter()->name() == adapters.front().name());
+
+        boost::uuids::uuid const bogusUuid{{0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0}};
+        Adapter const missing("Missing GPU", 0xFFFFFFFFu, Vendor::Unknown, vk::PhysicalDeviceType::eOther, 0, bogusUuid, 0, 0);
+        auto missingResult = RenderSystem::create(missing);
+        REQUIRE_FALSE(missingResult.has_value());
+    }
 }
 
 } // namespace morpheus::gfx::vulkan

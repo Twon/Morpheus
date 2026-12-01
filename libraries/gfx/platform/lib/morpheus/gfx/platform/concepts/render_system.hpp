@@ -16,9 +16,12 @@ namespace morpheus::gfx::concepts
 template <typename T>
 concept RenderSystem = requires(T t) {
     // typename T::Window;
+    typename T::Adapter;
+    requires Adapter<typename T::Adapter>;
 
     { T::getGraphicsApi() } -> std::same_as<std::string_view>;
     { T::getGraphicsApiDescription() } -> std::same_as<std::string_view>;
+    { T::enumerateAdapters() } -> AdapterRange;
 
     //    requires !meta::Copyable<T>;
     //    { t.adapters() } -> AdapterRange;

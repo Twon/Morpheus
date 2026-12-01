@@ -1,5 +1,6 @@
 #pragma once
 
+#include <morpheus/gfx/metal/adapter.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
 
 #include <string_view>
@@ -13,6 +14,7 @@ class RenderSystem
 {
 public:
     using Window = macos::RenderWindow; ///< Associated platform render window type.
+    using Adapter = metal::Adapter;     ///< Associated graphics hardware adapter type.
 
     /// Default constructor.
     RenderSystem() = default;
@@ -28,6 +30,9 @@ public:
 
     /// Get the description of the underlying graphic API.
     [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view;
+
+    /// Enumerate available Metal adapters before constructing a RenderSystem.
+    [[nodiscard]] static auto enumerateAdapters() -> AdapterList { return metal::enumerateAdapters(); }
 
 private:
     class Implementation;

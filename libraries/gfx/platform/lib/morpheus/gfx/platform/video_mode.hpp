@@ -3,6 +3,7 @@
 #include <compare>
 #include <cstdint>
 #include <tuple>
+#include <vector>
 
 namespace morpheus::gfx
 {
@@ -76,5 +77,8 @@ private:
     std::uint16_t mRefreshRate = 0;
     ///@}
 };
+
+/// Enumerate all unique display video modes supported by the host operating system's active displays.
+[[nodiscard]] auto enumerateVideoModes() -> std::vector<VideoMode>;
 
 } // namespace morpheus::gfx

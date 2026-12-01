@@ -9,8 +9,9 @@
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
+#include <optional>
+#include <string>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 namespace morpheus::gfx::vulkan
@@ -22,8 +23,9 @@ class RenderSystem : public gfx::RenderSystem
 {
 public:
     using Window = gfx::os::RenderWindow;
+    using Adapter = vulkan::Adapter;
 
-    RenderSystem(std::string_view const appName, std::string_view const engineName);
+    RenderSystem(std::string_view appName, std::string_view engineName);
 
     RenderSystem(RenderSystem const&) = delete;
     RenderSystem& operator=(RenderSystem const&) = delete;
@@ -37,17 +39,32 @@ public:
     /// Get the description of the underlying graphic API.
     [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view;
 
-    [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
+    /// Enumerate available Vulkan adapters before constructing a RenderSystem.
+    [[nodiscard]] static auto enumerateAdapters() -> AdapterList { return vulkan::enumerateAdapters(); }
 
-    auto const& adapters() const { return mAdapters; }
+    /// Create a Vulkan render system using the default physical device.
+    [[nodiscard]] static auto create(std::string_view appName = "Morpheus", std::string_view engineName = "Morpheus")
+        -> conf::exp::expected<RenderSystem, std::string>;
+
+    /// Create a Vulkan render system bound to a previously discovered adapter.
+    [[nodiscard]] static auto create(Adapter const& adapter, std::string_view appName = "Morpheus", std::string_view engineName = "Morpheus")
+        -> conf::exp::expected<RenderSystem, std::string>;
+
+    [[nodiscard]] auto adapters() const noexcept -> AdapterList const& { return mAdapters; }
+
+    [[nodiscard]] auto selectedAdapter() const noexcept -> std::optional<Adapter> const& { return mSelectedAdapter; }
 
 private:
+    RenderSystem(std::string_view appName, std::string_view engineName, std::optional<Adapter> const& requestedAdapter);
+
     vk::raii::Context mContext;                                /// Vulkan context including loader.
     vk::raii::Instance mInstance;                              /// Vulkan instance stores all per instance state.
+    std::optional<vk::raii::PhysicalDevice> mPhysicalDevice;   /// Selected Vulkan physical device, if resolved.
     Version mVulkanVersion;                                    /// The instance version of Vulkan available.
     std::vector<vk::ExtensionProperties> mAvailableExtensions; /// The available Vulkan extension properties.
     std::vector<vk::LayerProperties> mAvailableLayers;         /// The available Vulkan layer properties.
     AdapterList mAdapters;
+    std::optional<Adapter> mSelectedAdapter;
 };
 
 constexpr auto RenderSystem::getGraphicsApi() noexcept -> std::string_view
