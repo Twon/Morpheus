@@ -13,9 +13,52 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 namespace morpheus::gfx::vulkan
 {
 
+namespace detail
+{
+
+auto findMatchingAdapterIndex(AdapterList const& candidates, std::optional<Adapter> const& requested) -> std::optional<std::size_t>
+{
+    if (candidates.empty())
+    {
+        return std::nullopt;
+    }
+
+    if (!requested.has_value())
+    {
+        return std::size_t{0};
+    }
+
+    // Prefer exact UUID match when available.
+    if (!requested->deviceUuid().is_nil())
+    {
+        for (std::size_t i = 0; i < candidates.size(); ++i)
+        {
+            if (candidates[i].deviceUuid() == requested->deviceUuid())
+            {
+                return i;
+            }
+        }
+    }
+
+    // Fall back to matching (vendor, deviceID).
+    for (std::size_t i = 0; i < candidates.size(); ++i)
+    {
+        if (candidates[i].id() == requested->id() && candidates[i].vendor() == requested->vendor())
+        {
+            return i;
+        }
+    }
+
+    return std::nullopt;
+}
+
+} // namespace detail
+
 namespace
 {
 
+// LCOV_EXCL_START
+// Requires a live Vulkan loader/ICD and physical device.
 auto createInstance(vk::raii::Context const& context, std::string_view const appName, std::string_view const engineName) -> vk::raii::Instance
 {
     std::string const appNameStr(appName);
@@ -58,30 +101,21 @@ auto resolvePhysicalDevice(vk::raii::Instance const& instance, std::optional<Ada
         return std::move(physicalDevices.front());
     }
 
-    // Prefer exact UUID match when available.
-    if (!requested->deviceUuid().is_nil())
+    AdapterList candidates;
+    candidates.reserve(physicalDevices.size());
+    for (auto const& device : physicalDevices)
     {
-        for (auto& device : physicalDevices)
-        {
-            if (Adapter(device).deviceUuid() == requested->deviceUuid())
-            {
-                return std::move(device);
-            }
-        }
+        candidates.emplace_back(device);
     }
 
-    // Fall back to matching (vendor, deviceID).
-    for (auto& device : physicalDevices)
+    if (auto const index = detail::findMatchingAdapterIndex(candidates, requested); index.has_value())
     {
-        Adapter const candidate(device);
-        if (candidate.id() == requested->id() && candidate.vendor() == requested->vendor())
-        {
-            return std::move(device);
-        }
+        return std::move(physicalDevices[*index]);
     }
 
     return std::nullopt;
 }
+// LCOV_EXCL_STOP
 
 } // namespace
 

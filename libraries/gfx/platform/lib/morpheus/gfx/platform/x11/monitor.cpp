@@ -108,10 +108,10 @@ auto enumerateVideoModes() -> std::vector<VideoMode>
             modes.push_back(vm);
         }
     }
-    // LCOV_EXCL_STOP
 
     conf::ranges::sort(modes);
     return modes;
+    // LCOV_EXCL_STOP
 }
 
 } // namespace morpheus::gfx::x11

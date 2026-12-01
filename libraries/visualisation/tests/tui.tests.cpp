@@ -4,7 +4,9 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -557,6 +559,126 @@ TEST_CASE("Test headless Tui Tab 5 window configuration, parsing fallbacks, and 
 
         REQUIRE(tui2.isFinished());
         REQUIRE_FALSE(tui2.result().has_value());
+    }
+}
+
+TEST_CASE("Test TUI adapter string conversion and detail formatting helpers", "[morpheus.vis.tui]")
+{
+    struct FullMockAdapter
+    {
+        std::uint32_t deviceId = 0x1234u;
+        std::string deviceName;
+        gfx::Vendor deviceVendor = gfx::Vendor::NVidia;
+        bool lowPower = false;
+        bool removable = false;
+        bool discrete = false;
+        bool integrated = false;
+        std::uint64_t memoryBytes = 0;
+        std::uint32_t vulkanApiVersion = 0;
+        std::vector<gfx::VideoMode> modes;
+
+        [[nodiscard]] auto id() const noexcept -> std::uint32_t { return deviceId; }
+        [[nodiscard]] auto name() const noexcept -> std::string_view { return deviceName; }
+        [[nodiscard]] auto vendor() const noexcept -> gfx::Vendor { return deviceVendor; }
+        [[nodiscard]] auto isLowPower() const noexcept -> bool { return lowPower; }
+        [[nodiscard]] auto isRemovable() const noexcept -> bool { return removable; }
+        [[nodiscard]] auto isDiscrete() const noexcept -> bool { return discrete; }
+        [[nodiscard]] auto isIntegrated() const noexcept -> bool { return integrated; }
+        [[nodiscard]] auto memory() const noexcept -> std::uint64_t { return memoryBytes; }
+        [[nodiscard]] auto apiVersion() const noexcept -> std::uint32_t { return vulkanApiVersion; }
+        [[nodiscard]] auto getVideoModes() const -> std::vector<gfx::VideoMode> const& { return modes; }
+    };
+
+    struct WideStringMockAdapter
+    {
+        std::string deviceId;
+        std::wstring deviceName;
+        gfx::Vendor deviceVendor = gfx::Vendor::Intel;
+        std::vector<gfx::VideoMode> modes;
+
+        [[nodiscard]] auto id() const noexcept -> std::string const& { return deviceId; }
+        [[nodiscard]] auto name() const noexcept -> std::wstring_view { return deviceName; }
+        [[nodiscard]] auto vendor() const noexcept -> gfx::Vendor { return deviceVendor; }
+        [[nodiscard]] auto getVideoModes() const -> std::vector<gfx::VideoMode> const& { return modes; }
+    };
+
+    STATIC_REQUIRE(gfx::concepts::Adapter<FullMockAdapter>);
+    STATIC_REQUIRE(gfx::concepts::Adapter<WideStringMockAdapter>);
+
+    SECTION("toUtf8String converts narrow and wide strings with non-ASCII fallback")
+    {
+        REQUIRE(detail::toUtf8String(std::string_view{"NVIDIA RTX"}) == "NVIDIA RTX");
+        std::wstring wide = L"GPU-";
+        wide.push_back(static_cast<wchar_t>(0x00E9));
+        REQUIRE(detail::toUtf8String(std::wstring_view{wide}) == "GPU-?");
+    }
+
+    SECTION("formatAdapterDetails and toHardwareAdapterInfo cover discrete, low-power, removable, memory, and API version")
+    {
+        FullMockAdapter const discreteAdapter{
+            0x2684u,
+            "Discrete Test GPU",
+            gfx::Vendor::NVidia,
+            true,
+            true,
+            true,
+            false,
+            8ULL * 1024 * 1024 * 1024,
+            (1u << 22u) | (3u << 12u) | 250u,
+            {gfx::VideoMode{1920, 1080, 32, 60}},
+        };
+        REQUIRE(discreteAdapter.vendor() == gfx::Vendor::NVidia);
+
+        auto const info = detail::toHardwareAdapterInfo(discreteAdapter);
+        REQUIRE(info.name == "Discrete Test GPU");
+        REQUIRE(info.details.find("Device ID: 0x2684") != std::string::npos);
+        REQUIRE(info.details.find("Low-Power GPU") != std::string::npos);
+        REQUIRE(info.details.find("External eGPU") != std::string::npos);
+        REQUIRE(info.details.find("Discrete GPU") != std::string::npos);
+        REQUIRE(info.details.find("Memory: 8.0 GB") != std::string::npos);
+        REQUIRE(info.details.find("API 1.3.250") != std::string::npos);
+        REQUIRE(info.videoModes.size() == 1u);
+        REQUIRE(info.videoModes.front() == gfx::VideoMode{1920, 1080, 32, 60});
+    }
+
+    SECTION("formatAdapterDetails covers integrated GPU with zero memory and API version")
+    {
+        FullMockAdapter const integratedAdapter{
+            0x0100u,
+            "Integrated Test GPU",
+            gfx::Vendor::Intel,
+            false,
+            false,
+            false,
+            true,
+            0u,
+            0u,
+            {},
+        };
+
+        auto const details = detail::formatAdapterDetails(integratedAdapter);
+        REQUIRE(details.find("Device ID: 0x100") != std::string::npos);
+        REQUIRE(details.find("Integrated GPU") != std::string::npos);
+        REQUIRE(details.find("Low-Power") == std::string::npos);
+        REQUIRE(details.find("External eGPU") == std::string::npos);
+        REQUIRE(details.find("Memory:") == std::string::npos);
+        REQUIRE(details.find("API ") == std::string::npos);
+    }
+
+    SECTION("toHardwareAdapterInfo handles non-integral IDs and wide adapter names")
+    {
+        WideStringMockAdapter const wideAdapter{
+            "pci-0000:01:00.0",
+            L"Wide GPU",
+            gfx::Vendor::Intel,
+            {gfx::VideoMode{1280, 720, 32, 120}},
+        };
+        REQUIRE(wideAdapter.vendor() == gfx::Vendor::Intel);
+
+        auto const info = detail::toHardwareAdapterInfo(wideAdapter);
+        REQUIRE(info.name == "Wide GPU");
+        REQUIRE(info.details == "Device ID: pci-0000:01:00.0");
+        REQUIRE(info.videoModes.size() == 1u);
     }
 }
 

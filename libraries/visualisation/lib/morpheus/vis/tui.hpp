@@ -1,14 +1,19 @@
 #pragma once
 
+#include <morpheus/core/conformance/format.hpp>
+#include <morpheus/gfx/platform/concepts/adapter.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 #include <morpheus/gfx/platform/video_mode.hpp>
 #include <morpheus/vis/render_system_factory.hpp>
 
+#include <concepts>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace morpheus::vis
@@ -152,5 +157,96 @@ private:
     struct Impl;
     std::unique_ptr<Impl> mImpl;
 };
+
+namespace detail
+{
+
+/// \brief Convert a narrow string-like adapter name to UTF-8 std::string.
+[[nodiscard]] auto toUtf8String(std::string_view str) -> std::string;
+
+/// \brief Convert a wide string-like adapter name to ASCII/UTF-8 std::string.
+[[nodiscard]] auto toUtf8String(std::wstring_view wstr) -> std::string;
+
+/// \brief Format rich hardware details from any type satisfying gfx::concepts::Adapter.
+template <gfx::concepts::Adapter AdapterT>
+[[nodiscard]] auto formatAdapterDetails(AdapterT const& adapter) -> std::string
+{
+    std::string details;
+    if constexpr (std::integral<std::remove_cvref_t<decltype(adapter.id())>>)
+    {
+        details = conf::fmt::format("Device ID: {:#x}", adapter.id());
+    }
+    else
+    {
+        details = conf::fmt::format("Device ID: {}", adapter.id());
+    }
+
+    if constexpr (requires { adapter.isLowPower(); })
+    {
+        if (adapter.isLowPower())
+        {
+            details += " | Low-Power GPU";
+        }
+    }
+    if constexpr (requires { adapter.isRemovable(); })
+    {
+        if (adapter.isRemovable())
+        {
+            details += " | External eGPU";
+        }
+    }
+    if constexpr (requires {
+                      adapter.isDiscrete();
+                      adapter.isIntegrated();
+                  })
+    {
+        if (adapter.isDiscrete())
+        {
+            details += " | Discrete GPU";
+        }
+        else if (adapter.isIntegrated())
+        {
+            details += " | Integrated GPU";
+        }
+    }
+    if constexpr (requires { adapter.memory(); })
+    {
+        if (adapter.memory() > 0)
+        {
+            double const memGb = static_cast<double>(adapter.memory()) / (1024.0 * 1024.0 * 1024.0);
+            details += conf::fmt::format(" | Memory: {:.1f} GB", memGb);
+        }
+    }
+    if constexpr (requires { adapter.apiVersion(); })
+    {
+        if (auto const ver = adapter.apiVersion(); ver > 0)
+        {
+            auto const major = (ver >> 22U) & 0x7FU;
+            auto const minor = (ver >> 12U) & 0x3FFU;
+            auto const patch = ver & 0xFFFU;
+            details += conf::fmt::format(" | API {}.{}.{}", major, minor, patch);
+        }
+    }
+    return details;
+}
+
+/// \brief Convert any type satisfying gfx::concepts::Adapter into HardwareAdapterInfo.
+template <gfx::concepts::Adapter AdapterT>
+[[nodiscard]] auto toHardwareAdapterInfo(AdapterT const& adapter) -> HardwareAdapterInfo
+{
+    HardwareAdapterInfo info;
+    info.name = toUtf8String(adapter.name());
+    info.details = formatAdapterDetails(adapter);
+    for (auto const& vm : adapter.getVideoModes())
+    {
+        info.videoModes.emplace_back(static_cast<std::uint16_t>(vm.width()),
+                                     static_cast<std::uint16_t>(vm.height()),
+                                     static_cast<std::uint16_t>(vm.colourDepth()),
+                                     static_cast<std::uint16_t>(vm.refreshRate()));
+    }
+    return info;
+}
+
+} // namespace detail
 
 } // namespace morpheus::vis

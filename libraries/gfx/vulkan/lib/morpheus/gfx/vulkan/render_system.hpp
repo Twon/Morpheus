@@ -9,6 +9,7 @@
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -50,9 +51,9 @@ public:
     [[nodiscard]] static auto create(Adapter const& adapter, std::string_view appName = "Morpheus", std::string_view engineName = "Morpheus")
         -> conf::exp::expected<RenderSystem, std::string>;
 
-    [[nodiscard]] auto adapters() const noexcept -> AdapterList const& { return mAdapters; }
+    [[nodiscard]] auto adapters() const noexcept -> AdapterList const& { return mAdapters; } // LCOV_EXCL_LINE
 
-    [[nodiscard]] auto selectedAdapter() const noexcept -> std::optional<Adapter> const& { return mSelectedAdapter; }
+    [[nodiscard]] auto selectedAdapter() const noexcept -> std::optional<Adapter> const& { return mSelectedAdapter; } // LCOV_EXCL_LINE
 
 private:
     RenderSystem(std::string_view appName, std::string_view engineName, std::optional<Adapter> const& requestedAdapter);
@@ -76,5 +77,19 @@ constexpr auto RenderSystem::getGraphicsApiDescription() noexcept -> std::string
 {
     return "Khronos Vulkan API: Modern, explicit, cross-platform graphics and compute API.";
 }
+
+namespace detail
+{
+
+/// \brief Resolve the index of the candidate adapter best matching an optional request.
+///     Prefers an exact non-nil device UUID match, falling back to matching (vendor, id).
+/// \param[in] candidates
+///     Available adapters enumerated from a Vulkan instance.
+/// \param[in] requested
+///     Optional adapter requested by the caller; when empty, selects index 0.
+/// \return Index into \p candidates if resolved, or std::nullopt if no candidate matches.
+[[nodiscard]] auto findMatchingAdapterIndex(AdapterList const& candidates, std::optional<Adapter> const& requested) -> std::optional<std::size_t>;
+
+} // namespace detail
 
 } // namespace morpheus::gfx::vulkan

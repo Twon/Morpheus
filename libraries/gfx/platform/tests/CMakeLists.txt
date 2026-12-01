@@ -5,6 +5,7 @@ morpheus_add_tests(
 
 target_sources(MorpheusGfxTests
     PRIVATE
+        adapter.tests.cpp
         image.tests.cpp
         monitor.tests.cpp
         render_window.tests.cpp

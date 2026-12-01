@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <string>
@@ -27,6 +28,27 @@
 
 namespace morpheus::vis
 {
+
+namespace detail
+{
+
+auto toUtf8String(std::string_view const str) -> std::string
+{
+    return std::string(str);
+}
+
+auto toUtf8String(std::wstring_view const wstr) -> std::string
+{
+    std::string result;
+    result.reserve(wstr.size());
+    for (wchar_t const ch : wstr)
+    {
+        result.push_back(ch >= 0 && ch <= 0x7F ? static_cast<char>(ch) : '?');
+    }
+    return result;
+}
+
+} // namespace detail
 
 namespace
 {
@@ -117,84 +139,18 @@ auto getRenderSystemsInfo(API const initialApi, std::function<std::vector<Render
     return std::tuple(std::move(availableSystems), std::move(renderSystemNames), selectedRenderSystem);
 }
 
-/// \brief Convert a narrow or wide string-like adapter name to UTF-8 std::string.
-[[maybe_unused]] auto toUtf8String(std::string_view const str) -> std::string
+/// \brief Convert HardwareAdapterInfo into an internal HardwareAdapterEntry with preformatted labels.
+auto toHardwareAdapterEntry(HardwareAdapterInfo&& info) -> HardwareAdapterEntry
 {
-    return std::string(str);
-}
-
-[[maybe_unused]] auto toUtf8String(std::wstring_view const wstr) -> std::string
-{
-    std::string result;
-    result.reserve(wstr.size());
-    for (wchar_t const ch : wstr)
+    HardwareAdapterEntry entry;
+    entry.name = std::move(info.name);
+    entry.details = std::move(info.details);
+    entry.videoModes = std::move(info.videoModes);
+    for (auto const& vm : entry.videoModes)
     {
-        result.push_back(ch >= 0 && ch <= 0x7F ? static_cast<char>(ch) : '?');
+        entry.videoModeLabels.push_back(formatVideoModeLabel(vm));
     }
-    return result;
-}
-
-/// \brief Format rich hardware details from any type satisfying gfx::concepts::Adapter.
-template <gfx::concepts::Adapter AdapterT>
-auto formatAdapterDetails(AdapterT const& adapter) -> std::string
-{
-    std::string details;
-    if constexpr (std::integral<std::remove_cvref_t<decltype(adapter.id())>>)
-    {
-        details = conf::fmt::format("Device ID: {:#x}", adapter.id());
-    }
-    else
-    {
-        details = conf::fmt::format("Device ID: {}", adapter.id());
-    }
-
-    if constexpr (requires { adapter.isLowPower(); })
-    {
-        if (adapter.isLowPower())
-        {
-            details += " | Low-Power GPU";
-        }
-    }
-    if constexpr (requires { adapter.isRemovable(); })
-    {
-        if (adapter.isRemovable())
-        {
-            details += " | External eGPU";
-        }
-    }
-    if constexpr (requires {
-                      adapter.isDiscrete();
-                      adapter.isIntegrated();
-                  })
-    {
-        if (adapter.isDiscrete())
-        {
-            details += " | Discrete GPU";
-        }
-        else if (adapter.isIntegrated())
-        {
-            details += " | Integrated GPU";
-        }
-    }
-    if constexpr (requires { adapter.memory(); })
-    {
-        if (adapter.memory() > 0)
-        {
-            double const memGb = static_cast<double>(adapter.memory()) / (1024.0 * 1024.0 * 1024.0);
-            details += conf::fmt::format(" | Memory: {:.1f} GB", memGb);
-        }
-    }
-    if constexpr (requires { adapter.apiVersion(); })
-    {
-        if (auto const ver = adapter.apiVersion(); ver > 0)
-        {
-            auto const major = (ver >> 22U) & 0x7FU;
-            auto const minor = (ver >> 12U) & 0x3FFU;
-            auto const patch = ver & 0xFFFU;
-            details += conf::fmt::format(" | API {}.{}.{}", major, minor, patch);
-        }
-    }
-    return details;
+    return entry;
 }
 
 /// \brief Query hardware display modes from system monitors as a fallback or cross-platform query.
@@ -247,24 +203,20 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
                                   return;
                               }
 
-                              for (auto const& adapter : RenderSystem::enumerateAdapters())
+                              try
                               {
-                                  HardwareAdapterEntry entry;
-                                  entry.name = toUtf8String(adapter.name());
-                                  entry.details = formatAdapterDetails(adapter);
-
-                                  for (auto const& vm : adapter.getVideoModes())
+                                  for (auto const& adapter : RenderSystem::enumerateAdapters())
                                   {
-                                      gfx::VideoMode const mode{static_cast<std::uint16_t>(vm.width()),
-                                                                static_cast<std::uint16_t>(vm.height()),
-                                                                static_cast<std::uint16_t>(vm.colourDepth()),
-                                                                static_cast<std::uint16_t>(vm.refreshRate())};
-                                      entry.videoModes.push_back(mode);
-                                      entry.videoModeLabels.push_back(formatVideoModeLabel(mode));
+                                      // LCOV_EXCL_START
+                                      // Headless CI runners have no Vulkan/OpenGL hardware adapters.
+                                      result.push_back(toHardwareAdapterEntry(detail::toHardwareAdapterInfo(adapter)));
+                                      // LCOV_EXCL_STOP
                                   }
-
-                                  result.push_back(std::move(entry));
                               }
+                              // LCOV_EXCL_START
+                              catch (std::exception const&)
+                              {}
+                              // LCOV_EXCL_STOP
                           });
 
     if (result.empty())
@@ -301,15 +253,7 @@ auto makeAdapterQuery(std::function<std::vector<HardwareAdapterInfo>(API)> query
         std::vector<HardwareAdapterEntry> entries;
         for (auto& info : query(api))
         {
-            HardwareAdapterEntry entry;
-            entry.name = std::move(info.name);
-            entry.details = std::move(info.details);
-            entry.videoModes = std::move(info.videoModes);
-            for (auto const& vm : entry.videoModes)
-            {
-                entry.videoModeLabels.push_back(formatVideoModeLabel(vm));
-            }
-            entries.push_back(std::move(entry));
+            entries.push_back(toHardwareAdapterEntry(std::move(info)));
         }
         return entries;
     };

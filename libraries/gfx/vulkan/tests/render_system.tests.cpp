@@ -16,6 +16,59 @@ TEST_CASE("Verify the Graphics API and concepts", "[morpheus.gfx.vulkan.render_s
 {
     STATIC_REQUIRE(gfx::concepts::RenderSystem<RenderSystem>);
     STATIC_REQUIRE(RenderSystem::getGraphicsApi() == "Vulkan");
+    STATIC_REQUIRE(!RenderSystem::getGraphicsApiDescription().empty());
+}
+
+TEST_CASE("Resolve Vulkan adapter selection by UUID and vendor/device ID", "[morpheus.gfx.vulkan.render_system]")
+{
+    boost::uuids::uuid const uuidA{
+        {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10}
+    };
+    boost::uuids::uuid const uuidB{
+        {0x10, 0x0F, 0x0E, 0x0D, 0x0C, 0x0B, 0x0A, 0x09, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01}
+    };
+
+    Adapter const gpuA("GPU A", 0x1001u, Vendor::AmdAti, vk::PhysicalDeviceType::eIntegratedGpu, 0, uuidA, 0, 0);
+    Adapter const gpuB("GPU B", 0x2002u, Vendor::NVidia, vk::PhysicalDeviceType::eDiscreteGpu, 0, uuidB, 0, 0);
+    AdapterList const candidates{gpuA, gpuB};
+
+    SECTION("Empty candidate list returns nullopt")
+    {
+        REQUIRE_FALSE(detail::findMatchingAdapterIndex({}, std::nullopt).has_value());
+        REQUIRE_FALSE(detail::findMatchingAdapterIndex({}, gpuA).has_value());
+    }
+
+    SECTION("Unspecified requested adapter selects first candidate")
+    {
+        auto const idx = detail::findMatchingAdapterIndex(candidates, std::nullopt);
+        REQUIRE(idx.has_value());
+        REQUIRE(*idx == 0u);
+    }
+
+    SECTION("Non-nil UUID matches exact candidate")
+    {
+        Adapter const byUuid("Renamed", 0x9999u, Vendor::Unknown, vk::PhysicalDeviceType::eOther, 0, uuidB, 0, 0);
+        auto const idx = detail::findMatchingAdapterIndex(candidates, byUuid);
+        REQUIRE(idx.has_value());
+        REQUIRE(*idx == 1u);
+    }
+
+    SECTION("Nil UUID falls back to matching vendor and device ID")
+    {
+        Adapter const byVendorId("Fallback", 0x2002u, Vendor::NVidia, vk::PhysicalDeviceType::eOther, 0, boost::uuids::uuid{}, 0, 0);
+        auto const idx = detail::findMatchingAdapterIndex(candidates, byVendorId);
+        REQUIRE(idx.has_value());
+        REQUIRE(*idx == 1u);
+    }
+
+    SECTION("Unmatched UUID and vendor/device ID returns nullopt")
+    {
+        boost::uuids::uuid const uuidMissing{
+            {0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0}
+        };
+        Adapter const missing("Missing", 0xFFFFu, Vendor::Unknown, vk::PhysicalDeviceType::eOther, 0, uuidMissing, 0, 0);
+        REQUIRE_FALSE(detail::findMatchingAdapterIndex(candidates, missing).has_value());
+    }
 }
 
 TEST_CASE("Create Vulkan RenderSystem from pre-enumerated adapter", "[morpheus.gfx.vulkan.render_system]")
@@ -23,18 +76,22 @@ TEST_CASE("Create Vulkan RenderSystem from pre-enumerated adapter", "[morpheus.g
     auto const adapters = RenderSystem::enumerateAdapters();
     if (!adapters.empty())
     {
+        // LCOV_EXCL_START
+        // Headless CI runners do not have a Vulkan ICD installed.
         auto renderSystem = RenderSystem::create(adapters.front());
         REQUIRE(renderSystem.has_value());
         REQUIRE(renderSystem->selectedAdapter().has_value());
         REQUIRE(renderSystem->selectedAdapter()->name() == adapters.front().name());
-
-        boost::uuids::uuid const bogusUuid{
-            {0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0}
-        };
-        Adapter const missing("Missing GPU", 0xFFFFFFFFu, Vendor::Unknown, vk::PhysicalDeviceType::eOther, 0, bogusUuid, 0, 0);
-        auto missingResult = RenderSystem::create(missing);
-        REQUIRE_FALSE(missingResult.has_value());
+        // LCOV_EXCL_STOP
     }
+
+    boost::uuids::uuid const bogusUuid{
+        {0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8, 0xF7, 0xF6, 0xF5, 0xF4, 0xF3, 0xF2, 0xF1, 0xF0}
+    };
+    Adapter const missing("Missing GPU", 0xFFFFFFFFu, Vendor::Unknown, vk::PhysicalDeviceType::eOther, 0, bogusUuid, 0, 0);
+    auto missingResult = RenderSystem::create(missing);
+    REQUIRE_FALSE(missingResult.has_value());
+    REQUIRE_FALSE(missingResult.error().empty());
 }
 
 } // namespace morpheus::gfx::vulkan

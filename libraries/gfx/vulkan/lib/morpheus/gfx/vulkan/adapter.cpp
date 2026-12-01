@@ -15,6 +15,8 @@ namespace
 
 static_assert(boost::uuids::uuid::static_size() == VK_UUID_SIZE, "boost::uuids::uuid size must match VK_UUID_SIZE");
 
+// LCOV_EXCL_START
+// Requires a live Vulkan loader/ICD and physical device.
 auto extractDeviceUuid(vk::raii::PhysicalDevice const& physicalDevice, vk::PhysicalDeviceProperties const& props) -> boost::uuids::uuid
 {
     boost::uuids::uuid uuid{};
@@ -71,6 +73,7 @@ auto createDiscoveryInstance(vk::raii::Context const& context) -> vk::raii::Inst
     vk::InstanceCreateInfo const createInfo(flags, &applicationInfo, {}, extensions);
     return vk::raii::Instance(context, createInfo);
 }
+// LCOV_EXCL_STOP
 
 } // namespace
 
@@ -113,6 +116,8 @@ auto Adapter::getVideoModes() const -> VideoModeList
     return gfx::enumerateVideoModes();
 }
 
+// LCOV_EXCL_START
+// Requires a live Vulkan instance.
 auto enumerateAdapters(vk::raii::Instance const& instance) -> AdapterList
 {
     AdapterList adapters;
@@ -122,6 +127,7 @@ auto enumerateAdapters(vk::raii::Instance const& instance) -> AdapterList
     }
     return adapters;
 }
+// LCOV_EXCL_STOP
 
 auto enumerateAdapters() -> AdapterList
 {

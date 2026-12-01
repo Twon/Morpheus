@@ -6,6 +6,8 @@
 
 #include <libassert/assert.hpp>
 
+#include <cstdint>
+
 namespace morpheus::gfx::gl4::wgl
 {
 
@@ -63,8 +65,20 @@ auto Context::create(HWND const window, PIXELFORMATDESCRIPTOR const& pfd) -> Exp
         return createGLContext(hdc).transform(
             [window, hdc](HGLRC const hglrc)
             {
-                glbinding::initialize(
-                    [](char const* name) -> glbinding::ProcAddress { return conf::bit::bit_cast<glbinding::ProcAddress>(wglGetProcAddress(name)); }, true);
+                auto const resolveProcAddress = [](char const* const name) -> glbinding::ProcAddress
+                {
+                    if (auto const proc = wglGetProcAddress(name); proc != nullptr)
+                    {
+                        auto const addr = reinterpret_cast<std::uintptr_t>(proc);
+                        if (addr > 3u && addr != static_cast<std::uintptr_t>(-1))
+                        {
+                            return conf::bit::bit_cast<glbinding::ProcAddress>(proc);
+                        }
+                    }
+                    static HMODULE const opengl32 = GetModuleHandleA("opengl32.dll");
+                    return opengl32 ? conf::bit::bit_cast<glbinding::ProcAddress>(GetProcAddress(opengl32, name)) : nullptr;
+                };
+                glbinding::initialize(resolveProcAddress, false);
                 return Context(window, hdc, hglrc);
             });
     };
@@ -74,13 +88,13 @@ auto Context::create(HWND const window, PIXELFORMATDESCRIPTOR const& pfd) -> Exp
 
 Context::Context(HWND const window, HDC const hdc, HGLRC const hglrc)
     : mOwningWindow(window)
-    , mDeviceContext(hdc, {[this]() { MORPHEUS_WGL_VERIFY(ReleaseDC(*mOwningWindow, mDeviceContext.get())); }})
-    , mGLContext(hglrc, {[this]() { MORPHEUS_WGL_VERIFY(wglDeleteContext(mGLContext.get())); }})
+    , mDeviceContext(hdc, {[window](HDC const dc) { ReleaseDC(window, dc); }})
+    , mGLContext(hglrc, {[](HGLRC const rc) { wglDeleteContext(rc); }})
 {}
 
 Context::Context()
-    : mDeviceContext(wglGetCurrentDC(), {[]() {}})
-    , mGLContext(wglGetCurrentContext(), {[]() {}})
+    : mDeviceContext(wglGetCurrentDC(), {[](HDC) {}})
+    , mGLContext(wglGetCurrentContext(), {[](HGLRC) {}})
 {}
 
 Context::Expected Context::enable()

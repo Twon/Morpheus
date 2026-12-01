@@ -64,12 +64,15 @@ auto getOutputModes(DXGIOutput const& output) -> DXGIExpected<std::vector<DXGI_M
     UINT numModes = 0;
     HRESULT hr = output->GetDisplayModeList(DXGI_FORMAT_R8G8B8A8_UNORM, 0, &numModes, nullptr);
     if (FAILED(hr))
-        return std::unexpected(hr);
+        return conf::exp::unexpected(hr);
+
+    if (numModes == 0)
+        return std::vector<DXGI_MODE_DESC>{};
 
     std::vector<DXGI_MODE_DESC> displayModes(numModes);
     hr = output->GetDisplayModeList(DXGI_FORMAT_R8G8B8A8_UNORM, 0, &numModes, displayModes.data());
     if (FAILED(hr))
-        return std::unexpected(hr);
+        return conf::exp::unexpected(hr);
     return displayModes;
 }
 
@@ -78,10 +81,15 @@ auto getOutputModes(DXGIAdapter const& adapter)
     DXGIOutput output;
     std::vector<DXGI_MODE_DESC> displayModes;
 
-    for (UINT outputCount = 0; DXGI_ERROR_NOT_FOUND != adapter->EnumOutputs(outputCount, conf::ptr::out_ptr(output)); ++outputCount)
+    for (UINT outputCount = 0; SUCCEEDED(adapter->EnumOutputs(outputCount, conf::ptr::out_ptr(output))); ++outputCount)
     {
-        auto outputDisplayModes = throwOrUnwrap(getOutputModes(output));
-        displayModes.insert(displayModes.end(), std::make_move_iterator(outputDisplayModes.begin()), std::make_move_iterator(outputDisplayModes.end()));
+        auto outputDisplayModes = getOutputModes(output);
+        if (!outputDisplayModes)
+        {
+            continue;
+        }
+        displayModes.insert(
+            displayModes.end(), std::make_move_iterator(outputDisplayModes->begin()), std::make_move_iterator(outputDisplayModes->end()));
     }
 
     return displayModes;
@@ -96,9 +104,7 @@ Adapter::Adapter(DXGIAdapter dxgiAdapter)
 
 [[nodiscard]] Vendor Adapter::vendor() const noexcept
 {
-    auto const vendor = vendorFromPciId(mDescription.VendorId);
-    DEBUG_ASSERT(vendor);
-    return *vendor;
+    return vendorFromPciId(mDescription.VendorId).value_or(Vendor::Unknown);
 }
 
 auto Adapter::getVideoModes() const -> std::vector<VideoMode>
@@ -126,16 +132,15 @@ auto Adapter::getVideoModes() const -> std::vector<VideoMode>
 
 concurrency::Generator<Adapter> enumerateAdapters()
 {
-    auto const dxgiFactory = throwOrUnwrap(createDXGIFactory());
+    auto const dxgiFactory = createDXGIFactory();
+    if (!dxgiFactory)
+    {
+        co_return;
+    }
 
     DXGIAdapter pDXGIAdapter;
-    for (UINT adapterId = 0;; ++adapterId)
+    for (UINT adapterId = 0; SUCCEEDED((*dxgiFactory)->EnumAdapters1(adapterId, conf::ptr::out_ptr(pDXGIAdapter))); ++adapterId)
     {
-        if (DXGI_ERROR_NOT_FOUND != dxgiFactory->EnumAdapters1(adapterId, conf::ptr::out_ptr(pDXGIAdapter)))
-        {
-            break;
-        }
-
         // See if the adapter support the minimum level required by Direct 3D 12
         if (FAILED(D3D12CreateDevice(pDXGIAdapter.get(), D3D_FEATURE_LEVEL_12_0, _uuidof(ID3D12Device), nullptr)))
         {
