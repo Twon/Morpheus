@@ -25,18 +25,11 @@ target_include_directories(MorpheusGfxVulkan
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
 )
 
-
 target_compile_definitions(MorpheusGfxVulkan
     PUBLIC
         VK_NO_PROTOTYPES
         VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1
         # VULKAN_HPP_USE_STD_EXPECTED=1 ; Enable once all compiler support std::expected
-)
-
-target_precompile_headers(MorpheusGfxVulkan
-    PRIVATE
-        <vulkan/vulkan.hpp>
-        <vulkan/vulkan_raii.hpp>
 )
 
 target_link_libraries(MorpheusGfxVulkan
