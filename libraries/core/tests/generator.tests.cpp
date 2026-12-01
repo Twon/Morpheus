@@ -7,6 +7,8 @@
 #include <concepts>
 #include <cstddef>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace morpheus::concurrency
 {
@@ -41,6 +43,41 @@ TEST_CASE("Test a simple integrer based coroutine", "[morpheus.concurrency.gener
 
     auto const expectedRange = conf::ranges::views::iota(0, 5) | conf::ranges::views::transform([](auto x) { return x * 5; });
     REQUIRE(conf::ranges::equal(generateSequence(0, 25, 5), expectedRange));
+}
+
+TEST_CASE("Ensure generator supports explicit co_return", "[morpheus.concurrency.generator]")
+{
+    STATIC_REQUIRE(std::is_void_v<decltype(std::declval<Generator<int>::promise_type&>().return_void())>);
+
+    SECTION("Immediate co_return produces an empty sequence")
+    {
+        auto emptyGenerator = []() noexcept -> Generator<int> { co_return; };
+
+        auto const gen = emptyGenerator();
+        REQUIRE(gen.begin() == gen.end());
+    }
+
+    SECTION("Early co_return stops yielding remaining elements")
+    {
+        auto earlyStopGenerator = [](int const limit) noexcept -> Generator<int>
+        {
+            for (int i = 0; i < 10; ++i)
+            {
+                if (i == limit)
+                {
+                    co_return;
+                }
+                co_yield i;
+            }
+        };
+
+        std::vector<int> values;
+        for (int const value : earlyStopGenerator(3))
+        {
+            values.push_back(value);
+        }
+        REQUIRE(values == std::vector<int>{0, 1, 2});
+    }
 }
 
 } // namespace morpheus::concurrency

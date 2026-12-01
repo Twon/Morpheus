@@ -60,7 +60,7 @@ struct Generator
 
         auto get_return_object() { return Generator{handle_type::from_promise(*this)}; }
 
-        auto return_void() { return coro::suspend_never{}; }
+        void return_void() noexcept {}
 
         template <std::convertible_to<T> From>
         auto yield_value(From&& from)
