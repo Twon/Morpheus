@@ -16,7 +16,7 @@ target_link_libraries(MorpheusVisualisation
         $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_DIRECT_X12}>:morpheus::gfx::d3d12>
         $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_METAL}>:morpheus::gfx::metal>
         morpheus::gfx::platform
-        $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_OPENGL}>:morpheus::gfx::gl4>
+        $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_OPENGL4}>:morpheus::gfx::gl4>
         $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_VULKAN}>:morpheus::gfx::vulkan>
 )
 
@@ -24,7 +24,7 @@ target_compile_definitions(MorpheusVisualisation
     PUBLIC
         $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_DIRECT_X12}>:MORPHEUS_RENDER_SYSTEM_DIRECT_X12=1>
         $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_METAL}>:MORPHEUS_RENDER_SYSTEM_METAL=1>
-        $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_OPENGL}>:MORPHEUS_RENDER_SYSTEM_OPENGL=1>
+        $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_OPENGL4}>:MORPHEUS_RENDER_SYSTEM_OPENGL=1>
         $<$<BOOL:${MORPHEUS_RENDER_SYSTEM_VULKAN}>:MORPHEUS_RENDER_SYSTEM_VULKAN=1>
 )
 
