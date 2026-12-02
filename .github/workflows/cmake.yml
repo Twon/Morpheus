@@ -225,10 +225,10 @@ jobs:
       - name: Cache Conan Restore
         uses: ./.github/actions/conan-cache-restore
         with:
-          os: ${{ matrix.settings.os }}
           build-type: ${{ matrix.configuration }}
           conan-compiler: ${{ matrix.settings.compiler.conan }}
           compiler-version: ${{ matrix.settings.compiler.version }}
+          cppstd: ${{ matrix.settings.compiler.std }}
           stdlib: ${{ matrix.settings.lib || '' }}
 
       - name: Setup Conan

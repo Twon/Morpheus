@@ -28,6 +28,7 @@ on:
 env:
   BUILD_TYPE: Debug
   COMPILER_VERSION: 12
+  CPPSTD: "20"
 
 jobs:
   build:
@@ -59,10 +60,10 @@ jobs:
       - name: Cache Conan Restore
         uses: ./.github/actions/conan-cache-restore
         with:
-          os: Linux
           build-type: ${{ env.BUILD_TYPE }}
           conan-compiler: gcc
           compiler-version: ${{ env.COMPILER_VERSION }}
+          cppstd: ${{ env.CPPSTD }}
           stdlib: libstdc++11
 
       - name: Setup Conan
@@ -73,7 +74,7 @@ jobs:
           compiler-version: ${{ env.COMPILER_VERSION }}
           conan-compiler: gcc
           stdlib: libstdc++11
-          cppstd: "20"
+          cppstd: ${{ env.CPPSTD }}
 
       - name: Conan Install
         shell: bash
