@@ -223,26 +223,19 @@ UseTab:          Never
 #WrapNamespaceBodyWithEmptyLinesStyle: Always # Clang-20
 ---
 Language: ObjC
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
 BraceWrapping:
   AfterCaseLabel:  true
   AfterClass:      true
-  AfterControlStatement: Always
-  AfterEnum:       true
-  AfterExternBlock: false
   AfterFunction:   true
-  AfterNamespace:  true
-  AfterObjCDeclaration: false
-  AfterStruct:     true
-  AfterUnion:      true
-  BeforeCatch:     true
-  BeforeElse:      true
-  BeforeLambdaBody: true
-  BeforeWhile:     true
-  IndentBraces:    false
   SplitEmptyFunction: false
   SplitEmptyRecord: false
   SplitEmptyNamespace: false
+BreakAfterReturnType: Automatic
 BreakBeforeBraces: Custom
+BreakConstructorInitializers: BeforeComma
+ColumnLimit:     160
 IndentWidth: 4
 ObjCBinPackProtocolList: Auto
 ObjCBlockIndentWidth: 4
