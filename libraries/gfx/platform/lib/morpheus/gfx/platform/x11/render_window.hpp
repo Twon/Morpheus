@@ -4,8 +4,6 @@
 #include <morpheus/gfx/platform/render_window.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
-#include <X11/Xlib.h>
-
 #include <functional>
 #include <memory>
 

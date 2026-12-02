@@ -5,14 +5,19 @@
 
 #include <boost/scope/unique_resource.hpp>
 
-#include <X11/Xlib.h>
-#include <X11/extensions/Xrandr.h>
-
-#include <functional>
 #include <memory>
+#include <string>
+#include <tuple>
+
+struct _XDisplay;
+struct _XRRScreenResources;
 
 namespace morpheus::gfx::x11
 {
+
+using Display = ::_XDisplay;
+using Window = unsigned long;
+using ScreenResources = ::_XRRScreenResources;
 
 namespace detail
 {
@@ -21,35 +26,35 @@ namespace detail
 ///     A functor to close an X11 display.
 struct XCloseDisplayDispatch
 {
-    void operator()(::Display* display);
+    void operator()(Display* display);
 };
 
 /// \struct XDestroyWindowDispatch
-///     A functor to close an X11 display.
+///     A functor to destroy an X11 window.
 struct XDestroyWindowDispatch
 {
-    explicit XDestroyWindowDispatch(::Display* display) noexcept;
+    explicit XDestroyWindowDispatch(Display* display) noexcept;
 
-    using pointer = ::Window;
+    using pointer = Window;
 
     void operator()(pointer window);
 
 private:
-    ::Display* mDisplay = nullptr;
+    Display* mDisplay = nullptr;
 };
 
 struct XDestroyScreenResource
 {
-    using pointer = ::XRRScreenResources*;
+    using pointer = ScreenResources*;
 
     void operator()(pointer screenResource);
 };
 
 } // namespace detail
 
-using DisplayPtr = std::unique_ptr<::Display, detail::XCloseDisplayDispatch>;
+using DisplayPtr = std::unique_ptr<Display, detail::XCloseDisplayDispatch>;
 using WindowPtr = boost::scope::unique_resource<Window, detail::XDestroyWindowDispatch>;
-using ScreenResourcePtr = std::unique_ptr<::XRRScreenResources, detail::XDestroyScreenResource>;
+using ScreenResourcePtr = std::unique_ptr<ScreenResources, detail::XDestroyScreenResource>;
 
 /// Creates a display for the X11 platform.
 /// \return An expected containing the display pointer or an error message.
@@ -65,6 +70,6 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
 /// \param display The display pointer.
 /// \param window The window.
 /// \return An expected containing the screen resource pointer or an error message.
-conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(::Display* display, ::Window window);
+conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* display, Window window);
 
 } // namespace morpheus::gfx::x11

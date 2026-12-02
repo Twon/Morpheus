@@ -1,6 +1,8 @@
 #include <morpheus/core/base/exceptions.hpp>
 #include <morpheus/gfx/platform/x11/render_window.hpp>
 
+#include <X11/Xlib.h>
+
 namespace morpheus::gfx::x11
 {
 
