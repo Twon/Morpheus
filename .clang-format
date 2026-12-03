@@ -228,7 +228,10 @@ AllowShortBlocksOnASingleLine: Never
 BraceWrapping:
   AfterCaseLabel:  true
   AfterClass:      true
+  AfterControlStatement: Always
   AfterFunction:   true
+  AfterNamespace:  true
+  BeforeElse:      true
   SplitEmptyFunction: false
   SplitEmptyRecord: false
   SplitEmptyNamespace: false

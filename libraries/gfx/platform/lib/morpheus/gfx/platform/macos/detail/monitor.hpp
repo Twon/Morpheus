@@ -40,9 +40,8 @@ concept CoreGraphicsDisplayApi = requires(T const& api,
 
 struct SystemCoreGraphicsApi
 {
-    [[nodiscard]] static auto getActiveDisplayList(std::uint32_t const maxDisplays,
-                                                   CGDirectDisplayID* const activeDisplays,
-                                                   std::uint32_t* const displayCount) noexcept -> CGError
+    [[nodiscard]] static auto
+    getActiveDisplayList(std::uint32_t const maxDisplays, CGDirectDisplayID* const activeDisplays, std::uint32_t* const displayCount) noexcept -> CGError
     {
         // LCOV_EXCL_START
         return ::CGGetActiveDisplayList(maxDisplays, activeDisplays, displayCount);
@@ -103,43 +102,22 @@ public:
         : mCurrent(current)
     {}
 
-    [[nodiscard]] constexpr auto operator[](std::ptrdiff_t const n) const noexcept -> CGDirectDisplayID const&
-    {
-        return mCurrent[n];
-    }
+    [[nodiscard]] constexpr auto operator[](std::ptrdiff_t const n) const noexcept -> CGDirectDisplayID const& { return mCurrent[n]; }
 
 private:
     friend class boost::iterator_core_access;
 
-    [[nodiscard]] constexpr auto dereference() const noexcept -> CGDirectDisplayID const&
-    {
-        return *mCurrent;
-    }
+    [[nodiscard]] constexpr auto dereference() const noexcept -> CGDirectDisplayID const& { return *mCurrent; }
 
-    [[nodiscard]] constexpr auto equal(ActiveDisplayIterator const& other) const noexcept -> bool
-    {
-        return mCurrent == other.mCurrent;
-    }
+    [[nodiscard]] constexpr auto equal(ActiveDisplayIterator const& other) const noexcept -> bool { return mCurrent == other.mCurrent; }
 
-    constexpr void increment() noexcept
-    {
-        ++mCurrent;
-    }
+    constexpr void increment() noexcept { ++mCurrent; }
 
-    constexpr void decrement() noexcept
-    {
-        --mCurrent;
-    }
+    constexpr void decrement() noexcept { --mCurrent; }
 
-    constexpr void advance(std::ptrdiff_t const n) noexcept
-    {
-        mCurrent += n;
-    }
+    constexpr void advance(std::ptrdiff_t const n) noexcept { mCurrent += n; }
 
-    [[nodiscard]] constexpr auto distance_to(ActiveDisplayIterator const& other) const noexcept -> std::ptrdiff_t
-    {
-        return other.mCurrent - mCurrent;
-    }
+    [[nodiscard]] constexpr auto distance_to(ActiveDisplayIterator const& other) const noexcept -> std::ptrdiff_t { return other.mCurrent - mCurrent; }
 
     CGDirectDisplayID const* mCurrent = nullptr;
 };
@@ -156,25 +134,13 @@ public:
         : mDisplays(fetchDisplays(api))
     {}
 
-    [[nodiscard]] auto begin() const noexcept -> iterator
-    {
-        return iterator(mDisplays.data());
-    }
+    [[nodiscard]] auto begin() const noexcept -> iterator { return iterator(mDisplays.data()); }
 
-    [[nodiscard]] auto end() const noexcept -> iterator
-    {
-        return iterator(mDisplays.data() + mDisplays.size());
-    }
+    [[nodiscard]] auto end() const noexcept -> iterator { return iterator(mDisplays.data() + mDisplays.size()); }
 
-    [[nodiscard]] auto size() const noexcept -> std::size_t
-    {
-        return mDisplays.size();
-    }
+    [[nodiscard]] auto size() const noexcept -> std::size_t { return mDisplays.size(); }
 
-    [[nodiscard]] auto empty() const noexcept -> bool
-    {
-        return mDisplays.empty();
-    }
+    [[nodiscard]] auto empty() const noexcept -> bool { return mDisplays.empty(); }
 
 private:
     template <CoreGraphicsDisplayApi Api>
@@ -222,30 +188,18 @@ public:
 private:
     friend class boost::iterator_core_access;
 
-    [[nodiscard]] auto dereference() const noexcept -> CGDisplayModeRef
-    {
-        return (*this)[0];
-    }
+    [[nodiscard]] auto dereference() const noexcept -> CGDisplayModeRef { return (*this)[0]; }
 
     [[nodiscard]] constexpr auto equal(DisplayModeIterator const& other) const noexcept -> bool
     {
         return mModeList == other.mModeList && mIndex == other.mIndex;
     }
 
-    constexpr void increment() noexcept
-    {
-        ++mIndex;
-    }
+    constexpr void increment() noexcept { ++mIndex; }
 
-    constexpr void decrement() noexcept
-    {
-        --mIndex;
-    }
+    constexpr void decrement() noexcept { --mIndex; }
 
-    constexpr void advance(std::ptrdiff_t const n) noexcept
-    {
-        mIndex += static_cast<CFIndex>(n);
-    }
+    constexpr void advance(std::ptrdiff_t const n) noexcept { mIndex += static_cast<CFIndex>(n); }
 
     [[nodiscard]] constexpr auto distance_to(DisplayModeIterator const& other) const noexcept -> std::ptrdiff_t
     {
@@ -269,25 +223,13 @@ public:
         , mCount(mModeList ? CFArrayGetCount(mModeList.get()) : 0)
     {}
 
-    [[nodiscard]] auto begin() const noexcept -> iterator
-    {
-        return iterator(mModeList.get(), 0);
-    }
+    [[nodiscard]] auto begin() const noexcept -> iterator { return iterator(mModeList.get(), 0); }
 
-    [[nodiscard]] auto end() const noexcept -> iterator
-    {
-        return iterator(mModeList.get(), mCount);
-    }
+    [[nodiscard]] auto end() const noexcept -> iterator { return iterator(mModeList.get(), mCount); }
 
-    [[nodiscard]] auto size() const noexcept -> std::size_t
-    {
-        return static_cast<std::size_t>(mCount);
-    }
+    [[nodiscard]] auto size() const noexcept -> std::size_t { return static_cast<std::size_t>(mCount); }
 
-    [[nodiscard]] auto empty() const noexcept -> bool
-    {
-        return mCount == 0;
-    }
+    [[nodiscard]] auto empty() const noexcept -> bool { return mCount == 0; }
 
 private:
     struct CFReleaseDeleter

@@ -292,9 +292,9 @@ TEST_CASE("enumerateVideoModes collects, deduplicates, and sorts modes from mock
         auto const modes = detail::enumerateVideoModes(api);
 
         std::vector<VideoMode> const expected{
-            VideoMode{1920, 1080, 32, 60},
+            VideoMode{1920, 1080, 32,  60},
             VideoMode{2560, 1440, 32, 120},
-            VideoMode{3840, 2160, 32, 60},
+            VideoMode{3840, 2160, 32,  60},
         };
         REQUIRE(modes == expected);
     }
@@ -309,7 +309,9 @@ TEST_CASE("enumerateVideoModes collects, deduplicates, and sorts modes from mock
         stubModeQueries(api, mode1080);
 
         auto const modes = detail::enumerateVideoModes(api);
-        REQUIRE(modes == std::vector<VideoMode>{VideoMode{1920, 1080, 32, 60}});
+        REQUIRE(modes == std::vector<VideoMode>{
+                             VideoMode{1920, 1080, 32, 60}
+        });
     }
 
     SECTION("Returns empty when no active displays exist")
