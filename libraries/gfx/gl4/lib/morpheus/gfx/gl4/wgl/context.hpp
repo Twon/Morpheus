@@ -53,8 +53,14 @@ private:
     struct ReleaseResources
     {
         using pointer = T;
-        std::function<void()> releaser;
-        void operator()(pointer) { releaser(); }
+        std::function<void(pointer)> releaser;
+        void operator()(pointer const handle) const
+        {
+            if (releaser)
+            {
+                releaser(handle);
+            }
+        }
     };
 
     /// \typedef ResourceWrapper

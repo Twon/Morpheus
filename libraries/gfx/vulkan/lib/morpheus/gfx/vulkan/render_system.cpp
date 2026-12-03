@@ -1,44 +1,170 @@
 #include "morpheus/gfx/vulkan/render_system.hpp"
+
 #include <vulkan/vulkan.h>
+
+#include <algorithm>
+#include <cstring>
+#include <exception>
+#include <string>
+#include <vector>
 
 VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
 namespace morpheus::gfx::vulkan
 {
 
+namespace detail
+{
+
+auto findMatchingAdapterIndex(AdapterList const& candidates, std::optional<Adapter> const& requested) -> std::optional<std::size_t>
+{
+    if (candidates.empty())
+    {
+        return std::nullopt;
+    }
+
+    if (!requested.has_value())
+    {
+        return std::size_t{0};
+    }
+
+    // Prefer exact UUID match when available.
+    if (!requested->deviceUuid().is_nil())
+    {
+        for (std::size_t i = 0; i < candidates.size(); ++i)
+        {
+            if (candidates[i].deviceUuid() == requested->deviceUuid())
+            {
+                return i;
+            }
+        }
+    }
+
+    // Fall back to matching (vendor, deviceID).
+    for (std::size_t i = 0; i < candidates.size(); ++i)
+    {
+        if (candidates[i].id() == requested->id() && candidates[i].vendor() == requested->vendor())
+        {
+            return i;
+        }
+    }
+
+    return std::nullopt;
+}
+
+} // namespace detail
+
 namespace
 {
 
-/*auto get_physical_devices()
+// LCOV_EXCL_START
+// Requires a live Vulkan loader/ICD and physical device.
+auto createInstance(vk::raii::Context const& context, std::string_view const appName, std::string_view const engineName) -> vk::raii::Instance
 {
-//    uint32_t deviceCount = 0;
-//    vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
-}*/
+    std::string const appNameStr(appName);
+    std::string const engineNameStr(engineName);
+
+    std::uint32_t apiVersion = VK_API_VERSION_1_0;
+    if (context.getDispatcher()->vkEnumerateInstanceVersion != nullptr)
+    {
+        apiVersion = std::min(context.enumerateInstanceVersion(), static_cast<std::uint32_t>(VK_API_VERSION_1_1));
+    }
+
+    vk::ApplicationInfo const applicationInfo(appNameStr.c_str(), 1, engineNameStr.c_str(), 1, apiVersion);
+
+    std::vector<char const*> extensions;
+    vk::InstanceCreateFlags flags{};
+    for (auto const& ext : context.enumerateInstanceExtensionProperties())
+    {
+        if (std::strcmp(ext.extensionName.data(), VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
+        {
+            extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+            flags |= vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR;
+            break;
+        }
+    }
+
+    vk::InstanceCreateInfo const instanceCreateInfo(flags, &applicationInfo, {}, extensions);
+    return vk::raii::Instance(context, instanceCreateInfo);
 }
+
+auto resolvePhysicalDevice(vk::raii::Instance const& instance, std::optional<Adapter> const& requested) -> std::optional<vk::raii::PhysicalDevice>
+{
+    auto physicalDevices = instance.enumeratePhysicalDevices();
+    if (physicalDevices.empty())
+    {
+        return std::nullopt;
+    }
+
+    if (!requested.has_value())
+    {
+        return std::move(physicalDevices.front());
+    }
+
+    AdapterList candidates;
+    candidates.reserve(physicalDevices.size());
+    for (auto const& device : physicalDevices)
+    {
+        candidates.emplace_back(device);
+    }
+
+    if (auto const index = detail::findMatchingAdapterIndex(candidates, requested); index.has_value())
+    {
+        return std::move(physicalDevices[*index]);
+    }
+
+    return std::nullopt;
+}
+// LCOV_EXCL_STOP
+
+} // namespace
 
 //---------------------------------------------------------------------------------------------------------------------
 // LCOV_EXCL_START
 RenderSystem::RenderSystem(std::string_view const appName, std::string_view const engineName)
-    : mInstance(
-          [&]
-          {
-              // initialize the vk::ApplicationInfo structure
-              vk::ApplicationInfo const applicationInfo(appName.data(), 1, engineName.data(), 1, VK_API_VERSION_1_1);
+    : RenderSystem(appName, engineName, std::nullopt)
+{}
 
-              // initialize the vk::InstanceCreateInfo
-              vk::InstanceCreateInfo const instanceCreateInfo({}, &applicationInfo);
-
-              // create an Instance
-              return vk::raii::Instance(mContext, instanceCreateInfo);
-          }())
+RenderSystem::RenderSystem(std::string_view const appName, std::string_view const engineName, std::optional<Adapter> const& requestedAdapter)
+    : mInstance(createInstance(mContext, appName, engineName))
+    , mPhysicalDevice(resolvePhysicalDevice(mInstance, requestedAdapter))
     , mVulkanVersion(mContext.enumerateInstanceVersion())
     , mAvailableExtensions(mContext.enumerateInstanceExtensionProperties())
     , mAvailableLayers(mContext.enumerateInstanceLayerProperties())
-    , mAdapters(enumerateAdapters(mInstance))
+    , mAdapters(vulkan::enumerateAdapters(mInstance))
+    , mSelectedAdapter(mPhysicalDevice.has_value() ? std::optional<Adapter>(Adapter(*mPhysicalDevice)) : std::nullopt)
 {}
-// LCOV_EXCL_STOP
-//---------------------------------------------------------------------------------------------------------------------
 
+auto RenderSystem::create(std::string_view const appName, std::string_view const engineName) -> conf::exp::expected<RenderSystem, std::string>
+{
+    try
+    {
+        return RenderSystem(appName, engineName);
+    }
+    catch (std::exception const& ex)
+    {
+        return conf::exp::unexpected(std::string(ex.what()));
+    }
+}
+
+auto RenderSystem::create(Adapter const& adapter, std::string_view const appName, std::string_view const engineName)
+    -> conf::exp::expected<RenderSystem, std::string>
+{
+    try
+    {
+        RenderSystem system(appName, engineName, adapter);
+        if (!system.mPhysicalDevice.has_value())
+        {
+            return conf::exp::unexpected("Requested Vulkan adapter '" + std::string(adapter.name()) + "' was not found.");
+        }
+        return system;
+    }
+    catch (std::exception const& ex)
+    {
+        return conf::exp::unexpected(std::string(ex.what()));
+    }
+}
+// LCOV_EXCL_STOP
 //---------------------------------------------------------------------------------------------------------------------
 
 } // namespace morpheus::gfx::vulkan

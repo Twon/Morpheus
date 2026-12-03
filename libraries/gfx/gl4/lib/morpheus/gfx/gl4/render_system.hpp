@@ -19,6 +19,8 @@ class RenderSystem : public gfx::RenderSystem
 {
 public:
     using RenderWindow = typename T::RenderWindow;
+    using Window = RenderWindow;
+    using Adapter = typename T::Adapter;
 
     RenderSystem(RenderSystem const&) = delete;
     RenderSystem& operator=(RenderSystem const&) = delete;
@@ -29,9 +31,21 @@ public:
     /// Get the name of the underlying graphic API.
     [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Open GL 4"; }
 
+    /// Get the description of the underlying graphic API.
+    [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view;
+
+    /// Enumerate available OpenGL 4 adapters before constructing a RenderSystem.
+    [[nodiscard]] static auto enumerateAdapters() { return T::enumerateAdapters(); }
+
     [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
 
 private:
 };
+
+template <class T>
+constexpr auto RenderSystem<T>::getGraphicsApiDescription() noexcept -> std::string_view
+{
+    return "OpenGL 4.x Core: Proven cross-platform graphics standard with wide hardware support.";
+}
 
 } // namespace morpheus::gfx::gl4

@@ -48,7 +48,7 @@ class Morpheus(ConanFile):
     name = "morpheus"
     homepage = "https://github.com/Twon/Morpheus"
     description = "Cross plafrom game engine build using C++23"
-    topics = ("game-engine", "rendering-engine")
+    topics = ("low-latency", "game-engine", "rendering-engine")
     license = "MIT"
     url = "https://github.com/Twon/Morpheus"
     settings = "os", "compiler", "build_type", "arch"
@@ -78,6 +78,7 @@ class Morpheus(ConanFile):
     requires = (
         "boost/1.91.0",
         "ctre/3.10.0",
+        "ftxui/7.0.3",
         "libassert/2.2.1",
         "magic_enum/0.9.7",
         "ms-gsl/4.2.0",

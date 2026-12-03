@@ -1,5 +1,6 @@
 
 #include <morpheus/core/base/prerequisites.hpp>
+#include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/win32/monitor.hpp>
 
 #include <vector>
@@ -36,6 +37,34 @@ concurrency::Generator<Monitor> enumerateMonitors() noexcept
         co_yield monitor;
     }
     // LCOV_EXCL_STOP
+}
+
+auto enumerateVideoModes() -> std::vector<VideoMode>
+{
+    std::vector<VideoMode> modes;
+    // LCOV_EXCL_START
+    DEVMODE devMode{};
+    devMode.dmSize = sizeof(DEVMODE);
+    for (DWORD modeNum = 0; EnumDisplaySettings(nullptr, modeNum, &devMode); ++modeNum)
+    {
+        if (devMode.dmBitsPerPel != 16 && devMode.dmBitsPerPel != 24 && devMode.dmBitsPerPel != 32)
+        {
+            continue;
+        }
+        auto const refreshRate = devMode.dmDisplayFrequency > 0 ? static_cast<std::uint16_t>(devMode.dmDisplayFrequency) : static_cast<std::uint16_t>(60u);
+        VideoMode const vm{static_cast<std::uint16_t>(devMode.dmPelsWidth),
+                           static_cast<std::uint16_t>(devMode.dmPelsHeight),
+                           static_cast<std::uint16_t>(devMode.dmBitsPerPel),
+                           refreshRate};
+        if (conf::ranges::find(modes, vm) == modes.end())
+        {
+            modes.push_back(vm);
+        }
+    }
+    // LCOV_EXCL_STOP
+
+    conf::ranges::sort(modes);
+    return modes;
 }
 
 } // namespace morpheus::gfx::win32

@@ -3,6 +3,8 @@
 #include <morpheus/gfx/gl4/wgl/context.hpp>
 #include <morpheus/gfx/gl4/wgl/verify.hpp>
 
+#include <cstdint>
+#include <optional>
 #include <regex>
 #include <sstream>
 
@@ -32,22 +34,34 @@ auto getModuleHandle()
     return hinst;
 }
 
-auto pciIdFromDeviceId(std::string_view const deviceId)
+auto pciIdFromDeviceId(std::string_view const deviceId) -> std::optional<std::uint32_t>
 {
-    auto const pciIdStr = deviceId.substr(deviceId.find_first_not_of("PCI\\VEN_"), 4);
+    constexpr std::string_view prefix = "VEN_";
+    auto const pos = deviceId.find(prefix);
+    if (pos == std::string_view::npos || pos + prefix.size() + 4 > deviceId.size())
+    {
+        return std::nullopt;
+    }
+
+    auto const pciIdStr = deviceId.substr(pos + prefix.size(), 4);
     std::uint32_t pciId = 0;
     std::stringstream ss;
     ss << std::hex << pciIdStr;
-    ss >> pciId;
+    if (!(ss >> pciId))
+    {
+        return std::nullopt;
+    }
     return pciId;
 }
 
-auto vendorFromDeviceId(std::string_view const deviceId)
+auto vendorFromDeviceId(std::string_view const deviceId) -> Vendor
 {
     auto const pciId = pciIdFromDeviceId(deviceId);
-    auto const vendor = vendorFromPciId(pciId);
-    ASSERT(vendor);
-    return *vendor;
+    if (!pciId)
+    {
+        return Vendor::Unknown;
+    }
+    return vendorFromPciId(*pciId).value_or(Vendor::Unknown);
 }
 
 auto glGetStringView(GLenum name) -> std::string_view
@@ -65,66 +79,73 @@ LRESULT CALLBACK dummyWndProc(HWND hwnd, UINT umsg, WPARAM wp, LPARAM lp)
 
 auto enumerateAdapters() -> concurrency::Generator<Adapter>
 {
-    auto displayDevice = DISPLAY_DEVICE{.cb = sizeof(DISPLAY_DEVICE)};
-
     HINSTANCE const hinst = getModuleHandle();
 
     LPCSTR const dummyText = "WglDummyWindow";
     WNDCLASS dummyClass = {.style = CS_OWNDC, .lpfnWndProc = dummyWndProc, .hInstance = hinst, .lpszClassName = dummyText};
     RegisterClass(&dummyClass);
 
-    HWND hwnd = CreateWindow(dummyText, dummyText, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 32, 32, 0, 0, hinst, 0);
+    struct WindowGuard
+    {
+        HWND hwnd = nullptr;
+        ~WindowGuard()
+        {
+            if (hwnd != nullptr)
+            {
+                DestroyWindow(hwnd);
+            }
+        }
+    };
 
-    //    auto const hDC = GetDC(hwnd);
-    //    auto const hResults = GetLastError();
+    WindowGuard const dummyWindow{CreateWindow(dummyText, dummyText, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 32, 32, 0, 0, hinst, 0)};
+    if (dummyWindow.hwnd == nullptr)
+    {
+        co_return;
+    }
+
+    PIXELFORMATDESCRIPTOR pfd = {
+        .nSize = sizeof(PIXELFORMATDESCRIPTOR),
+        .nVersion = 1,
+        .dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER,
+        .iPixelType = PFD_TYPE_RGBA, // The kind of framebuffer. RGBA or palette.
+        .cColorBits = 32,            // Colour depth of the framebuffer.
+        .cDepthBits = 24,            // Number of bits for the depthbuffer
+        .cStencilBits = 8,           // Number of bits for the stencilbuffer
+        .cAuxBuffers = 0,            // Number of Aux buffers in the framebuffer.
+        .iLayerType = PFD_MAIN_PLANE,
+    };
+
+    auto context = Context::create(dummyWindow.hwnd, pfd);
+    if (!context)
+    {
+        co_return;
+    }
+
+    auto oldContext = context.value().enable();
+    if (!oldContext)
+    {
+        co_return;
+    }
+
+    [[maybe_unused]] std::string_view const vendor = glGetStringView(GL_VENDOR);
+    [[maybe_unused]] std::string_view const renderer = glGetStringView(GL_RENDERER);
+    [[maybe_unused]] std::string_view const version = glGetStringView(GL_VERSION);
+
+    (void)oldContext.value().enable();
 
     for (DWORD dwCurrentDevice = 0;; ++dwCurrentDevice)
     {
+        auto displayDevice = DISPLAY_DEVICE{.cb = sizeof(DISPLAY_DEVICE)};
         if (!EnumDisplayDevices(NULL, dwCurrentDevice, &displayDevice, 0))
+        {
             break;
-
-        PIXELFORMATDESCRIPTOR pfd = {
-            .nSize = sizeof(PIXELFORMATDESCRIPTOR),
-            .nVersion = 1,
-            .dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER,
-            .iPixelType = PFD_TYPE_RGBA, // The kind of framebuffer. RGBA or palette.
-            .cColorBits = 32,            // Colour depth of the framebuffer.
-            .cDepthBits = 24,            // Number of bits for the depthbuffer
-            .cStencilBits = 8,           // Number of bits for the stencilbuffer
-            .cAuxBuffers = 0,            // Number of Aux buffers in the framebuffer.
-            .iLayerType = PFD_MAIN_PLANE,
-        };
-
-        //        auto const glContext = wglCreateContext(hDC);
-        //        auto const hResult2 = GetLastError();
-        //        auto const successful = wglMakeCurrent(hDC, glContext);
-
-        auto context = Context::create(hwnd, pfd);
-        if (!context)
-            continue;
-
-        auto oldContext = context.value().enable();
-        if (!oldContext)
-            continue;
-
-        std::string_view vendor = glGetStringView(GL_VENDOR);
-        std::string_view renderer = glGetStringView(GL_RENDERER);
-        std::string_view version = glGetStringView(GL_VERSION);
+        }
 
         // If the device is attached to the desktop, i.e. a graphics card
         if (displayDevice.StateFlags & DISPLAY_DEVICE_ATTACHED_TO_DESKTOP)
         {
             co_yield Adapter(displayDevice.DeviceName, displayDevice.DeviceString, vendorFromDeviceId(displayDevice.DeviceID));
-
-            // Set the current display device to the the primary device
-            if (displayDevice.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE)
-            {
-                // m_uCurrentAdapter = static_cast<u32>( m_GraphicsAdapters.size() - 1 );
-            }
         }
-        auto restoredContext = oldContext.value().enable();
-        if (!restoredContext)
-            continue;
     }
 }
 
