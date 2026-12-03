@@ -2,9 +2,6 @@ name: 'Conan Cache Restore'
 description: 'Restores Conan data from GitHub cache'
 
 inputs:
-  os:
-    description: 'Runner OS'
-    required: true
   build-type:
     description: 'Debug or Release'
     required: true
@@ -13,6 +10,9 @@ inputs:
     required: true
   compiler-version:
     description: 'Compiler version'
+    required: true
+  cppstd:
+    description: 'C++ standard (20, 23, 26)'
     required: true
   stdlib:
     description: 'Standard library'
@@ -28,19 +28,52 @@ runs:
       id: prep
       shell: bash
       run: |
+        case "${{ runner.os }}" in
+          Linux)
+            if [ -r /etc/os-release ]; then
+              . /etc/os-release
+              OS_ID="${ID:-linux}-${VERSION_ID:-unknown}"
+            else
+              OS_ID="linux"
+            fi
+            ;;
+          macOS)
+            MACOS_MAJOR=$(sw_vers -productVersion | cut -d. -f1)
+            OS_ID="macos-${MACOS_MAJOR:-unknown}"
+            ;;
+          Windows)
+            WIN_VER=$(powershell.exe -NoProfile -Command '[System.Environment]::OSVersion.Version | ForEach-Object { "{0}.{1}.{2}" -f $_.Major, $_.Minor, $_.Build }' | tr -d '\r\n')
+            OS_ID="windows-${WIN_VER:-unknown}"
+            ;;
+          *)
+            OS_ID=$(echo "${{ runner.os }}" | tr '[:upper:]' '[:lower:]')
+            ;;
+        esac
+        OS_ID=$(echo "$OS_ID" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9._-')
+        ARCH=$(echo "${{ runner.arch }}" | tr '[:upper:]' '[:lower:]')
+        echo "os=$OS_ID" >> "$GITHUB_OUTPUT"
+        echo "arch=$ARCH" >> "$GITHUB_OUTPUT"
+
+        CPPSTD="${{ inputs.cppstd }}"
+        if [ -n "$CPPSTD" ]; then
+          echo "cppstd=-cpp$CPPSTD" >> "$GITHUB_OUTPUT"
+        else
+          echo "cppstd=" >> "$GITHUB_OUTPUT"
+        fi
+
         STDLIB="${{ inputs.stdlib }}"
         if [ -n "$STDLIB" ]; then
-          echo "stdlib=-$STDLIB" >> $GITHUB_OUTPUT
+          echo "stdlib=-$STDLIB" >> "$GITHUB_OUTPUT"
         else
-          echo "stdlib=" >> $GITHUB_OUTPUT
+          echo "stdlib=" >> "$GITHUB_OUTPUT"
         fi
 
         SUFFIX="${{ inputs.cache-suffix }}"
         SUFFIX="${SUFFIX#-}" # Remove leading hyphen if present
         if [ -n "$SUFFIX" ]; then
-          echo "suffix=-$SUFFIX" >> $GITHUB_OUTPUT
+          echo "suffix=-$SUFFIX" >> "$GITHUB_OUTPUT"
         else
-          echo "suffix=" >> $GITHUB_OUTPUT
+          echo "suffix=" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Cache Conan data
@@ -49,10 +82,9 @@ runs:
         cache-name: cache-conan-data
       with:
         path: conan_cache_save.tgz
-        key: ${{ hashFiles('**/conanfile.py') }}-build-${{ inputs.os }}-${{ inputs.build-type }}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${{ steps.prep.outputs.stdlib }}${{ steps.prep.outputs.suffix }}
+        key: ${{ hashFiles('**/conanfile.py') }}-build-${{ steps.prep.outputs.os }}-${{ steps.prep.outputs.arch }}-${{ inputs.build-type }}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${{ steps.prep.outputs.cppstd }}${{ steps.prep.outputs.stdlib }}${{ steps.prep.outputs.suffix }}
         restore-keys: |
-          ${{ hashFiles('**/conanfile.py') }}-build-${{ inputs.os }}-${{ inputs.build-type }}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${{ steps.prep.outputs.stdlib }}${{ steps.prep.outputs.suffix }}
-          ${{ hashFiles('**/conanfile.py') }}-build-${{ inputs.os }}-${{ inputs.build-type }}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${{ steps.prep.outputs.suffix }}
+          ${{ hashFiles('**/conanfile.py') }}-build-${{ steps.prep.outputs.os }}-${{ steps.prep.outputs.arch }}-${{ inputs.build-type }}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${{ steps.prep.outputs.cppstd }}${{ steps.prep.outputs.stdlib }}
 
     - name: Conan Cache Restore
       shell: bash
