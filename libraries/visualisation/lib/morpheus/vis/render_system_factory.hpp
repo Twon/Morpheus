@@ -72,7 +72,6 @@ public:
 
     auto getActiveAPI() const -> API { return mActiveApi; }
 
-private:
     /// Returns a map of the available rendering systems to their respective underlying graphics APIs.
     ///
     static constexpr auto availableAPIs()
@@ -103,6 +102,7 @@ private:
         return hana::erase_key(map, hana::type_c<NullRenderSystemAPI>);
     }
 
+private:
     // using APIMap = std::invoke_result_t<decltype(&RenderSystemFactory::availableAPIs)() >;
 
     // constexpr static auto renderSystemAPIs = availableAPIs();
