@@ -1,32 +1,26 @@
-
+#include <morpheus/gfx/platform/macos/detail/monitor.hpp>
 #include <morpheus/gfx/platform/macos/monitor.hpp>
-
-#include <CoreGraphics/CoreGraphics.h>
 
 #include <vector>
 
 namespace morpheus::gfx::macos
 {
 
-concurrency::Generator<Monitor> enumerateMonitors() noexcept
+auto enumerateMonitors() -> concurrency::Generator<Monitor>
 {
     // LCOV_EXCL_START
-    uint32_t displayCount = 0;
-    CGGetActiveDisplayList(0, nullptr, &displayCount);
-    std::vector<CGDirectDisplayID> displays(displayCount);
-    CGGetActiveDisplayList(displayCount, displays.data(), &displayCount);
+    static constexpr detail::SystemCoreGraphicsApi api{};
+    return detail::enumerateMonitors(api);
+    // LCOV_EXCL_STOP
+}
 
-    for (auto const& id : displays)
+auto enumerateVideoModes() -> std::vector<VideoMode>
+{
+    // LCOV_EXCL_START
+    @autoreleasepool
     {
-        CGRect bounds = CGDisplayBounds(id);
-        bool const isPrimary = CGDisplayIsMain(id);
-
-        co_yield Monitor{"Display " + std::to_string(id),
-                         static_cast<Monitor::PixelDiff>(bounds.origin.x),
-                         static_cast<Monitor::PixelDiff>(bounds.origin.y),
-                         static_cast<Monitor::Pixels>(bounds.size.width),
-                         static_cast<Monitor::Pixels>(bounds.size.height),
-                         isPrimary};
+        static constexpr detail::SystemCoreGraphicsApi api{};
+        return detail::enumerateVideoModes(api);
     }
     // LCOV_EXCL_STOP
 }

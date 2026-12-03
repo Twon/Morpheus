@@ -1,3 +1,5 @@
+add_subdirectory(detail)
+
 target_sources(MorpheusGfxPlatform
     PUBLIC
         FILE_SET HEADERS
