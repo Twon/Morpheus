@@ -6,6 +6,7 @@
 #include <morpheus/core/serialisation/json_reader.hpp>
 #include <morpheus/core/serialisation/json_writer.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
+#include <morpheus/gfx/platform/monitor.hpp>
 #include <morpheus/gfx/platform/vendor.hpp>
 #include <morpheus/vis/render_system_factory.hpp>
 #include <morpheus/vis/tui.hpp>
@@ -91,7 +92,13 @@ int main(int argc, char* argv[])
                     {morpheus::vis::API::Vulkan, "Vulkan", "Headless test backend"},
                 };
             };
-            backend.queryAdapters = [](morpheus::vis::API)
+            backend.queryMonitors = []
+            {
+                return std::vector<morpheus::gfx::Monitor>{
+                    morpheus::gfx::Monitor{"Test Monitor", 0, 0, 1920, 1080, true},
+                };
+            };
+            backend.queryAdapters = [](morpheus::vis::API, morpheus::gfx::Monitor const&)
             {
                 return std::vector<morpheus::vis::HardwareAdapterInfo>{
                     {"Test Adapter", "Headless", {{1920, 1080, 32, 60}}},

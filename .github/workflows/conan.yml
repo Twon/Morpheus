@@ -31,6 +31,7 @@ jobs:
     name: ${{ matrix.settings.name }} ${{ matrix.configuration }}
     runs-on: ${{ matrix.settings.os }}
     strategy:
+      fail-fast: false
       matrix:
         configuration: [ "Release", "Debug" ]
         settings:
@@ -113,7 +114,6 @@ jobs:
           conan create "${{ github.workspace }}" --build=missing -pr:b default -c tools.build:skip_test=True
 
       - name: Remove Morpheus from Conan Cache
-        if: always()
         shell: bash
         run: |
           conan remove "morpheus/*" -c
