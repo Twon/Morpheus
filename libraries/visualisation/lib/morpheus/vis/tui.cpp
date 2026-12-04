@@ -1,5 +1,6 @@
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
+#include "morpheus/core/conformance/ranges_to.hpp"
 #include "morpheus/gfx/platform/concepts/adapter.hpp"
 #include "morpheus/gfx/platform/os.hpp"
 #include "morpheus/gfx/platform/video_mode.hpp"
@@ -123,16 +124,8 @@ auto getRenderSystemsInfo(API const initialApi, std::function<std::vector<Render
     -> std::tuple<std::vector<RenderSystemInfo>, std::vector<std::string>, int>
 {
     auto availableSystems = queryRenderSystems ? queryRenderSystems() : getAvailableSystems();
-#if defined(__cpp_lib_ranges_to_container) && __cpp_lib_ranges_to_container >= 202202L
     auto renderSystemNames =
-        availableSystems | conf::ranges::views::transform([](auto const& e) { return e.name; }) | conf::ranges::to<std::vector<std::string>>();
-#else
-    std::vector<std::string> renderSystemNames;
-    for (auto const& e : availableSystems)
-    {
-        renderSystemNames.push_back(e.name);
-    }
-#endif
+        availableSystems | conf::ranges::views::transform([](auto const& e) { return e.name; }) | conf::ranges_to::to<std::vector<std::string>>();
     auto const selectedRenderSystemIt = conf::ranges::find_if(availableSystems, [&](auto const& e) { return e.api == initialApi; });
     auto const selectedRenderSystem =
         selectedRenderSystemIt != availableSystems.end() ? static_cast<int>(conf::ranges::distance(availableSystems.begin(), selectedRenderSystemIt)) : 0;
