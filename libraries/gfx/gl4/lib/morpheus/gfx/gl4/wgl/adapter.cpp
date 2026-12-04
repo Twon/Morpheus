@@ -105,7 +105,7 @@ auto enumerateAdapters() -> concurrency::Generator<Adapter>
         .iLayerType = PFD_MAIN_PLANE,
     };
 
-    auto context = Context::create(dummyWindow.hwnd, pfd);
+    auto context = Context::create(dummyWindow.get(), pfd);
     if (!context)
     {
         co_return;

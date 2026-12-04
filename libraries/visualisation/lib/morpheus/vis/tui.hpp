@@ -66,9 +66,10 @@ struct HardwareAdapterInfo
 ///     When left empty, Tui queries the real platform hardware and RenderSystemFactory.
 struct TuiBackend
 {
-    std::function<std::vector<RenderSystemInfo>()> queryRenderSystems;                       ///< Optional override for querying available render systems.
-    std::function<std::vector<gfx::Monitor>()> queryMonitors;                                ///< Optional override for querying available monitors.
-    std::function<std::vector<HardwareAdapterInfo>(API, gfx::Monitor const&)> queryAdapters; ///< Optional override for querying hardware adapters per API and monitor.
+    std::function<std::vector<RenderSystemInfo>()> queryRenderSystems; ///< Optional override for querying available render systems.
+    std::function<std::vector<gfx::Monitor>()> queryMonitors;          ///< Optional override for querying available monitors.
+    std::function<std::vector<HardwareAdapterInfo>(API, gfx::Monitor const&)>
+        queryAdapters; ///< Optional override for querying hardware adapters per API and monitor.
 };
 
 /// \enum TuiKey

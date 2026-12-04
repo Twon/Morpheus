@@ -119,7 +119,8 @@ auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>
                     std::uint16_t refreshRate = 60u;
                     if (modeInfo.hTotal > 0 && modeInfo.vTotal > 0 && modeInfo.dotClock > 0)
                     {
-                        double const rate = static_cast<double>(modeInfo.dotClock) / (static_cast<double>(modeInfo.hTotal) * static_cast<double>(modeInfo.vTotal));
+                        double const rate =
+                            static_cast<double>(modeInfo.dotClock) / (static_cast<double>(modeInfo.hTotal) * static_cast<double>(modeInfo.vTotal));
                         if (rate > 0.0)
                         {
                             refreshRate = static_cast<std::uint16_t>(std::lround(rate));
