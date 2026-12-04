@@ -2,6 +2,7 @@
 #include "morpheus/core/serialisation/adapters/aggregate.hpp"
 #include "morpheus/core/serialisation/adapters/boost/circular_buffer.hpp"
 #include "morpheus/core/serialisation/adapters/boost/dynamic_bitset.hpp"
+#include "morpheus/core/serialisation/adapters/boost/uuid.hpp"
 #include "morpheus/core/serialisation/adapters/std/bitset.hpp"
 #include "morpheus/core/serialisation/adapters/std/chrono.hpp"
 #include "morpheus/core/serialisation/adapters/std/indirect.hpp"
@@ -17,6 +18,7 @@
 
 #include "morpheus/serialisation/helpers.hpp"
 
+#include <boost/uuid/uuid.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <bitset>
@@ -76,6 +78,11 @@ TEST_CASE("Json serialisation can roundtrip standard library types to binary and
     auto const values = std::vector{1, 2, 3, 4, 5};
     REQUIRE(jsonRoundtrip(boost::circular_buffer<int>{values.begin(), values.end()}) == boost::circular_buffer<int>{values.begin(), values.end()});
     REQUIRE(jsonRoundtrip(boost::dynamic_bitset<>{"1101"}) == boost::dynamic_bitset<>{"1101"});
+    constexpr boost::uuids::uuid uuid{
+        {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10}
+    };
+    REQUIRE(jsonRoundtrip(uuid) == uuid);
+    REQUIRE(jsonRoundtrip(boost::uuids::uuid{}) == boost::uuids::uuid{});
 }
 
 } // namespace morpheus::serialisation
