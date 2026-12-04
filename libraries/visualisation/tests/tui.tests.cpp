@@ -31,8 +31,32 @@ auto makeAllApisBackend(bool const withMockAdapters = false) -> TuiBackend
 
     if (withMockAdapters)
     {
-        backend.queryAdapters = [](API const)
+        backend.queryMonitors = []
         {
+            return std::vector<gfx::Monitor>{
+                gfx::Monitor{"Display 1",     0, 0, 2560, 1440,  true},
+                gfx::Monitor{"Display 2", -1280, 0, 1280,  720, false},
+            };
+        };
+
+        backend.queryAdapters = [](API const, gfx::Monitor const& monitor)
+        {
+            if (monitor.name() == "Display 2")
+            {
+                return std::vector<HardwareAdapterInfo>{
+                    {
+                     "Primary Mock GPU",        "Discrete GPU | 16 GB VRAM",
+                     {
+                     gfx::VideoMode{1280, 720, 32, 60},
+                     gfx::VideoMode{800, 600, 32, 60},
+                     }, },
+                    {
+                     "Secondary Mock GPU", "Integrated GPU | No custom modes",
+                     {},
+                     },
+                };
+            }
+
             return std::vector<HardwareAdapterInfo>{
                 {
                  "Primary Mock GPU",        "Discrete GPU | 16 GB VRAM",
@@ -307,10 +331,13 @@ TEST_CASE("Test headless Tui Tab 2 adapters and video modes", "[morpheus.vis.tui
     tui.sendKey(TuiKey::ArrowRight);
     REQUIRE(tui.activeTab() == 1);
     auto const initialTab2 = tui.render();
+    REQUIRE(initialTab2.find("Display 1 (2560x1440, primary)") != std::string::npos);
     REQUIRE(initialTab2.find("Primary Mock GPU") != std::string::npos);
     REQUIRE(initialTab2.find("1920 x 1080") != std::string::npos);
 
-    // ArrowDown through adapterRadiobox (2 items: 0, 1) into modeRadiobox (item 0)
+    // ArrowDown through monitorRadiobox (2 items: 0, 1) and adapterRadiobox (2 items: 0, 1) into modeRadiobox (item 0)
+    tui.sendKey(TuiKey::ArrowDown); // monitor 0
+    tui.sendKey(TuiKey::ArrowDown); // monitor 1
     tui.sendKey(TuiKey::ArrowDown); // adapter 0
     tui.sendKey(TuiKey::ArrowDown); // adapter 1
     tui.sendKey(TuiKey::ArrowDown); // mode 0
@@ -341,7 +368,39 @@ TEST_CASE("Test headless Tui Tab 2 adapters and video modes", "[morpheus.vis.tui
     REQUIRE(res->windowConfig.width == 800);
     REQUIRE(res->windowConfig.height == 600);
     REQUIRE(res->windowConfig.colourDepth == 16);
+    REQUIRE(res->windowConfig.monitor == gfx::Monitor{"Display 1", 0, 0, 2560, 1440, true});
     REQUIRE(res->targetFps == 144);
+
+    SECTION("Switching monitor refreshes video modes and sets target monitor in result")
+    {
+        Tui tuiMonitor(initial, makeAllApisBackend(true));
+        tuiMonitor.sendKey(TuiKey::ArrowRight); // Tab 2
+        REQUIRE(tuiMonitor.render().find("1920 x 1080") != std::string::npos);
+
+        // Select Display 2 (index 1 in monitorRadiobox)
+        tuiMonitor.sendKey(TuiKey::ArrowDown); // monitor 0
+        tuiMonitor.sendKey(TuiKey::ArrowDown); // monitor 1: Display 2
+        tuiMonitor.sendKey(TuiKey::Space);
+
+        auto const frame = tuiMonitor.render();
+        REQUIRE(frame.find("1280 x 720") != std::string::npos);
+        REQUIRE(frame.find("1920 x 1080") == std::string::npos);
+
+        // Move down to navBar: adapter (2) + mode (2) + apply (1) + navBar (1)
+        for (int i = 0; i < 6; ++i)
+        {
+            tuiMonitor.sendKey(TuiKey::ArrowDown);
+        }
+        tuiMonitor.sendKey(TuiKey::ArrowRight); // Next >
+        tuiMonitor.sendKey(TuiKey::ArrowRight); // Launch Window
+        tuiMonitor.sendKey(TuiKey::Return);
+
+        auto const monitorRes = tuiMonitor.result();
+        REQUIRE(monitorRes.has_value());
+        REQUIRE(monitorRes->windowConfig.monitor == gfx::Monitor{"Display 2", -1280, 0, 1280, 720, false});
+        REQUIRE(monitorRes->windowConfig.width == 1280);
+        REQUIRE(monitorRes->windowConfig.height == 720);
+    }
 
     SECTION("Switching to an adapter with no video modes falls back cleanly")
     {
@@ -349,6 +408,8 @@ TEST_CASE("Test headless Tui Tab 2 adapters and video modes", "[morpheus.vis.tui
         tui2.sendKey(TuiKey::ArrowRight); // Tab 2
         REQUIRE_FALSE(tui2.render().empty());
 
+        tui2.sendKey(TuiKey::ArrowDown); // monitorRadiobox item 0
+        tui2.sendKey(TuiKey::ArrowDown); // monitorRadiobox item 1
         tui2.sendKey(TuiKey::ArrowDown); // adapterRadiobox item 0
         tui2.sendKey(TuiKey::ArrowDown); // item 1: Secondary Mock GPU
         tui2.sendKey(TuiKey::Space);
@@ -586,7 +647,7 @@ TEST_CASE("Test TUI adapter string conversion and detail formatting helpers", "[
         [[nodiscard]] auto isIntegrated() const noexcept -> bool { return integrated; }
         [[nodiscard]] auto memory() const noexcept -> std::uint64_t { return memoryBytes; }
         [[nodiscard]] auto apiVersion() const noexcept -> std::uint32_t { return vulkanApiVersion; }
-        [[nodiscard]] auto getVideoModes() const -> std::vector<gfx::VideoMode> const& { return modes; }
+        [[nodiscard]] auto getVideoModes(gfx::Monitor const&) const -> std::vector<gfx::VideoMode> const& { return modes; }
     };
 
     struct WideStringMockAdapter
@@ -599,7 +660,7 @@ TEST_CASE("Test TUI adapter string conversion and detail formatting helpers", "[
         [[nodiscard]] auto id() const noexcept -> std::string const& { return deviceId; }
         [[nodiscard]] auto name() const noexcept -> std::wstring_view { return deviceName; }
         [[nodiscard]] auto vendor() const noexcept -> gfx::Vendor { return deviceVendor; }
-        [[nodiscard]] auto getVideoModes() const -> std::vector<gfx::VideoMode> const& { return modes; }
+        [[nodiscard]] auto getVideoModes(gfx::Monitor const&) const -> std::vector<gfx::VideoMode> const& { return modes; }
     };
 
     STATIC_REQUIRE(gfx::concepts::Adapter<FullMockAdapter>);
@@ -629,7 +690,8 @@ TEST_CASE("Test TUI adapter string conversion and detail formatting helpers", "[
         };
         REQUIRE(discreteAdapter.vendor() == gfx::Vendor::NVidia);
 
-        auto const info = detail::toHardwareAdapterInfo(discreteAdapter);
+        gfx::Monitor const testMonitor{"Display 1", 0, 0, 1920, 1080, true};
+        auto const info = detail::toHardwareAdapterInfo(discreteAdapter, testMonitor);
         REQUIRE(info.name == "Discrete Test GPU");
         REQUIRE(info.details.find("Device ID: 0x2684") != std::string::npos);
         REQUIRE(info.details.find("Low-Power GPU") != std::string::npos);
@@ -675,7 +737,8 @@ TEST_CASE("Test TUI adapter string conversion and detail formatting helpers", "[
         };
         REQUIRE(wideAdapter.vendor() == gfx::Vendor::Intel);
 
-        auto const info = detail::toHardwareAdapterInfo(wideAdapter);
+        gfx::Monitor const testMonitor{"Display 1", 0, 0, 1280, 720, true};
+        auto const info = detail::toHardwareAdapterInfo(wideAdapter, testMonitor);
         REQUIRE(info.name == "Wide GPU");
         REQUIRE(info.details == "Device ID: pci-0000:01:00.0");
         REQUIRE(info.videoModes.size() == 1u);

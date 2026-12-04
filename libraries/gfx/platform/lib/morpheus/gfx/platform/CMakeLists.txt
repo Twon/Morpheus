@@ -31,6 +31,7 @@ target_sources(MorpheusGfxPlatform
     PRIVATE
         adapter.cpp
         image.cpp
+        monitor.cpp
         render_system.cpp
         render_target.cpp
         render_window.cpp

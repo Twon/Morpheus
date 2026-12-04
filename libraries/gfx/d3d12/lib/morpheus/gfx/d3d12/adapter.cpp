@@ -13,7 +13,9 @@
 
 #include <wrl/client.h>
 
+#include <cstddef>
 #include <exception>
+#include <string_view>
 #include <utility>
 
 namespace morpheus::gfx::d3d12
@@ -76,19 +78,51 @@ auto getOutputModes(DXGIOutput const& output) -> DXGIExpected<std::vector<DXGI_M
     return displayModes;
 }
 
-auto getOutputModes(DXGIAdapter const& adapter)
+auto matchesMonitorName(std::wstring_view const deviceName, std::string_view const monitorName) noexcept -> bool
+{
+    if (deviceName.size() != monitorName.size())
+    {
+        return false;
+    }
+    for (std::size_t i = 0; i < deviceName.size(); ++i)
+    {
+        if (deviceName[i] != static_cast<wchar_t>(static_cast<unsigned char>(monitorName[i])))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+auto getOutputModes(DXGIAdapter const& adapter, Monitor const& monitor)
 {
     DXGIOutput output;
     std::vector<DXGI_MODE_DESC> displayModes;
 
+    if (monitor.name().empty())
+    {
+        return displayModes;
+    }
+
     for (UINT outputCount = 0; SUCCEEDED(adapter->EnumOutputs(outputCount, conf::ptr::out_ptr(output))); ++outputCount)
     {
+        DXGI_OUTPUT_DESC outputDesc{};
+        if (FAILED(output->GetDesc(&outputDesc)))
+        {
+            continue;
+        }
+        if (!matchesMonitorName(outputDesc.DeviceName, monitor.name()))
+        {
+            continue;
+        }
+
         auto outputDisplayModes = getOutputModes(output);
         if (!outputDisplayModes)
         {
             continue;
         }
         displayModes.insert(displayModes.end(), std::make_move_iterator(outputDisplayModes->begin()), std::make_move_iterator(outputDisplayModes->end()));
+        break;
     }
 
     return displayModes;
@@ -106,15 +140,15 @@ Adapter::Adapter(DXGIAdapter dxgiAdapter)
     return vendorFromPciId(mDescription.VendorId).value_or(Vendor::Unknown);
 }
 
-auto Adapter::getVideoModes() const -> std::vector<VideoMode>
+auto Adapter::getVideoModes(Monitor const& monitor) const -> std::vector<VideoMode>
 {
     if (!mDxgiAdapter)
     {
-        return gfx::enumerateVideoModes();
+        return gfx::enumerateVideoModes(monitor);
     }
 
     std::vector<VideoMode> modes;
-    for (auto const& desc : getOutputModes(mDxgiAdapter))
+    for (auto const& desc : getOutputModes(mDxgiAdapter, monitor))
     {
         std::uint16_t const refreshRate = desc.RefreshRate.Denominator > 0
                                               ? static_cast<std::uint16_t>(desc.RefreshRate.Numerator / desc.RefreshRate.Denominator)

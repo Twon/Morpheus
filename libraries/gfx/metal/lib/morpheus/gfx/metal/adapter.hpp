@@ -1,6 +1,7 @@
 #pragma once
 
 #include <morpheus/gfx/platform/concepts/adapter.hpp>
+#include <morpheus/gfx/platform/monitor.hpp>
 #include <morpheus/gfx/platform/vendor.hpp>
 #include <morpheus/gfx/platform/video_mode.hpp>
 
@@ -51,8 +52,8 @@ public:
     /// Get the maximum working set memory size in bytes.
     [[nodiscard]] auto memory() const noexcept -> std::uint64_t { return mMemory; }
 
-    /// Query available video modes supported by the displays attached to this adapter.
-    [[nodiscard]] auto getVideoModes() const -> std::vector<VideoMode>;
+    /// Query available video modes supported by the specified monitor.
+    [[nodiscard]] auto getVideoModes(Monitor const& monitor) const -> std::vector<VideoMode>;
 
     [[nodiscard]] auto operator<=>(Adapter const& rhs) const noexcept = default;
 

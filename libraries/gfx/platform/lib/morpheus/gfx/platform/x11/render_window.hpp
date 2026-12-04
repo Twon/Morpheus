@@ -46,6 +46,9 @@ public:
     /// \copydoc gfx::RenderWindow::fullScreen()
     [[nodiscard]] bool fullScreen() const noexcept { return gfx::RenderWindow::fullScreen(); }
 
+    /// \copydoc gfx::RenderWindow::monitor()
+    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
+
     /// Queries if the window is visible;
     [[nodiscard]] bool visible() const noexcept;
 

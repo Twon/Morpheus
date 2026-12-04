@@ -4,9 +4,9 @@
 namespace morpheus::gfx
 {
 
-auto enumerateVideoModes() -> std::vector<VideoMode>
+auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>
 {
-    return os::enumerateVideoModes();
+    return os::enumerateVideoModes(monitor);
 }
 
 } // namespace morpheus::gfx

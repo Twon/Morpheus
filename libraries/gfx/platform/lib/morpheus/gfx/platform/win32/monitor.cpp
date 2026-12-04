@@ -39,13 +39,17 @@ concurrency::Generator<Monitor> enumerateMonitors() noexcept
     // LCOV_EXCL_STOP
 }
 
-auto enumerateVideoModes() -> std::vector<VideoMode>
+auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>
 {
     std::vector<VideoMode> modes;
+    if (monitor.name().empty())
+    {
+        return modes;
+    }
     // LCOV_EXCL_START
     DEVMODE devMode{};
     devMode.dmSize = sizeof(DEVMODE);
-    for (DWORD modeNum = 0; EnumDisplaySettings(nullptr, modeNum, &devMode); ++modeNum)
+    for (DWORD modeNum = 0; EnumDisplaySettings(monitor.name().c_str(), modeNum, &devMode); ++modeNum)
     {
         if (devMode.dmBitsPerPel != 16 && devMode.dmBitsPerPel != 24 && devMode.dmBitsPerPel != 32)
         {

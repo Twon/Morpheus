@@ -34,6 +34,10 @@ int main(int argc, char const* argv[])
     }
 
     conf::print::print("Setting up Visualisation with {} render system...\n", configured->renderSystemName);
+    if (configured->windowConfig.monitor)
+    {
+        conf::print::print("Target Monitor: {}\n", *configured->windowConfig.monitor);
+    }
     conf::print::print("Configured Window: '{}' ({}x{}) @ ({}, {})\n",
                        configured->windowConfig.windowName,
                        configured->windowConfig.width,

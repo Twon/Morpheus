@@ -55,6 +55,9 @@ public:
     /// \copydoc gfx::RenderWindow::fullScreen()
     [[nodiscard]] bool fullScreen() const noexcept { return gfx::RenderWindow::fullScreen(); }
 
+    /// \copydoc gfx::RenderWindow::monitor()
+    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
+
     [[nodiscard]] bool visible() const noexcept;
 
     //    void isHidden(bool const hidden) const noexcept
@@ -67,6 +70,10 @@ public:
     auto getHandle() const noexcept { return mWindow.get(); }
 
 private:
+    explicit RenderWindow(Config const& config)
+        : gfx::RenderWindow(config)
+    {}
+
     friend LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
     std::optional<HINSTANCE> mHInstance; /// HInstance of initiating module.

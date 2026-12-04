@@ -8,6 +8,9 @@
 #include <libassert/assert.hpp>
 
 #include <algorithm>
+#include <limits>
+#include <tuple>
+#include <utility>
 
 namespace morpheus::gfx::win32
 {
@@ -225,15 +228,26 @@ auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::
     return conf::exp::expected<void, DWORD>();
 }
 
-auto createWindow(RenderWindow::Config const& config, RenderWindow& window, DWORD dwStyle, HINSTANCE hInstance) -> conf::exp::expected<HWND, std::string>
+struct WindowPlacement
+{
+    Monitor::PixelDiff x = 0;
+    Monitor::PixelDiff y = 0;
+    int width = 0;
+    int height = 0;
+    DWORD style = 0;
+    std::optional<Monitor> monitor;
+};
+
+auto createWindow(RenderWindow::Config const& config, RenderWindow& window, WindowPlacement const& placement, HINSTANCE hInstance)
+    -> conf::exp::expected<HWND, std::string>
 {
     auto const windowHandle = ::CreateWindow(config.windowName.c_str(),
                                              config.windowName.c_str(),
-                                             dwStyle,
-                                             config.startX,
-                                             config.startY,
-                                             config.width,
-                                             config.height,
+                                             placement.style,
+                                             placement.x,
+                                             placement.y,
+                                             placement.width,
+                                             placement.height,
                                              nullptr,
                                              nullptr,
                                              hInstance,
@@ -243,121 +257,119 @@ auto createWindow(RenderWindow::Config const& config, RenderWindow& window, DWOR
         return conf::exp::unexpected(GetLastErrorString(GetLastError()));
     }
     return windowHandle;
-};
+}
 
-auto adjustWindowConfig(RenderWindow::Config& config) -> conf::exp::expected<DWORD, std::string>
+auto resolveWindowPlacement(RenderWindow::Config const& config) -> conf::exp::expected<WindowPlacement, std::string>
 {
-    // The style of the window depends select setting of our window.
-    DWORD dwWindowStyle = (config.visible) ? WS_VISIBLE : 0;
-    // DWORD dwWindowStyle = 0;
+    auto const monitors = gfx::enumerateMonitors();
+
+    auto const targetMonitor = resolveMonitor(config.monitor, monitors);
+    if (config.monitor.has_value() && !targetMonitor.has_value())
+    {
+        return conf::exp::unexpected(conf::fmt::format("Requested monitor '{}' was not found", config.monitor->name()));
+    }
+
+    // The style of the window depends on the selected settings of our window.
+    DWORD dwWindowStyle = config.visible ? WS_VISIBLE : 0;
 
     // Select the appropriate setting for full screen or windowed mode
     if (config.fullScreen)
     {
         dwWindowStyle |= WS_POPUP;
 
-        // We are in full screen mode so the window must start in the top most corner
-        // There is no border to take into consideration, nice and easy
-        config.startX = 0;
-        config.startY = 0;
+        auto const rect = calculateWindowRect(config, targetMonitor);
+        return WindowPlacement{rect.x, rect.y, static_cast<int>(rect.width), static_cast<int>(rect.height), dwWindowStyle, targetMonitor};
     }
-    else
+
+    // Set up windowed information
+    dwWindowStyle |= WS_OVERLAPPEDWINDOW;
+
+    Monitor::PixelDiff const monX = targetMonitor.has_value() ? targetMonitor->startX() : 0;
+    Monitor::PixelDiff const monY = targetMonitor.has_value() ? targetMonitor->startY() : 0;
+    int const screenWidth =
+        (targetMonitor.has_value() && targetMonitor->width() > 0) ? static_cast<int>(targetMonitor->width()) : ::GetSystemMetrics(SM_CXSCREEN);
+    int const screenHeight =
+        (targetMonitor.has_value() && targetMonitor->height() > 0) ? static_cast<int>(targetMonitor->height()) : ::GetSystemMetrics(SM_CYSCREEN);
+
+    // We need to adjust the window rectangle to ensure the client is the
+    // requested size and takes the size of the window border into account.
+    RECT wndRect = {0, 0, static_cast<LONG>(config.width), static_cast<LONG>(config.height)};
+    if (!::AdjustWindowRect(&wndRect, dwWindowStyle, FALSE))
     {
-        // Set up windowed information
-        dwWindowStyle |= WS_OVERLAPPEDWINDOW;
-
-        // Get the size of the desktop
-        std::int16_t const screenWidth = boost::numeric_cast<std::uint16_t>(::GetSystemMetrics(SM_CXSCREEN));
-        std::int16_t const screenHeight = boost::numeric_cast<std::uint16_t>(::GetSystemMetrics(SM_CYSCREEN));
-
-        // We need to adjust the window rectangle to ensure the client is the
-        // requested size and takes the size of the window border into account.
-        RECT WndRect = {0, 0, config.width, config.height};
-        if (!::AdjustWindowRect(&WndRect, dwWindowStyle, false))
-        {
-            return conf::exp::unexpected(GetLastErrorString(GetLastError()));
-        }
-        config.width = std::min<std::int16_t>(static_cast<std::int16_t>(WndRect.right - WndRect.left), screenWidth);
-        config.height = std::min<std::int16_t>(static_cast<std::int16_t>(WndRect.bottom - WndRect.top), screenHeight);
-
-        // If the window is going to go off the right and bottom of the
-        // screen then position it back so that in fits on the screen
-        config.startX = std::min<std::int16_t>(config.startX, static_cast<std::int16_t>(screenWidth - config.width));
-        config.startY = std::min<std::int16_t>(config.startY, static_cast<std::int16_t>(screenHeight - config.height));
+        return conf::exp::unexpected(GetLastErrorString(GetLastError()));
     }
-    return dwWindowStyle;
+
+    int const adjustedWidth = static_cast<int>(wndRect.right - wndRect.left);
+    int const adjustedHeight = static_cast<int>(wndRect.bottom - wndRect.top);
+    int const clampedWidth = screenWidth > 0 ? std::min(adjustedWidth, screenWidth) : adjustedWidth;
+    int const clampedHeight = screenHeight > 0 ? std::min(adjustedHeight, screenHeight) : adjustedHeight;
+
+    // If the window is going to go off the right or bottom of the target monitor,
+    // clamp its monitor-relative origin so that it stays on the monitor.
+    int const maxRelX = std::max(0, screenWidth - clampedWidth);
+    int const maxRelY = std::max(0, screenHeight - clampedHeight);
+    int const relX = screenWidth > 0 ? std::min<int>(config.startX, maxRelX) : static_cast<int>(config.startX);
+    int const relY = screenHeight > 0 ? std::min<int>(config.startY, maxRelY) : static_cast<int>(config.startY);
+
+    return WindowPlacement{monX + relX, monY + relY, clampedWidth, clampedHeight, dwWindowStyle, targetMonitor};
 }
 
 } // namespace
 
-// RenderWindow::RenderWindow(Config config)
-//:   gfx::RenderWindow(config)
-//,   mWindow(createWindow(this, config))
-//{
-//    //  Display the window and force an initial paint
-//    if (config.visible)
-//    {
-//        ::ShowWindow(mWindow.get(), SW_SHOWNORMAL);
-//        ::UpdateWindow(mWindow.get());
-//    }
-//
-//    // Get the true window dimensions
-///*    {
-//        RECT WinRect, ClientRect;
-//        ::GetWindowRect(mWindow, &WinRect);
-//        ::GetClientRect(mWindow, &ClientRect);
-//        SetWidth(ClientRect.right);
-//        SetHeight(ClientRect.bottom);
-//        m_uStartX = WinRect.left;
-//        m_uStartY = WinRect.top;
-//    }*/
-//}
-
 RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     : gfx::RenderWindow(std::move(rhs))
-    , mHInstance(std::move(rhs.mHInstance))
+    , mHInstance(std::exchange(rhs.mHInstance, std::nullopt))
     , mWindow(std::move(rhs.mWindow))
 {
-    SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+    if (mWindow)
+    {
+        SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+    }
 }
 
 RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
 {
     gfx::RenderWindow::operator=(std::move(rhs));
-    mHInstance = std::move(rhs.mHInstance);
+    mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
     mWindow = std::move(rhs.mWindow);
-    SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+    if (mWindow)
+    {
+        SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+    }
     return *this;
 }
 
 RenderWindow::~RenderWindow()
 {
-    ::UnregisterClass(mWindowName.c_str(), getModuleHandle().value());
+    if (mHInstance && !mWindowName.empty())
+    {
+        ::UnregisterClass(mWindowName.c_str(), *mHInstance);
+    }
 }
 
 conf::exp::expected<RenderWindow, std::string> RenderWindow::create(Config const& config)
 {
-    RenderWindow thisWindow;
-    auto const getStyleAndModuleHandle = [](DWORD dwStyle) -> conf::exp::expected<std::tuple<DWORD, HINSTANCE>, std::string>
+    RenderWindow thisWindow(config);
+    auto const getPlacementAndModuleHandle = [](WindowPlacement placement) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, std::string>
     {
         return getModuleHandle().and_then(
-            [dwStyle](auto handle)
+            [placement = std::move(placement)](auto handle) mutable
             {
-                return conf::exp::expected<std::tuple<DWORD, HINSTANCE>, std::string>{
-                    {dwStyle, handle}
+                return conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, std::string>{
+                    {std::move(placement), handle}
                 };
             });
     };
 
-    auto const registerClassAndIgnoreDuplicates = [&config](auto&& pair) -> conf::exp::expected<std::tuple<DWORD, HINSTANCE>, std::string>
+    auto const registerClassAndIgnoreDuplicates = [&config](auto&& pair) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, std::string>
     {
-        auto const [dwStyle, hInstance] = pair;
-        auto const makeTuple = [dwStyle, hInstance]() -> std::tuple<DWORD, HINSTANCE> { return std::tuple{dwStyle, hInstance}; };
-        auto const ignoreAlreadyRegistered = [dwStyle, hInstance](DWORD error) -> conf::exp::expected<std::tuple<DWORD, HINSTANCE>, DWORD>
+        auto [placement, hInstance] = std::move(pair);
+        auto const makeTuple = [&placement, hInstance]() -> std::tuple<WindowPlacement, HINSTANCE> { return std::tuple{placement, hInstance}; };
+        auto const ignoreAlreadyRegistered = [&placement, hInstance](DWORD error) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, DWORD>
         {
             if (error == ERROR_CLASS_ALREADY_EXISTS)
             {
-                return std::tuple{dwStyle, hInstance};
+                return std::tuple{placement, hInstance};
             }
             return conf::exp::unexpected(error);
         };
@@ -366,23 +378,23 @@ conf::exp::expected<RenderWindow, std::string> RenderWindow::create(Config const
         return registerClass(hInstance, config.windowName).transform(makeTuple).or_else(ignoreAlreadyRegistered).transform_error(toString);
     };
 
-    auto requestedCfg = config;
-    auto const constructWindow = [&config = requestedCfg, &thisWindow](auto&& pair) -> conf::exp::expected<std::tuple<HINSTANCE, HWND>, std::string>
+    auto const constructWindow = [&config, &thisWindow](auto&& pair) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE, HWND>, std::string>
     {
-        auto const [dwStyle, hInstance] = pair;
-        auto const makeTuple = [hInstance](HWND window) -> conf::exp::expected<std::tuple<HINSTANCE, HWND>, std::string>
-        { return std::tuple{hInstance, window}; };
-        return createWindow(config, thisWindow, dwStyle, hInstance).and_then(makeTuple);
+        auto [placement, hInstance] = std::move(pair);
+        auto const makeTuple = [placement, hInstance](HWND window) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE, HWND>, std::string>
+        { return std::tuple{placement, hInstance, window}; };
+        return createWindow(config, thisWindow, placement, hInstance).and_then(makeTuple);
     };
 
-    auto components = adjustWindowConfig(requestedCfg).and_then(getStyleAndModuleHandle).and_then(registerClassAndIgnoreDuplicates).and_then(constructWindow);
+    auto components = resolveWindowPlacement(config).and_then(getPlacementAndModuleHandle).and_then(registerClassAndIgnoreDuplicates).and_then(constructWindow);
 
     if (!components)
     {
         return conf::exp::unexpected(components.error());
     }
 
-    auto [hInstance, hWnd] = components.value();
+    auto [placement, hInstance, hWnd] = std::move(components.value());
+    thisWindow.mMonitor = std::move(placement.monitor);
     thisWindow.mHInstance = hInstance;
     thisWindow.mWindow.reset(hWnd);
     return conf::exp::expected<RenderWindow, std::string>(std::move(thisWindow));
@@ -400,10 +412,23 @@ void RenderWindow::resize()
         return;
 
     RECT windowRect{};
-    // Get the current starting X and Y positions of the window
+    // Get the current starting X and Y positions of the window relative to its monitor
     ::GetWindowRect(mWindow.get(), &windowRect);
-    mStartX = boost::numeric_cast<std::uint16_t>(windowRect.left);
-    mStartY = boost::numeric_cast<std::uint16_t>(windowRect.top);
+    LONG originX = 0;
+    LONG originY = 0;
+    if (HMONITOR const hMonitor = ::MonitorFromWindow(mWindow.get(), MONITOR_DEFAULTTONEAREST))
+    {
+        MONITORINFO info{};
+        info.cbSize = sizeof(info);
+        if (::GetMonitorInfo(hMonitor, &info))
+        {
+            originX = info.rcMonitor.left;
+            originY = info.rcMonitor.top;
+        }
+    }
+    auto const maxCoord = static_cast<LONG>(std::numeric_limits<std::uint16_t>::max());
+    mStartX = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.left - originX, 0, maxCoord));
+    mStartY = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.top - originY, 0, maxCoord));
 
     // Get the width and height of the drawable area
     ::GetClientRect(mWindow.get(), &windowRect);

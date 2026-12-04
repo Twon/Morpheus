@@ -1,5 +1,7 @@
 #pragma once
 
+#include <morpheus/gfx/platform/monitor.hpp>
+
 #include <compare>
 #include <cstdint>
 #include <tuple>
@@ -78,7 +80,7 @@ private:
     ///@}
 };
 
-/// Enumerate all unique display video modes supported by the host operating system's active displays.
-[[nodiscard]] auto enumerateVideoModes() -> std::vector<VideoMode>;
+/// Enumerate all unique display video modes supported by the specified monitor.
+[[nodiscard]] auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>;
 
 } // namespace morpheus::gfx

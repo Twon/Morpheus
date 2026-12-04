@@ -2,6 +2,7 @@
 
 #include "morpheus/gfx/vulkan/video_mode.hpp"
 #include <morpheus/core/base/platform.hpp>
+#include <morpheus/gfx/platform/monitor.hpp>
 #include <morpheus/gfx/platform/vendor.hpp>
 
 #include <boost/uuid/uuid.hpp>
@@ -67,8 +68,8 @@ public:
     /// Check if this adapter is an integrated GPU.
     [[nodiscard]] auto isIntegrated() const noexcept -> bool { return mDeviceType == vk::PhysicalDeviceType::eIntegratedGpu; }
 
-    /// Get the video modes allowed on the adapter.
-    [[nodiscard]] auto getVideoModes() const -> VideoModeList;
+    /// Get the video modes allowed on the adapter for the specified monitor.
+    [[nodiscard]] auto getVideoModes(Monitor const& monitor) const -> VideoModeList;
 
     [[nodiscard]] auto operator<=>(Adapter const& rhs) const noexcept = default;
 

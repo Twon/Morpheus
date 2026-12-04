@@ -50,6 +50,9 @@ public:
     /// \copydoc gfx::RenderWindow::refreshRate()
     [[nodiscard]] auto refreshRate() const noexcept -> std::uint16_t { return mWindow.refreshRate(); }
 
+    /// \copydoc gfx::RenderWindow::monitor()
+    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return mWindow.monitor(); }
+
 private:
     RenderWindow() = default;
 

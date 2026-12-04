@@ -1,15 +1,12 @@
 #pragma once
 
-#include <morpheus/core/base/platform.hpp>
-#include <morpheus/core/concurrency/generator.hpp>
-#include <morpheus/gfx/gl4/wgl/adapter.hpp>
 #include <morpheus/gfx/platform/video_mode.hpp>
+#include <morpheus/gfx/platform/win32/monitor.hpp>
 
 namespace morpheus::gfx::gl4::wgl
 {
 
 using VideoMode = gfx::VideoMode;
-
-concurrency::Generator<VideoMode> enumerateVideoModes(Adapter const& adapter);
+using win32::enumerateVideoModes;
 
 } // namespace morpheus::gfx::gl4::wgl

@@ -155,6 +155,12 @@ TEST_CASE("Ensure format is supported for monitors", "[morpheus.gfx.monitor.fmt]
     Monitor const monitor(name, x, y, width, height, primary);
     REQUIRE(conf::fmt::format("{}", monitor) ==
             conf::fmt::format("{{name={},{{x={},y={}}},{{width={},height={}}},primary={}}}", name, x, y, width, height, primary));
+    REQUIRE(conf::fmt::format("{:h}", monitor) == "Main Display (600x800, primary)");
+
+    Monitor const secondary("Secondary Display", -1920, 0, 1920, 1080, false);
+    REQUIRE(conf::fmt::format("{:h}", secondary) == "Secondary Display (1920x1080)");
+
+    REQUIRE_THROWS_AS(conf::fmt::vformat("{:z}", conf::fmt::make_format_args(monitor)), conf::fmt::format_error);
 }
 
 } // namespace morpheus::gfx

@@ -31,7 +31,8 @@ TEST_CASE("Ensure platform adapters construct and expose metadata", "[morpheus.g
         REQUIRE(adapter == adapter);
         REQUIRE(adapter != other);
 
-        [[maybe_unused]] auto const modes = adapter.getVideoModes();
+        Monitor const monitor{"Test Display", 0, 0, 1920, 1080, true};
+        [[maybe_unused]] auto const modes = adapter.getVideoModes(monitor);
     }
 }
 
