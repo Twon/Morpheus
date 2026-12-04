@@ -1,8 +1,8 @@
 #pragma once
 
 // IWYU pragma: always_keep
-#include "morpheus/core/base/compiler.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
+#include "morpheus/core/conformance/ranges_to.hpp"
 #include "morpheus/core/meta/concepts/string.hpp"
 #include "morpheus/core/serialisation/concepts/read_serialisable.hpp"
 #include "morpheus/core/serialisation/concepts/read_serialiser.hpp"
@@ -35,12 +35,6 @@ void serialise(Serialiser& serialiser, IsRange auto const& range)
     conf::ranges::for_each(range, [&serialiser](auto const& element) { serialiser.serialise(element); });
     serialiser.writer().endSequence();
 }
-
-template <typename T>
-concept IsAssociativeLike = requires {
-    typename T::value_type;
-    typename T::key_type;
-};
 
 template <concepts::ReadSerialiser Serialiser, IsRange T>
 void deserialise(Serialiser& serialiser, T& range)
@@ -77,29 +71,7 @@ template <concepts::ReadSerialiser Serialiser, IsRange T>
 T deserialise(Serialiser& serialiser, std::type_identity<T>)
 {
     using ValueType = conf::ranges::range_value_t<T>;
-
-#if defined(__cpp_lib_ranges_to_container) && __cpp_lib_ranges_to_container >= 202202L
-    static constexpr bool isGcc14 = (MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER) && (MORPHEUS_COMP_VER >= 140000000) && (MORPHEUS_COMP_VER < 150000000);
-
-    if constexpr (isGcc14 && IsAssociativeLike<T>)
-    {
-        // We must work around Gcc's std::ranges::to implementation for associative containers when using input iterators (i.e. a generator):
-        // https://www.open-std.org/jtc1/sc22/wg21/docs/lwg-active.html#4121
-        T range;
-        serialiser.deserialise(range);
-        return range;
-    }
-    else
-    {
-        return conf::ranges::to<T>(serialiser.template sequence<ValueType>());
-    }
-#elif defined(__cpp_lib_containers_ranges) && __cpp_lib_containers_ranges >= 202202L
-    return T(std::from_range, serialiser.template sequence<ValueType>());
-#else
-    T range;
-    serialiser.deserialise(range);
-    return range;
-#endif
+    return conf::ranges_to::to<T>(serialiser.template sequence<ValueType>());
 }
 
 } // namespace morpheus::serialisation::detail
