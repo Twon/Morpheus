@@ -11,7 +11,6 @@ target_sources(MorpheusGfxGL4
         adapter.cpp
         context.cpp
         render_window.cpp
-        video_mode.cpp
 )
 
 target_link_libraries(MorpheusGfxGL4
