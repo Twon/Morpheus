@@ -224,7 +224,10 @@ requires detail::DeducibleContainer<C, R, Args...>
 namespace detail
 {
 
-#if defined(__cpp_lib_ranges) && (__cpp_lib_ranges >= 202202L)
+// P2387R3 (std::ranges::range_adaptor_closure) was added in libc++ 19 and libstdc++ 14,
+// even though earlier releases already defined __cpp_lib_ranges >= 202202L for other papers.
+#if defined(__cpp_lib_ranges) && (__cpp_lib_ranges >= 202202L) && (!defined(_LIBCPP_VERSION) || (_LIBCPP_VERSION >= 190000)) && \
+    (!defined(_GLIBCXX_RELEASE) || (_GLIBCXX_RELEASE >= 14))
 
 template <typename Derived>
 using RangeAdaptorClosure = conf::ranges::range_adaptor_closure<Derived>;
@@ -304,7 +307,7 @@ requires IsRangeAdaptorClosure<Lhs> && IsRangeAdaptorClosure<Rhs> && std::constr
     return ComposedClosure<std::decay_t<Lhs>, std::decay_t<Rhs>>(std::in_place, std::forward<Lhs>(lhs), std::forward<Rhs>(rhs));
 }
 
-#endif // defined(__cpp_lib_ranges) && (__cpp_lib_ranges >= 202202L)
+#endif // P2387R3 std::ranges::range_adaptor_closure
 
 /// \class ToClosure
 ///     Range adaptor closure object returned by `to<C>(args...)` for an explicit target type \p C.

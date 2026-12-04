@@ -14,7 +14,6 @@
 #include <list>
 #include <map>
 #include <memory>
-#include <memory_resource>
 #include <queue>
 #include <set>
 #include <stack>
@@ -261,6 +260,54 @@ struct ForwardCategoryTracker
         auto end() const { return values.end(); }
     };
 };
+
+template <typename T>
+struct TrackingAllocator
+{
+    using value_type = T;
+
+    int id = 0;
+
+    TrackingAllocator() = default;
+    explicit TrackingAllocator(int id_) noexcept
+        : id(id_)
+    {}
+
+    template <typename U>
+    TrackingAllocator(TrackingAllocator<U> const& other) noexcept
+        : id(other.id)
+    {}
+
+    [[nodiscard]] T* allocate(std::size_t n) { return std::allocator<T>{}.allocate(n); }
+    void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
+
+    template <typename U>
+    bool operator==(TrackingAllocator<U> const& other) const noexcept
+    {
+        return id == other.id;
+    }
+};
+
+template <typename T>
+struct IterDeducedContainer
+{
+    using value_type = T;
+
+    std::vector<T> values;
+
+    template <typename Iter>
+    IterDeducedContainer(Iter first, Iter last)
+        : values(first, last)
+    {}
+
+    auto begin() { return values.begin(); }
+    auto end() { return values.end(); }
+    auto begin() const { return values.begin(); }
+    auto end() const { return values.end(); }
+};
+
+template <typename Iter>
+IterDeducedContainer(Iter, Iter) -> IterDeducedContainer<typename std::iterator_traits<Iter>::value_type>;
 
 struct NonCommonSentinel
 {
@@ -520,14 +567,13 @@ TEST_CASE("ranges::to forwards extra constructor arguments", "[morpheus.core.con
         REQUIRE(std::vector<int>(descSet.begin(), descSet.end()) == std::vector<int>{4, 3, 2, 1});
     }
 
-    SECTION("Custom polymorphic allocator")
+    SECTION("Custom stateful allocator")
     {
-        std::array<std::byte, 256> buffer{};
-        std::pmr::monotonic_buffer_resource resource(buffer.data(), buffer.size());
-        std::pmr::polymorphic_allocator<int> const alloc(&resource);
+        TrackingAllocator<int> const alloc(77);
 
-        auto const vec = to<std::pmr::vector<int>>(source, alloc);
+        auto const vec = to<std::vector<int, TrackingAllocator<int>>>(source, alloc);
         REQUIRE(vec.get_allocator() == alloc);
+        REQUIRE(vec.get_allocator().id == 77);
         REQUIRE(std::vector<int>(vec.begin(), vec.end()) == std::vector<int>{3, 1, 4, 2});
     }
 
@@ -546,9 +592,18 @@ TEST_CASE("ranges::to supports CTAD with template template parameters", "[morphe
 
     SECTION("Direct CTAD calls")
     {
+        std::vector<int> const vecSource{4, 1, 3, 2};
+        auto const copiedVec = to<std::vector>(vecSource);
+        STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(copiedVec)>, std::vector<int>>);
+        REQUIRE(copiedVec == vecSource);
+
         auto const vec = to<std::vector>(source);
         STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(vec)>, std::vector<int>>);
         REQUIRE(vec == std::vector<int>{4, 1, 3, 2});
+
+        auto const iterDeduced = to<IterDeducedContainer>(source);
+        STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(iterDeduced)>, IterDeducedContainer<int>>);
+        REQUIRE(iterDeduced.values == std::vector<int>{4, 1, 3, 2});
 
         auto const lst = ranges::to<std::list>(conf::ranges::views::iota(1, 5));
         STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(lst)>, std::list<int>>);
@@ -567,7 +622,7 @@ TEST_CASE("ranges::to supports CTAD with template template parameters", "[morphe
         });
     }
 
-    SECTION("Piped CTAD calls")
+    SECTION("Piped CTAD calls across closure value categories")
     {
         auto const doubled = source | conf::ranges::views::transform([](int const x) { return x * 2; }) | to<std::vector>();
         STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(doubled)>, std::vector<int>>);
@@ -576,6 +631,15 @@ TEST_CASE("ranges::to supports CTAD with template template parameters", "[morphe
         auto const descSet = source | to<std::set>(std::greater<>{});
         STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(descSet)>, std::set<int, std::greater<>>>);
         REQUIRE(std::vector<int>(descSet.begin(), descSet.end()) == std::vector<int>{4, 3, 2, 1});
+
+        auto mutableClosure = to<std::vector>();
+        REQUIRE((source | mutableClosure) == std::vector<int>{4, 1, 3, 2});
+
+        auto const& constClosure = mutableClosure;
+        REQUIRE((source | constClosure) == std::vector<int>{4, 1, 3, 2});
+
+        auto const constClosure2 = to<std::vector>();
+        REQUIRE((source | std::move(constClosure2)) == std::vector<int>{4, 1, 3, 2});
     }
 }
 
@@ -650,13 +714,22 @@ TEST_CASE("ranges::to adaptor closure value categories and composition", "[morph
         REQUIRE((source | std::move(constClosure2)).category == Category::ConstRValue);
     }
 
-    SECTION("Composing ranges::to closures")
+    SECTION("Composing ranges::to closures across value categories")
     {
-        auto const pipe = to<std::vector<int>>() | to<std::list<int>>();
-        REQUIRE((source | pipe) == std::list<int>{1, 2, 3});
+        auto mutablePipe = to<std::vector<int>>() | to<std::list<int>>();
+        REQUIRE((source | mutablePipe) == std::list<int>{1, 2, 3});
+
+        auto const& constPipe = mutablePipe;
+        REQUIRE((source | constPipe) == std::list<int>{1, 2, 3});
+
+        REQUIRE((source | std::move(mutablePipe)) == std::list<int>{1, 2, 3});
+
+        auto const constPipe2 = to<std::vector<int>>() | to<std::list<int>>();
+        REQUIRE((source | std::move(constPipe2)) == std::list<int>{1, 2, 3});
     }
 
-#if defined(__cpp_lib_ranges) && (__cpp_lib_ranges >= 202202L)
+#if defined(__cpp_lib_ranges) && (__cpp_lib_ranges >= 202202L) && (!defined(_LIBCPP_VERSION) || (_LIBCPP_VERSION >= 190000)) && \
+    (!defined(_GLIBCXX_RELEASE) || (_GLIBCXX_RELEASE >= 14))
     SECTION("Composing standard range adaptor with ranges::to closure")
     {
         auto const pipeline = conf::ranges::views::transform([](int const x) { return x + 10; }) | to<std::vector<int>>();
@@ -665,6 +738,7 @@ TEST_CASE("ranges::to adaptor closure value categories and composition", "[morph
 #endif
 }
 
+#if defined(__cpp_lib_constexpr_vector) && (__cpp_lib_constexpr_vector >= 201907L)
 TEST_CASE("ranges::to supports constexpr evaluation", "[morpheus.core.containers.ranges.to.constexpr]")
 {
     constexpr bool directResult = []()
@@ -682,5 +756,6 @@ TEST_CASE("ranges::to supports constexpr evaluation", "[morpheus.core.containers
     }();
     STATIC_REQUIRE(pipedResult);
 }
+#endif
 
 } // namespace morpheus::containers::ranges
