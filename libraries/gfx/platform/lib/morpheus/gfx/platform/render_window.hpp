@@ -33,7 +33,14 @@ struct WindowConfig
     std::optional<Monitor> monitor;            /// The monitor on which to create the window (defaults to primary if unset).
 
     void addOptions(boost::program_options::options_description& options);
+    void addOptions(boost::program_options::options_description& options, std::span<Monitor const> availableMonitors);
 };
+
+/// Format the help description for the `--monitor` command-line option, listing all available monitors.
+/// \param[in] monitors
+///     Available monitors to display in the option description.
+/// \return Formatted help description string.
+[[nodiscard]] auto formatMonitorOptionDescription(std::span<Monitor const> monitors) -> std::string;
 
 /// \struct WindowRect
 ///     Resolved window position and dimensions in global virtual screen coordinates (top-left origin).

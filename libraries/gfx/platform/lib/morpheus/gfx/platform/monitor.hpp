@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace morpheus::gfx
 {
@@ -82,20 +83,46 @@ private:
     ///@}
 };
 
+/// Enumerate all active monitors detected by the host operating system.
+[[nodiscard]] auto enumerateMonitors() -> std::vector<Monitor>;
+
 } // namespace morpheus::gfx
 
 template <>
-struct morpheus::conf::fmt::formatter<morpheus::gfx::Monitor> : morpheus::conf::fmt::formatter<std::string>
+struct morpheus::conf::fmt::formatter<morpheus::gfx::Monitor>
 {
+    bool humanReadable = false;
+
     template <typename Context>
     constexpr auto parse(Context& context)
     {
-        return std::begin(context);
+        auto it = context.begin();
+        auto const end = context.end();
+        if (it == end || *it == '}')
+        {
+            return it;
+        }
+        if (*it == 'h')
+        {
+            humanReadable = true;
+            ++it;
+        }
+        if (it != end && *it != '}')
+        {
+            throw morpheus::conf::fmt::format_error("Invalid format specifier for Monitor (expected empty or 'h')");
+        }
+        return it;
     }
 
     template <typename Context>
     constexpr auto format(morpheus::gfx::Monitor const& value, Context& context) const
     {
+        if (humanReadable)
+        {
+            return morpheus::conf::fmt::format_to(
+                context.out(), "{} ({}x{}{})", value.name(), value.width(), value.height(), value.primary() ? ", primary" : "");
+        }
+
         return morpheus::conf::fmt::format_to(context.out(),
                                               "{{name={},{{x={},y={}}},{{width={},height={}}},primary={}}}",
                                               value.name(),

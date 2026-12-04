@@ -1,10 +1,7 @@
 #include <morpheus/core/base/exceptions.hpp>
-#include <morpheus/gfx/platform/x11/monitor.hpp>
 #include <morpheus/gfx/platform/x11/render_window.hpp>
 
 #include <X11/Xlib.h>
-
-#include <vector>
 
 namespace morpheus::gfx::x11
 {
@@ -53,12 +50,7 @@ RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr
 
 conf::exp::expected<RenderWindow, std::string> RenderWindow::create(RenderWindow::Config const& config)
 {
-    std::vector<Monitor> monitors;
-    for (auto const& monitor : enumerateMonitors())
-    {
-        monitors.push_back(monitor);
-    }
-
+    auto const monitors = gfx::enumerateMonitors();
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
     {

@@ -79,22 +79,14 @@ auto formatVideoModeLabel(gfx::VideoMode const& vm) -> std::string
 /// \return Formatted label string.
 auto formatMonitorLabel(gfx::Monitor const& monitor) -> std::string
 {
-    return conf::fmt::format("{} ({}x{}{})", monitor.name(), monitor.width(), monitor.height(), monitor.primary() ? ", Primary" : "");
+    return conf::fmt::format("{:h}", monitor);
 }
 
 /// \brief Query all active monitors from the host OS.
 /// \return List of active monitors.
 auto getAvailableMonitors() -> std::vector<gfx::Monitor>
 {
-    std::vector<gfx::Monitor> monitors;
-    for (auto const& monitor : gfx::os::enumerateMonitors())
-    {
-        // LCOV_EXCL_START
-        // Headless CI runners have no physical monitors attached.
-        monitors.push_back(monitor);
-        // LCOV_EXCL_STOP
-    }
-    return monitors;
+    return gfx::enumerateMonitors();
 }
 
 /// \brief Query available monitors and resolve initial monitor selection.
@@ -839,77 +831,75 @@ auto createWindowSummaryTab(TuiContext& context, std::function<void()> onLaunch,
         Container::Horizontal({launchBtn, returnBtn, exitBtn}),
     });
 
-    return Renderer(container,
-                    [=, &context]
-                    {
-                        std::string const monitorName =
-                            (!context.monitorLabels.empty() && context.selectedMonitor < static_cast<int>(context.monitorLabels.size()))
-                                ? context.monitorLabels[context.selectedMonitor]
-                                : "Default Display";
+    return Renderer(
+        container,
+        [=, &context]
+        {
+            std::string const monitorName = (!context.monitorLabels.empty() && context.selectedMonitor < static_cast<int>(context.monitorLabels.size()))
+                                                ? context.monitorLabels[context.selectedMonitor]
+                                                : "Default Display";
 
-                        std::string const adapterName =
-                            (!context.adapterNames.empty() && context.selectedAdapter < static_cast<int>(context.adapterNames.size()))
-                                ? context.adapterNames[context.selectedAdapter]
-                                : "Default GPU";
+            std::string const adapterName = (!context.adapterNames.empty() && context.selectedAdapter < static_cast<int>(context.adapterNames.size()))
+                                                ? context.adapterNames[context.selectedAdapter]
+                                                : "Default GPU";
 
-                        std::string const modeStr =
-                            (!context.videoModeLabels.empty() && context.selectedVideoMode < static_cast<int>(context.videoModeLabels.size()))
-                                ? context.videoModeLabels[context.selectedVideoMode]
-                                : (context.widthStr + " x " + context.heightStr);
+            std::string const modeStr = (!context.videoModeLabels.empty() && context.selectedVideoMode < static_cast<int>(context.videoModeLabels.size()))
+                                            ? context.videoModeLabels[context.selectedVideoMode]
+                                            : (context.widthStr + " x " + context.heightStr);
 
-                        return vbox({
-                            text("5. Window Setup & Configuration Summary") | bold | color(Color::Cyan),
-                            separator(),
-                            hbox({
-                                // Left: Window Parameters
-                                vbox({
-                                    text("Window Configuration:") | bold | color(Color::GreenLight),
-                                    separator(),
-                                    hbox(text("Title:   ") | bold, inputTitle->Render() | border | size(WIDTH, GREATER_THAN, 24)),
-                                    hbox({
-                                        text("Width:   ") | bold,
-                                        inputWidth->Render() | border | size(WIDTH, EQUAL, 8),
-                                        text(" Height: ") | bold,
-                                        inputHeight->Render() | border | size(WIDTH, EQUAL, 8),
-                                    }),
-                                    hbox({
-                                        text("Start X: ") | bold,
-                                        inputPosX->Render() | border | size(WIDTH, EQUAL, 8),
-                                        text(" Start Y: ") | bold,
-                                        inputPosY->Render() | border | size(WIDTH, EQUAL, 8),
-                                    }),
-                                    text("Colour Depth:") | bold,
-                                    depthRadiobox->Render(),
-                                    cbFullscreen->Render(),
-                                    cbVisible->Render(),
-                                }) | flex,
-                                separator(),
-                                // Right: Summary Overview
-                                vbox({
-                                    text("Hardware & Backend Review:") | bold | color(Color::Yellow),
-                                    separator(),
-                                    text("  • Render API:   " + context.availableSystems[context.selectedRenderSystem].name) | bold,
-                                    text("  • Monitor:      " + monitorName),
-                                    text("  • GPU Adapter:  " + adapterName),
-                                    text("  • Video Mode:   " + modeStr),
-                                    text("  • Anti-Alias:   " + context.msaaOptions[context.selectedMsaa]),
-                                    text("  • Target FPS:   " + context.fpsOptions[context.selectedFps]),
-                                    text("  • View Theme:   " + context.themeOptions[context.selectedTheme]),
-                                    text(std::string("  • V-Sync:       ") + (context.vsync ? "Enabled" : "Disabled")),
-                                    text(std::string("  • Validation:   ") + (context.enableValidation ? "Enabled" : "Disabled")),
-                                }) | border |
-                                    flex,
-                            }),
-                            separator(),
-                            hbox({
-                                launchBtn->Render() | color(Color::GreenLight) | bold,
-                                text("  "),
-                                returnBtn->Render(),
-                                text("  "),
-                                exitBtn->Render() | color(Color::RedLight),
-                            }) | center,
-                        });
-                    });
+            return vbox({
+                text("5. Window Setup & Configuration Summary") | bold | color(Color::Cyan),
+                separator(),
+                hbox({
+                    // Left: Window Parameters
+                    vbox({
+                        text("Window Configuration:") | bold | color(Color::GreenLight),
+                        separator(),
+                        hbox(text("Title:   ") | bold, inputTitle->Render() | border | size(WIDTH, GREATER_THAN, 24)),
+                        hbox({
+                            text("Width:   ") | bold,
+                            inputWidth->Render() | border | size(WIDTH, EQUAL, 8),
+                            text(" Height: ") | bold,
+                            inputHeight->Render() | border | size(WIDTH, EQUAL, 8),
+                        }),
+                        hbox({
+                            text("Start X: ") | bold,
+                            inputPosX->Render() | border | size(WIDTH, EQUAL, 8),
+                            text(" Start Y: ") | bold,
+                            inputPosY->Render() | border | size(WIDTH, EQUAL, 8),
+                        }),
+                        text("Colour Depth:") | bold,
+                        depthRadiobox->Render(),
+                        cbFullscreen->Render(),
+                        cbVisible->Render(),
+                    }) | flex,
+                    separator(),
+                    // Right: Summary Overview
+                    vbox({
+                        text("Hardware & Backend Review:") | bold | color(Color::Yellow),
+                        separator(),
+                        text("  • Render API:   " + context.availableSystems[context.selectedRenderSystem].name) | bold,
+                        text("  • Monitor:      " + monitorName),
+                        text("  • GPU Adapter:  " + adapterName),
+                        text("  • Video Mode:   " + modeStr),
+                        text("  • Anti-Alias:   " + context.msaaOptions[context.selectedMsaa]),
+                        text("  • Target FPS:   " + context.fpsOptions[context.selectedFps]),
+                        text("  • View Theme:   " + context.themeOptions[context.selectedTheme]),
+                        text(std::string("  • V-Sync:       ") + (context.vsync ? "Enabled" : "Disabled")),
+                        text(std::string("  • Validation:   ") + (context.enableValidation ? "Enabled" : "Disabled")),
+                    }) | border |
+                        flex,
+                }),
+                separator(),
+                hbox({
+                    launchBtn->Render() | color(Color::GreenLight) | bold,
+                    text("  "),
+                    returnBtn->Render(),
+                    text("  "),
+                    exitBtn->Render() | color(Color::RedLight),
+                }) | center,
+            });
+        });
 }
 
 /// \brief Create the global navigation bar across all tabs.
@@ -998,8 +988,8 @@ struct Tui::Impl
 
         // Build tabs using single responsibility principle
         auto tab0 = createRenderSystemTab(context, [this] { context.refreshAdaptersAndModes(); });
-        auto tab1 = createAdapterVideoModeTab(
-            context, [this] { context.refreshAdaptersAndModes(); }, [this] { context.updateVideoModesForSelectedAdapter(); }, [] {});
+        auto tab1 =
+            createAdapterVideoModeTab(context, [this] { context.refreshAdaptersAndModes(); }, [this] { context.updateVideoModesForSelectedAdapter(); }, [] {});
         auto tab2 = createRenderSettingsTab(context);
         auto tab3 = createVisualisationTab(context);
         auto tab4 = createWindowSummaryTab(context, onLaunch, onReturn, onCancel);

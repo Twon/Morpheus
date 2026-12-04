@@ -1,9 +1,7 @@
-#include <morpheus/gfx/platform/x11/monitor.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
 #include <string>
 #include <type_traits>
-#include <vector>
 
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
@@ -71,12 +69,7 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
         return conf::exp::unexpected("Display pointer is null!"s);
     }
 
-    std::vector<Monitor> monitors;
-    for (auto const& monitor : enumerateMonitors())
-    {
-        monitors.push_back(monitor);
-    }
-
+    auto const monitors = gfx::enumerateMonitors();
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
     {

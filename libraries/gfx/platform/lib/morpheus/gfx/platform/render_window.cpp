@@ -1,5 +1,7 @@
 #include "morpheus/core/base/prerequisites.hpp"
+#include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
+#include "morpheus/gfx/platform/monitor.hpp"
 #include "morpheus/gfx/platform/render_target.hpp"
 #include "morpheus/gfx/platform/render_window.hpp"
 
@@ -8,13 +10,42 @@
 
 #include <algorithm>
 #include <limits>
+#include <vector>
 
 namespace morpheus::gfx
 {
 
+auto formatMonitorOptionDescription(std::span<Monitor const> const monitors) -> std::string
+{
+    if (monitors.empty())
+    {
+        return "The name of the monitor on which to create the Window (no active monitors detected).";
+    }
+
+    std::string description = "The name of the monitor on which to create the Window.\nAvailable monitors:";
+    for (auto const& mon : monitors)
+    {
+        description += conf::fmt::format("\n  - {:h}", mon);
+    }
+    return description;
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+
 void WindowConfig::addOptions(boost::program_options::options_description& options)
 {
+    auto const availableMonitors = enumerateMonitors();
+    addOptions(options, availableMonitors);
+}
+
+//---------------------------------------------------------------------------------------------------------------------
+
+void WindowConfig::addOptions(boost::program_options::options_description& options, std::span<Monitor const> const availableMonitors)
+{
     namespace po = boost::program_options;
+    std::string const monitorDescription = formatMonitorOptionDescription(availableMonitors);
+    std::vector<Monitor> monitorsCopy(availableMonitors.begin(), availableMonitors.end());
+
     // clang-format off
     options.add_options()
         ("window-name", po::value(&windowName)->required(), "The title of the Window.")
@@ -27,14 +58,15 @@ void WindowConfig::addOptions(boost::program_options::options_description& optio
         ("visible", po::value(&visible)->default_value(visible), "Is the window initially visible")
         ("monitor",
          po::value<std::string>()->notifier(
-             [this](std::string const& monitorName)
+             [this, monitors = std::move(monitorsCopy)](std::string const& monitorName)
              {
                  if (!monitorName.empty())
                  {
-                     monitor = Monitor{monitorName, 0, 0, 0, 0, false};
+                     Monitor const requested{monitorName, 0, 0, 0, 0, false};
+                     monitor = resolveMonitor(requested, monitors).value_or(requested);
                  }
              }),
-         "The name of the monitor on which to create the Window.");
+         monitorDescription.c_str());
     // clang-format on
 }
 
@@ -99,10 +131,8 @@ auto calculateWindowRect(WindowConfig const& config, std::optional<Monitor> cons
     auto const relX = std::min(config.startX, maxRelX);
     auto const relY = std::min(config.startY, maxRelY);
 
-    return WindowRect{monitor->startX() + static_cast<Monitor::PixelDiff>(relX),
-                      monitor->startY() + static_cast<Monitor::PixelDiff>(relY),
-                      clampedWidth,
-                      clampedHeight};
+    return WindowRect{
+        monitor->startX() + static_cast<Monitor::PixelDiff>(relX), monitor->startY() + static_cast<Monitor::PixelDiff>(relY), clampedWidth, clampedHeight};
 }
 
 //---------------------------------------------------------------------------------------------------------------------

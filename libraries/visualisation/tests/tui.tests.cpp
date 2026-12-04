@@ -331,7 +331,7 @@ TEST_CASE("Test headless Tui Tab 2 adapters and video modes", "[morpheus.vis.tui
     tui.sendKey(TuiKey::ArrowRight);
     REQUIRE(tui.activeTab() == 1);
     auto const initialTab2 = tui.render();
-    REQUIRE(initialTab2.find("Display 1 (2560x1440, Primary)") != std::string::npos);
+    REQUIRE(initialTab2.find("Display 1 (2560x1440, primary)") != std::string::npos);
     REQUIRE(initialTab2.find("Primary Mock GPU") != std::string::npos);
     REQUIRE(initialTab2.find("1920 x 1080") != std::string::npos);
 

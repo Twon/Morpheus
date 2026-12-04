@@ -60,6 +60,39 @@ TEST_CASE_METHOD(LoggingFixture, "Test parsing of WindowConfig options", "[morph
         REQUIRE(monitorConfig.monitor.has_value());
         REQUIRE(monitorConfig.monitor->name() == "Display 2");
     }
+
+    SECTION("Lists available monitors in --monitor help description and resolves live bounds")
+    {
+        Monitor const primary{"Display 1", 0, 0, 2560, 1440, true};
+        Monitor const secondary{"Display 2", -1920, 100, 1920, 1080, false};
+        std::array const monitors{primary, secondary};
+
+        REQUIRE(formatMonitorOptionDescription({}).find("no active monitors detected") != std::string::npos);
+
+        boost::program_options::options_description desc("Window Options");
+        WindowConfig monitorConfig;
+        monitorConfig.addOptions(desc, monitors);
+
+        auto const& monitorDescription = desc.find("monitor", false).description();
+        REQUIRE(monitorDescription.find(conf::fmt::format("{:h}", primary)) != std::string::npos);
+        REQUIRE(monitorDescription.find(conf::fmt::format("{:h}", secondary)) != std::string::npos);
+
+        // clang-format off
+        std::array cliArgs = {
+            "dummyProgram.exe",
+            "--window-name", "Monitor Window",
+            "--width", "1280",
+            "--height", "720",
+            "--colour-depth", "32",
+            "--monitor", "Display 2"
+        };
+        // clang-format on
+        boost::program_options::variables_map vm;
+        boost::program_options::store(boost::program_options::parse_command_line(static_cast<int>(cliArgs.size()), cliArgs.data(), desc), vm);
+        boost::program_options::notify(vm);
+
+        REQUIRE(monitorConfig.monitor == secondary);
+    }
 }
 
 TEST_CASE_METHOD(LoggingFixture, "Test construction of a render window via a config", "[morpheus.gfx.window_config.add_options]")

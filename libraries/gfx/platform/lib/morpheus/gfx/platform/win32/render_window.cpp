@@ -1,7 +1,6 @@
 #include <morpheus/core/base/debugging.hpp>
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/platform/win32/error.hpp>
-#include <morpheus/gfx/platform/win32/monitor.hpp>
 #include <morpheus/gfx/platform/win32/render_window.hpp>
 
 #include <boost/numeric/conversion/cast.hpp>
@@ -12,7 +11,6 @@
 #include <limits>
 #include <tuple>
 #include <utility>
-#include <vector>
 
 namespace morpheus::gfx::win32
 {
@@ -263,11 +261,7 @@ auto createWindow(RenderWindow::Config const& config, RenderWindow& window, Wind
 
 auto resolveWindowPlacement(RenderWindow::Config const& config) -> conf::exp::expected<WindowPlacement, std::string>
 {
-    std::vector<Monitor> monitors;
-    for (auto const& monitor : enumerateMonitors())
-    {
-        monitors.push_back(monitor);
-    }
+    auto const monitors = gfx::enumerateMonitors();
 
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
@@ -321,29 +315,6 @@ auto resolveWindowPlacement(RenderWindow::Config const& config) -> conf::exp::ex
 }
 
 } // namespace
-
-// RenderWindow::RenderWindow(Config config)
-//:   gfx::RenderWindow(config)
-//,   mWindow(createWindow(this, config))
-//{
-//    //  Display the window and force an initial paint
-//    if (config.visible)
-//    {
-//        ::ShowWindow(mWindow.get(), SW_SHOWNORMAL);
-//        ::UpdateWindow(mWindow.get());
-//    }
-//
-//    // Get the true window dimensions
-///*    {
-//        RECT WinRect, ClientRect;
-//        ::GetWindowRect(mWindow, &WinRect);
-//        ::GetClientRect(mWindow, &ClientRect);
-//        SetWidth(ClientRect.right);
-//        SetHeight(ClientRect.bottom);
-//        m_uStartX = WinRect.left;
-//        m_uStartY = WinRect.top;
-//    }*/
-//}
 
 RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     : gfx::RenderWindow(std::move(rhs))
