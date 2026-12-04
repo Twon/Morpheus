@@ -24,15 +24,14 @@ from conan.errors import ConanException, ConanInvalidConfiguration
 from conan.tools.build import check_min_cppstd
 from conan.tools.cmake import cmake_layout, CMake, CMakeDeps, CMakeToolchain
 from conan.tools.env import VirtualBuildEnv
-from conan.tools.files import copy, rm
-from conan.tools.scm import Git, Version
-from conan.tools.files import load
+from conan.tools.files import copy, load, rmdir
+from conan.tools.scm import Version
 from conan.tools.system.package_manager import Apt
 import re, os.path
 import subprocess
 import sys
 
-corequired_conan_version = ">=2.28"
+required_conan_version = ">=2.28"
 
 def get_cmake_version():
     try:
@@ -51,6 +50,7 @@ class Morpheus(ConanFile):
     topics = ("low-latency", "game-engine", "rendering-engine")
     license = "MIT"
     url = "https://github.com/Twon/Morpheus"
+    package_type = "library"
     settings = "os", "compiler", "build_type", "arch"
     no_copy_source = True
     options = {
@@ -75,21 +75,6 @@ class Morpheus(ConanFile):
         "with_rs_opengl": True,
         "with_rs_vulkan": True,
      }
-    requires = (
-        "boost/1.91.0",
-        "ctre/3.10.0",
-        "ftxui/7.0.3",
-        "libassert/2.2.1",
-        "magic_enum/0.9.7",
-        "ms-gsl/4.2.0",
-        "rapidjson/cci.20250205",
-        "scnlib/4.0.1",
-        "unordered_dense/4.8.1",
-    )
-
-    build_requires = (
-#        "ccache/4.6",
-    )
 
     def set_version(self):
         content = load(self, os.path.join(os.path.dirname(__file__), "version.txt"))
@@ -164,8 +149,9 @@ class Morpheus(ConanFile):
 
     def build_requirements(self):
         self.tool_requires("ninja/1.13.2")
-        self.test_requires("catch2/3.16.0")
-        self.test_requires("gtest/1.18.0")
+        if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
+            self.test_requires("catch2/3.16.0")
+            self.test_requires("gtest/1.18.0")
 
         if get_cmake_version() < Version("4.4.2"):
             self.tool_requires("cmake/4.4.2")
@@ -177,27 +163,37 @@ class Morpheus(ConanFile):
             self.build_requires("mold/2.42.0")
 
     def requirements(self):
+        self.requires("boost/1.91.0", transitive_headers=True, transitive_libs=True)
+        self.requires("ctre/3.10.0", transitive_headers=True)
+        self.requires("ftxui/7.0.3")
+        self.requires("libassert/2.2.1", transitive_headers=True, transitive_libs=True)
+        self.requires("magic_enum/0.9.7", transitive_headers=True)
+        self.requires("ms-gsl/4.2.0", transitive_headers=True)
+        self.requires("rapidjson/cci.20250205", transitive_headers=True)
+        self.requires("scnlib/4.0.1", transitive_headers=True, transitive_libs=True)
+        self.requires("unordered_dense/4.8.1", transitive_headers=True)
+
         if self.options.get_safe("with_rs_vulkan", False):
             self.requires("vulkan-headers/1.4.357.0", transitive_headers=True)
 
-            if (self.settings.os in ["Macos", "iOS", "tvOS"]):
+            if self.settings.os in ["Macos", "iOS", "tvOS"]:
                 self.requires("moltenvk/1.4.2", transitive_headers=True)
 
         if self.options.get_safe("with_rs_opengl", False):
-            self.requires("glbinding/3.5.0", transitive_headers=True)
+            self.requires("glbinding/3.5.0", transitive_headers=True, transitive_libs=True)
             self.requires("khrplatform/cci.20200529", transitive_headers=True)
 
         if self.settings.os in ["Windows"]:
             self.requires("wil/1.0.250325.1", transitive_headers=True)
 
         if self.useDate:
-            self.requires("date/3.0.4", transitive_headers=True)
+            self.requires("date/3.0.4", transitive_headers=True, transitive_libs=True)
 
         if self.useExpected:
             self.requires("tl-expected/20190710", transitive_headers=True)
 
         if self.useFMT:
-            self.requires("fmt/12.1.0", transitive_headers=True)
+            self.requires("fmt/12.1.0", transitive_headers=True, transitive_libs=True)
 
         if self.useRanges:
             self.requires("range-v3/0.12.0", transitive_headers=True)
@@ -287,62 +283,134 @@ class Morpheus(ConanFile):
     def package(self):
         copy(self, pattern="LICENSE", src=self.source_folder, dst=os.path.join(self.package_folder, "licenses"))
         cmake = CMake(self)
-        cmake.configure()
         cmake.install()
-        rm(self, "*export-set*.cmake", os.path.join(self.package_folder, "lib", "cmake", "morpheus"))
+        rmdir(self, os.path.join(self.package_folder, "lib", "cmake"))
 
     def package_info(self):
-        self.cpp_info.components["core"].set_property("cmake_file_name", "MorpheusCore")
-        self.cpp_info.components["core"].set_property("cmake_target_name", "morpheus::core")
-        self.cpp_info.components["core"].defines = ["BOOST_USE_WINAPI_VERSION=BOOST_WINAPI_NTDDI_WIN10"]
-        self.cpp_info.components["core"].requires = [
+        self.cpp_info.set_property("cmake_file_name", "Morpheus")
+        self.cpp_info.set_property("cmake_target_name", "morpheus::morpheus")
+
+        # Core library
+        core = self.cpp_info.components["core"]
+        core.set_property("cmake_target_name", "morpheus::core")
+        core.libs = ["MorpheusCore"]
+        core.requires = [
             "boost::headers",
             "boost::log",
+            "boost::unit_test_framework",
             "ctre::ctre",
-            "libassert::assert",
+            "libassert::libassert",
             "magic_enum::magic_enum",
             "ms-gsl::ms-gsl",
-            "range-v3::range-v3",
             "rapidjson::rapidjson",
             "scnlib::scnlib",
-            "unordered_dense::unordered_dense"
+            "unordered_dense::unordered_dense",
         ]
-        self.cpp_info.components["core"].builddirs.append(os.path.join("lib", "cmake", "morpheus"))
+
+        if self.settings.os == "Windows":
+            core.defines.append("BOOST_USE_WINAPI_VERSION=BOOST_WINAPI_NTDDI_WIN10")
+            core.requires.append("wil::wil")
+        elif self.settings.os == "Macos":
+            core.defines.append("_GNU_SOURCE=1")
+        elif self.settings.os == "Linux":
+            core.system_libs.append("dl")
+
+        if self.settings.compiler == "msvc":
+            core.cxxflags.extend(["/Zc:__cplusplus", "/Zc:preprocessor"])
+        elif self.settings.compiler == "gcc" and Version(self.settings.compiler.version) >= Version("14"):
+            core.system_libs.append("stdc++exp")
 
         if self.useDate:
-            self.cpp_info.components["core"].requires.append("date::date")
-            self.cpp_info.components["core"].requires.append("date::date-tz")
+            core.requires.append("date::date")
 
         if self.useExpected:
-            self.cpp_info.components["core"].requires.append("tl-expected::expected")
+            core.requires.append("tl-expected::tl-expected")
 
         if self.useFMT:
-            self.cpp_info.components["core"].requires.append("fmt::fmt")
+            core.requires.append("fmt::fmt")
+
+        if self.useRanges:
+            core.requires.append("range-v3::range-v3")
 
         if self.useOutPtr:
-            self.cpp_info.components["core"].requires.append("out_ptr::out_ptr")
+            core.requires.append("out_ptr::out_ptr")
 
         if self.useValueTypes:
-            self.cpp_info.components["core"].requires.append("value_types::value_types")
+            core.requires.append("value_types::value_types")
+
+        # Application library
+        application = self.cpp_info.components["application"]
+        application.set_property("cmake_target_name", "morpheus::application")
+        application.libs = ["MorpheusApplication"]
+        application.requires = ["core", "boost::program_options"]
+
+        # Graphics platform library
+        gfx_platform = self.cpp_info.components["gfx_platform"]
+        gfx_platform.set_property("cmake_target_name", "morpheus::gfx::platform")
+        gfx_platform.libs = ["MorpheusGfxPlatform"]
+        gfx_platform.requires = ["application", "core"]
+        if self.settings.os == "Macos":
+            gfx_platform.frameworks.extend(["Foundation", "Cocoa"])
+        elif self.settings.os == "Linux":
+            gfx_platform.system_libs.extend(["X11", "Xrandr"])
+
+        # Visualisation library
+        vis = self.cpp_info.components["vis"]
+        vis.set_property("cmake_target_name", "morpheus::vis")
+        vis.libs = ["MorpheusVisualisation"]
+        vis.requires = ["application", "core", "gfx_platform", "ftxui::ftxui"]
 
         if self.options.get_safe("with_rs_direct_x12", False):
-            self.cpp_info.components["directx12"].set_property("cmake_file_name", "MorpheusGfxDirectX12")
-            self.cpp_info.components["directx12"].set_property("cmake_target_name", "morpheus::gfx::directx12")
+            d3d12 = self.cpp_info.components["gfx_d3d12"]
+            d3d12.set_property("cmake_target_name", "morpheus::gfx::d3d12")
+            d3d12.libs = ["MorpheusGfxD3D12"]
+            d3d12.requires = ["gfx_platform"]
+            d3d12.system_libs = ["d3d12", "dxgi"]
+            vis.requires.append("gfx_d3d12")
+            vis.defines.append("MORPHEUS_RENDER_SYSTEM_DIRECT_X12=1")
 
         if self.options.get_safe("with_rs_metal", False):
-            self.cpp_info.components["metal"].set_property("cmake_file_name", "MorpheusGfxMetal")
-            self.cpp_info.components["metal"].set_property("cmake_target_name", "morpheus::gfx::metal")
+            metal = self.cpp_info.components["gfx_metal"]
+            metal.set_property("cmake_target_name", "morpheus::gfx::metal")
+            metal.libs = ["MorpheusGfxMetal"]
+            metal.requires = ["gfx_platform"]
+            metal.frameworks = ["Metal", "QuartzCore"]
+            vis.requires.append("gfx_metal")
+            vis.defines.append("MORPHEUS_RENDER_SYSTEM_METAL=1")
 
         if self.options.get_safe("with_rs_opengl", False):
-            self.cpp_info.components["opengl"].set_property("cmake_file_name", "MorpheusGfxVulkan")
-            self.cpp_info.components["opengl"].set_property("cmake_target_name", "morpheus::gfx::vulkan")
-            self.cpp_info.components["opengl"].requires.append("glbinding::glbinding")
-            self.cpp_info.components["opengl"].requires.append("glew::glew")
+            gl4 = self.cpp_info.components["gfx_gl4"]
+            gl4.set_property("cmake_target_name", "morpheus::gfx::gl4")
+            gl4.libs = ["MorpheusGfxGL4"]
+            gl4.requires = ["gfx_platform", "glbinding::glbinding", "khrplatform::khrplatform"]
+            if self.settings.os == "Windows":
+                gl4.requires.append("boost::filesystem")
+                gl4.system_libs.append("opengl32")
+            elif self.settings.os == "Macos":
+                gl4.frameworks.append("OpenGL")
+            elif self.settings.os == "Linux":
+                gl4.system_libs.append("GL")
+            vis.requires.append("gfx_gl4")
+            vis.defines.append("MORPHEUS_RENDER_SYSTEM_OPENGL4=1")
 
         if self.options.get_safe("with_rs_vulkan", False):
-            self.cpp_info.components["vulkan"].set_property("cmake_file_name", "MorpheusGfxVulkan")
-            self.cpp_info.components["vulkan"].set_property("cmake_target_name", "morpheus::gfx::vulkan")
-            self.cpp_info.components["vulkan"].requires.append("vulkan-headers::vulkan-headers")
+            vulkan = self.cpp_info.components["gfx_vulkan"]
+            vulkan.set_property("cmake_target_name", "morpheus::gfx::vulkan")
+            vulkan.libs = ["MorpheusGfxVulkan"]
+            vulkan.defines = ["VK_NO_PROTOTYPES", "VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1"]
+            vulkan.requires = ["gfx_platform", "vulkan-headers::vulkanheaders"]
+            if self.settings.os in ["Macos", "iOS", "tvOS"]:
+                vulkan.requires.append("moltenvk::moltenvk")
+            vis.requires.append("gfx_vulkan")
+            vis.defines.append("MORPHEUS_RENDER_SYSTEM_VULKAN=1")
 
-            if (self.settings.os in ["Macos", "iOS", "tvOS"]):
-                self.cpp_info.components["vulkan"].requires.append("moltenvk::moltenvk")
+        if self.settings.os == "Windows":
+            gfx_intel = self.cpp_info.components["gfx_intel"]
+            gfx_intel.set_property("cmake_target_name", "morpheus::gfx::intel")
+            gfx_intel.libs = ["MorpheusGfxIntel", "GraphicsControlLibrary"]
+            gfx_intel.requires = ["gfx_platform"]
+
+            gfx_nvidia = self.cpp_info.components["gfx_nvidia"]
+            gfx_nvidia.set_property("cmake_target_name", "morpheus::gfx::nvidia")
+            gfx_nvidia.libs = ["MorpheusGfxNVidia", "Nvapi"]
+            gfx_nvidia.requires = ["gfx_platform", "boost::filesystem"]

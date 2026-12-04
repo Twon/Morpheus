@@ -15,6 +15,7 @@ target_sources(MorpheusCore
             source_location.hpp
             stacktrace.hpp
             unreachable.hpp
+            value_types.hpp
             version.hpp
 )
 

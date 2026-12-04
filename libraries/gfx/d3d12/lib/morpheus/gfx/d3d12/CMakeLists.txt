@@ -4,6 +4,7 @@ target_sources(MorpheusGfxD3D12
         FILES
             adapter.hpp
             exceptions.hpp
+            prerequisites.hpp
             render_system.hpp
             type_mapping.hpp
             types.hpp
