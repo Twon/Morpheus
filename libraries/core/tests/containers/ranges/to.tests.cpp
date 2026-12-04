@@ -62,10 +62,8 @@ struct DirectRangeContainer
         }
     }
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
 };
 
 #if (defined(__cpp_lib_ranges_to_container) && (__cpp_lib_ranges_to_container >= 202202L)) || \
@@ -76,8 +74,6 @@ struct FromRangeContainer
 
     ConstructPath path = ConstructPath::None;
     std::vector<int> values;
-
-    FromRangeContainer() = default;
 
     template <conf::ranges::input_range R>
     FromRangeContainer(std::from_range_t, R&& r)
@@ -95,10 +91,8 @@ struct FromRangeContainer
         , values(first, last)
     {}
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
 };
 #endif
 
@@ -137,10 +131,8 @@ struct IteratorPairOrEmplaceBackContainer
         values.emplace_back(v);
     }
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
 };
 
 struct PushBackOnlyContainer
@@ -156,10 +148,8 @@ struct PushBackOnlyContainer
         values.push_back(v);
     }
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
 };
 
 struct EmplaceHintOnlyContainer
@@ -175,10 +165,8 @@ struct EmplaceHintOnlyContainer
         return values.emplace(pos, v);
     }
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
 };
 
 struct InsertOnlyContainer
@@ -194,10 +182,8 @@ struct InsertOnlyContainer
         return values.insert(pos, v);
     }
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
 };
 
 struct MoveOnlyArgContainer
@@ -213,10 +199,8 @@ struct MoveOnlyArgContainer
 
     void emplace_back(int v) { values.emplace_back(v); }
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
 };
 
 struct ForwardCategoryTracker
@@ -254,10 +238,8 @@ struct ForwardCategoryTracker
 
         void emplace_back(int v) { values.emplace_back(v); }
 
-        auto begin() { return values.begin(); }
-        auto end() { return values.end(); }
-        auto begin() const { return values.begin(); }
-        auto end() const { return values.end(); }
+        [[nodiscard]] std::vector<int>::const_iterator begin() const noexcept { return values.begin(); }
+        [[nodiscard]] std::vector<int>::const_iterator end() const noexcept { return values.end(); }
     };
 };
 
@@ -268,8 +250,7 @@ struct TrackingAllocator
 
     int id = 0;
 
-    TrackingAllocator() = default;
-    explicit TrackingAllocator(int id_) noexcept
+    explicit TrackingAllocator(int id_ = 0) noexcept
         : id(id_)
     {}
 
@@ -300,10 +281,8 @@ struct IterDeducedContainer
         : values(first, last)
     {}
 
-    auto begin() { return values.begin(); }
-    auto end() { return values.end(); }
-    auto begin() const { return values.begin(); }
-    auto end() const { return values.end(); }
+    [[nodiscard]] typename std::vector<T>::const_iterator begin() const noexcept { return values.begin(); }
+    [[nodiscard]] typename std::vector<T>::const_iterator end() const noexcept { return values.end(); }
 };
 
 template <typename Iter>
@@ -486,7 +465,7 @@ TEST_CASE("ranges::to selects construction strategies in P1206R7 priority order"
     {
         auto const result = to<DirectRangeContainer>(commonSource);
         REQUIRE(result.path == ConstructPath::DirectRange);
-        REQUIRE(result.values == std::vector<int>{10, 20, 30});
+        REQUIRE(conf::ranges::equal(result, commonSource));
     }
 
 #if (defined(__cpp_lib_ranges_to_container) && (__cpp_lib_ranges_to_container >= 202202L)) || \
@@ -495,7 +474,7 @@ TEST_CASE("ranges::to selects construction strategies in P1206R7 priority order"
     {
         auto const result = to<FromRangeContainer>(commonSource);
         REQUIRE(result.path == ConstructPath::FromRangeTag);
-        REQUIRE(result.values == std::vector<int>{10, 20, 30});
+        REQUIRE(conf::ranges::equal(result, commonSource));
     }
 #endif
 
@@ -503,7 +482,7 @@ TEST_CASE("ranges::to selects construction strategies in P1206R7 priority order"
     {
         auto const result = to<IteratorPairOrEmplaceBackContainer>(commonSource);
         REQUIRE(result.path == ConstructPath::IteratorPair);
-        REQUIRE(result.values == std::vector<int>{10, 20, 30});
+        REQUIRE(conf::ranges::equal(result, commonSource));
     }
 
     SECTION("Default-construct + reserve + emplace_back is used for non-common sized ranges")
@@ -517,7 +496,10 @@ TEST_CASE("ranges::to selects construction strategies in P1206R7 priority order"
         REQUIRE(result.path == ConstructPath::DefaultAndEmplaceBack);
         REQUIRE(result.reserved);
         REQUIRE(result.reservedCapacity == 4);
-        REQUIRE(result.values == std::vector<int>{1, 2, 3, 4});
+        REQUIRE(result.size() == 4);
+        REQUIRE(result.capacity() >= 4);
+        REQUIRE(result.max_size() >= 4);
+        REQUIRE(conf::ranges::equal(result, sizedSource));
     }
 
     SECTION("Default-construct + emplace_back without reserve for unsized non-common ranges")
@@ -525,22 +507,22 @@ TEST_CASE("ranges::to selects construction strategies in P1206R7 priority order"
         auto const result = to<IteratorPairOrEmplaceBackContainer>(generateInts(3));
         REQUIRE(result.path == ConstructPath::DefaultAndEmplaceBack);
         REQUIRE_FALSE(result.reserved);
-        REQUIRE(result.values == std::vector<int>{1, 2, 3});
+        REQUIRE(conf::ranges::equal(result, std::array<int, 3>{1, 2, 3}));
     }
 
     SECTION("Fallback insertion order: push_back, emplace_hint, insert")
     {
         auto const pb = to<PushBackOnlyContainer>(commonSource);
         REQUIRE(pb.path == ConstructPath::DefaultAndPushBack);
-        REQUIRE(pb.values == std::vector<int>{10, 20, 30});
+        REQUIRE(conf::ranges::equal(pb, commonSource));
 
         auto const eh = to<EmplaceHintOnlyContainer>(commonSource);
         REQUIRE(eh.path == ConstructPath::DefaultAndEmplaceHint);
-        REQUIRE(eh.values == std::vector<int>{10, 20, 30});
+        REQUIRE(conf::ranges::equal(eh, commonSource));
 
         auto const ins = to<InsertOnlyContainer>(commonSource);
         REQUIRE(ins.path == ConstructPath::DefaultAndInsert);
-        REQUIRE(ins.values == std::vector<int>{10, 20, 30});
+        REQUIRE(conf::ranges::equal(ins, commonSource));
     }
 
     SECTION("Move-only elements via move_iterator subrange")
@@ -582,7 +564,7 @@ TEST_CASE("ranges::to forwards extra constructor arguments", "[morpheus.core.con
         auto const result = source | to<MoveOnlyArgContainer>(std::make_unique<int>(42));
         REQUIRE(result.tag != nullptr);
         REQUIRE(*result.tag == 42);
-        REQUIRE(result.values == std::vector<int>{3, 1, 4, 2});
+        REQUIRE(conf::ranges::equal(result, source));
     }
 }
 
@@ -603,7 +585,7 @@ TEST_CASE("ranges::to supports CTAD with template template parameters", "[morphe
 
         auto const iterDeduced = to<IterDeducedContainer>(source);
         STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(iterDeduced)>, IterDeducedContainer<int>>);
-        REQUIRE(iterDeduced.values == std::vector<int>{4, 1, 3, 2});
+        REQUIRE(conf::ranges::equal(iterDeduced, source));
 
         auto const lst = ranges::to<std::list>(conf::ranges::views::iota(1, 5));
         STATIC_REQUIRE(std::same_as<std::remove_const_t<decltype(lst)>, std::list<int>>);
@@ -703,7 +685,9 @@ TEST_CASE("ranges::to adaptor closure value categories and composition", "[morph
         using Marker = ForwardCategoryTracker::Marker;
 
         auto closure = to<Container>(Marker{});
-        REQUIRE((source | closure).category == Category::LValue);
+        auto const lvalueResult = source | closure;
+        REQUIRE(lvalueResult.category == Category::LValue);
+        REQUIRE(conf::ranges::equal(lvalueResult, source));
 
         auto const& constClosure = closure;
         REQUIRE((source | constClosure).category == Category::ConstLValue);
