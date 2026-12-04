@@ -111,9 +111,9 @@ Adapter::Adapter(vk::raii::PhysicalDevice const& physicalDevice)
 }
 // LCOV_EXCL_STOP
 
-auto Adapter::getVideoModes() const -> VideoModeList
+auto Adapter::getVideoModes(Monitor const& monitor) const -> VideoModeList
 {
-    return gfx::enumerateVideoModes();
+    return gfx::enumerateVideoModes(monitor);
 }
 
 // LCOV_EXCL_START

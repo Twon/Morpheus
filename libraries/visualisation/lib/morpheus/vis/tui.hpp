@@ -2,6 +2,7 @@
 
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/platform/concepts/adapter.hpp>
+#include <morpheus/gfx/platform/monitor.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 #include <morpheus/gfx/platform/video_mode.hpp>
 #include <morpheus/vis/render_system_factory.hpp>
@@ -65,8 +66,9 @@ struct HardwareAdapterInfo
 ///     When left empty, Tui queries the real platform hardware and RenderSystemFactory.
 struct TuiBackend
 {
-    std::function<std::vector<RenderSystemInfo>()> queryRenderSystems;  ///< Optional override for querying available render systems.
-    std::function<std::vector<HardwareAdapterInfo>(API)> queryAdapters; ///< Optional override for querying hardware adapters per API.
+    std::function<std::vector<RenderSystemInfo>()> queryRenderSystems;                       ///< Optional override for querying available render systems.
+    std::function<std::vector<gfx::Monitor>()> queryMonitors;                                ///< Optional override for querying available monitors.
+    std::function<std::vector<HardwareAdapterInfo>(API, gfx::Monitor const&)> queryAdapters; ///< Optional override for querying hardware adapters per API and monitor.
 };
 
 /// \enum TuiKey
@@ -230,14 +232,14 @@ template <gfx::concepts::Adapter AdapterT>
     return details;
 }
 
-/// \brief Convert any type satisfying gfx::concepts::Adapter into HardwareAdapterInfo.
+/// \brief Convert any type satisfying gfx::concepts::Adapter into HardwareAdapterInfo for a target monitor.
 template <gfx::concepts::Adapter AdapterT>
-[[nodiscard]] auto toHardwareAdapterInfo(AdapterT const& adapter) -> HardwareAdapterInfo
+[[nodiscard]] auto toHardwareAdapterInfo(AdapterT const& adapter, gfx::Monitor const& monitor) -> HardwareAdapterInfo
 {
     HardwareAdapterInfo info;
     info.name = toUtf8String(adapter.name());
     info.details = formatAdapterDetails(adapter);
-    for (auto const& vm : adapter.getVideoModes())
+    for (auto const& vm : adapter.getVideoModes(monitor))
     {
         info.videoModes.emplace_back(static_cast<std::uint16_t>(vm.width()),
                                      static_cast<std::uint16_t>(vm.height()),

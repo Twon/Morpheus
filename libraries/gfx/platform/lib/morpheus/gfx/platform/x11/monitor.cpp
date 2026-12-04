@@ -71,9 +71,13 @@ concurrency::Generator<Monitor> enumerateMonitors() noexcept
     // LCOV_EXCL_STOP
 }
 
-auto enumerateVideoModes() -> std::vector<VideoMode>
+auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>
 {
     std::vector<VideoMode> modes;
+    if (monitor.name().empty())
+    {
+        return modes;
+    }
     // LCOV_EXCL_START
     auto displayRes = makeDisplay();
     if (!displayRes.has_value())
@@ -90,23 +94,51 @@ auto enumerateVideoModes() -> std::vector<VideoMode>
     }
 
     auto const& resources = screenRes.value();
-    for (int i = 0; i < resources->nmode; ++i)
+    for (int i = 0; i < resources->noutput; ++i)
     {
-        auto const& modeInfo = resources->modes[i];
-        std::uint16_t refreshRate = 60u;
-        if (modeInfo.hTotal > 0 && modeInfo.vTotal > 0 && modeInfo.dotClock > 0)
+        XRROutputInfo* const output = XRRGetOutputInfo(display.get(), resources.get(), resources->outputs[i]);
+        if (!output)
         {
-            double const rate = static_cast<double>(modeInfo.dotClock) / (static_cast<double>(modeInfo.hTotal) * static_cast<double>(modeInfo.vTotal));
-            if (rate > 0.0)
+            continue;
+        }
+
+        bool const matched = (output->connection == RR_Connected) && (output->name != nullptr) && (monitor.name() == output->name);
+        if (matched)
+        {
+            for (int m = 0; m < output->nmode; ++m)
             {
-                refreshRate = static_cast<std::uint16_t>(std::lround(rate));
+                RRMode const modeId = output->modes[m];
+                for (int r = 0; r < resources->nmode; ++r)
+                {
+                    auto const& modeInfo = resources->modes[r];
+                    if (modeInfo.id != modeId)
+                    {
+                        continue;
+                    }
+
+                    std::uint16_t refreshRate = 60u;
+                    if (modeInfo.hTotal > 0 && modeInfo.vTotal > 0 && modeInfo.dotClock > 0)
+                    {
+                        double const rate = static_cast<double>(modeInfo.dotClock) / (static_cast<double>(modeInfo.hTotal) * static_cast<double>(modeInfo.vTotal));
+                        if (rate > 0.0)
+                        {
+                            refreshRate = static_cast<std::uint16_t>(std::lround(rate));
+                        }
+                    }
+
+                    VideoMode const vm{static_cast<std::uint16_t>(modeInfo.width), static_cast<std::uint16_t>(modeInfo.height), 32, refreshRate};
+                    if (conf::ranges::find(modes, vm) == modes.end())
+                    {
+                        modes.push_back(vm);
+                    }
+                    break;
+                }
             }
+            XRRFreeOutputInfo(output);
+            break;
         }
-        VideoMode const vm{static_cast<std::uint16_t>(modeInfo.width), static_cast<std::uint16_t>(modeInfo.height), 32, refreshRate};
-        if (conf::ranges::find(modes, vm) == modes.end())
-        {
-            modes.push_back(vm);
-        }
+
+        XRRFreeOutputInfo(output);
     }
 
     conf::ranges::sort(modes);

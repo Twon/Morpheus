@@ -73,6 +73,62 @@ auto formatVideoModeLabel(gfx::VideoMode const& vm) -> std::string
     return conf::fmt::format("{} x {} @ {} Hz ({} bpp)", vm.width(), vm.height(), vm.refreshRate(), vm.colourDepth());
 }
 
+/// \brief Format a monitor into a human-readable display label.
+/// \param[in] monitor
+///     Monitor to format.
+/// \return Formatted label string.
+auto formatMonitorLabel(gfx::Monitor const& monitor) -> std::string
+{
+    return conf::fmt::format("{} ({}x{}{})", monitor.name(), monitor.width(), monitor.height(), monitor.primary() ? ", Primary" : "");
+}
+
+/// \brief Query all active monitors from the host OS.
+/// \return List of active monitors.
+auto getAvailableMonitors() -> std::vector<gfx::Monitor>
+{
+    std::vector<gfx::Monitor> monitors;
+    for (auto const& monitor : gfx::os::enumerateMonitors())
+    {
+        // LCOV_EXCL_START
+        // Headless CI runners have no physical monitors attached.
+        monitors.push_back(monitor);
+        // LCOV_EXCL_STOP
+    }
+    return monitors;
+}
+
+/// \brief Query available monitors and resolve initial monitor selection.
+auto getMonitorsInfo(std::optional<gfx::Monitor> const& initialMonitor, std::function<std::vector<gfx::Monitor>()> const& queryMonitors)
+    -> std::tuple<std::vector<gfx::Monitor>, std::vector<std::string>, int>
+{
+    auto monitors = queryMonitors ? queryMonitors() : getAvailableMonitors();
+    std::vector<std::string> monitorLabels;
+    monitorLabels.reserve(monitors.size());
+    for (auto const& monitor : monitors)
+    {
+        monitorLabels.push_back(formatMonitorLabel(monitor));
+    }
+
+    int selectedMonitor = 0;
+    if (!monitors.empty())
+    {
+        if (auto const resolved = gfx::resolveMonitor(initialMonitor, monitors))
+        {
+            auto const it = conf::ranges::find_if(monitors, [&](gfx::Monitor const& candidate) { return candidate.name() == resolved->name(); });
+            if (it != monitors.end())
+            {
+                selectedMonitor = static_cast<int>(conf::ranges::distance(monitors.begin(), it));
+            }
+        }
+    }
+    else
+    {
+        monitorLabels.push_back("Default Display");
+    }
+
+    return std::tuple(std::move(monitors), std::move(monitorLabels), selectedMonitor);
+}
+
 /// \brief Parse a string to an unsigned 16-bit integer with fallback.
 /// \param[in] str
 ///     Input string to parse.
@@ -146,24 +202,16 @@ auto toHardwareAdapterEntry(HardwareAdapterInfo&& info) -> HardwareAdapterEntry
     return entry;
 }
 
-/// \brief Query hardware display modes from system monitors as a fallback or cross-platform query.
-/// \return List of video modes detected on connected displays.
-auto queryFallbackVideoModes() -> std::vector<gfx::VideoMode>
+/// \brief Query hardware display modes for a specific monitor as a fallback or cross-platform query.
+/// \param[in] monitor
+///     Target monitor whose supported video modes should be queried.
+/// \return List of video modes detected on the specified display.
+auto queryFallbackVideoModes(gfx::Monitor const& monitor) -> std::vector<gfx::VideoMode>
 {
-    auto modes = gfx::enumerateVideoModes();
-    if (modes.empty())
+    auto modes = gfx::enumerateVideoModes(monitor);
+    if (modes.empty() && monitor.width() > 0 && monitor.height() > 0)
     {
-        for (auto const& monitor : gfx::os::enumerateMonitors())
-        {
-            // LCOV_EXCL_START
-            // Headless CI runners have no physical monitors attached.
-            gfx::VideoMode const vm{static_cast<std::uint16_t>(monitor.width()), static_cast<std::uint16_t>(monitor.height()), 32, 60};
-            if (conf::ranges::find(modes, vm) == modes.end())
-            {
-                modes.push_back(vm);
-            }
-            // LCOV_EXCL_STOP
-        }
+        modes.emplace_back(static_cast<std::uint16_t>(monitor.width()), static_cast<std::uint16_t>(monitor.height()), 32, 60);
     }
     if (modes.empty())
     {
@@ -174,12 +222,14 @@ auto queryFallbackVideoModes() -> std::vector<gfx::VideoMode>
     return modes;
 }
 
-/// \brief Query real hardware adapters and video modes for the selected graphics API
+/// \brief Query real hardware adapters and video modes for the selected graphics API and monitor
 ///     before constructing a RenderSystem.
 /// \param[in] api
 ///     The selected graphics backend API.
-/// \return List of hardware adapters with their respective video modes.
-auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
+/// \param[in] monitor
+///     The target monitor to query supported video modes for.
+/// \return List of hardware adapters with their respective video modes for \p monitor.
+auto queryAdaptersForApi(API const api, gfx::Monitor const& monitor) -> std::vector<HardwareAdapterEntry>
 {
     std::vector<HardwareAdapterEntry> result;
 
@@ -202,7 +252,7 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
                                   {
                                       // LCOV_EXCL_START
                                       // Headless CI runners have no Vulkan/OpenGL hardware adapters.
-                                      result.push_back(toHardwareAdapterEntry(detail::toHardwareAdapterInfo(adapter)));
+                                      result.push_back(toHardwareAdapterEntry(detail::toHardwareAdapterInfo(adapter, monitor)));
                                       // LCOV_EXCL_STOP
                                   }
                               }
@@ -219,7 +269,7 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
             (api == API::Vulkan ? "Vulkan Physical Device" : (api == API::OpenGL4 ? "OpenGL Graphics Device" : "Default Graphics Adapter"));
         fallbackEntry.name = apiName;
         fallbackEntry.details = "Hardware device queried through system display configuration.";
-        fallbackEntry.videoModes = queryFallbackVideoModes();
+        fallbackEntry.videoModes = queryFallbackVideoModes(monitor);
         for (auto const& vm : fallbackEntry.videoModes)
         {
             fallbackEntry.videoModeLabels.push_back(formatVideoModeLabel(vm));
@@ -234,17 +284,18 @@ auto queryAdaptersForApi(API const api) -> std::vector<HardwareAdapterEntry>
 /// \param[in] queryAdapters
 ///     Optional user-supplied adapter query callback.
 /// \return Adapter entry query callback.
-auto makeAdapterQuery(std::function<std::vector<HardwareAdapterInfo>(API)> queryAdapters) -> std::function<std::vector<HardwareAdapterEntry>(API)>
+auto makeAdapterQuery(std::function<std::vector<HardwareAdapterInfo>(API, gfx::Monitor const&)> queryAdapters)
+    -> std::function<std::vector<HardwareAdapterEntry>(API, gfx::Monitor const&)>
 {
     if (!queryAdapters)
     {
         return queryAdaptersForApi;
     }
 
-    return [query = std::move(queryAdapters)](API const api)
+    return [query = std::move(queryAdapters)](API const api, gfx::Monitor const& monitor)
     {
         std::vector<HardwareAdapterEntry> entries;
-        for (auto& info : query(api))
+        for (auto& info : query(api, monitor))
         {
             entries.push_back(toHardwareAdapterEntry(std::move(info)));
         }
@@ -289,12 +340,17 @@ auto toFtxuiEvent(TuiKey const key) -> ftxui::Event
 struct TuiContext
 {
     // Adapter query provider
-    std::function<std::vector<HardwareAdapterEntry>(API)> queryAdapters;
+    std::function<std::vector<HardwareAdapterEntry>(API, gfx::Monitor const&)> queryAdapters;
 
     // Render system state
     std::vector<RenderSystemInfo> availableSystems;
     std::vector<std::string> renderSystemNames;
     int selectedRenderSystem = 0;
+
+    // Monitors
+    std::vector<gfx::Monitor> monitors;
+    std::vector<std::string> monitorLabels;
+    int selectedMonitor = 0;
 
     // Hardware adapters & video modes
     std::vector<HardwareAdapterEntry> adapters;
@@ -347,16 +403,27 @@ struct TuiContext
     int activeTab = 0;
     bool confirmed = false;
 
-    /// Refresh adapters and video modes for the currently selected render system.
+    /// Return the currently selected monitor, or a default empty monitor when none are attached.
+    [[nodiscard]] auto activeMonitor() const -> gfx::Monitor
+    {
+        if (selectedMonitor >= 0 && selectedMonitor < static_cast<int>(monitors.size()))
+        {
+            return monitors[selectedMonitor];
+        }
+        return gfx::Monitor{};
+    }
+
+    /// Refresh adapters and video modes for the currently selected render system and monitor.
     void refreshAdaptersAndModes()
     {
+        auto const monitor = activeMonitor();
         if (selectedRenderSystem >= 0 && selectedRenderSystem < static_cast<int>(availableSystems.size()))
         {
-            adapters = queryAdapters(availableSystems[selectedRenderSystem].api);
+            adapters = queryAdapters(availableSystems[selectedRenderSystem].api, monitor);
         }
         else
         {
-            adapters = queryAdapters(API::Metal);
+            adapters = queryAdapters(API::Metal, monitor);
         }
 
         adapterNames.clear();
@@ -515,10 +582,14 @@ auto createRenderSystemTab(TuiContext& context, std::function<void()> onSystemCh
 /// \param[in] onModeChanged
 ///     Callback invoked when a different video mode is chosen.
 /// \return FTXUI component for Tab 2.
-auto createAdapterVideoModeTab(TuiContext& context, std::function<void()> onAdapterChanged, std::function<void()> onModeChanged) -> ftxui::Component
+auto createAdapterVideoModeTab(TuiContext& context,
+                               std::function<void()> onMonitorChanged,
+                               std::function<void()> onAdapterChanged,
+                               std::function<void()> onModeChanged) -> ftxui::Component
 {
     using namespace ftxui;
 
+    auto monitorRadiobox = Radiobox(&context.monitorLabels, &context.selectedMonitor);
     auto adapterRadiobox = Radiobox(&context.adapterNames, &context.selectedAdapter);
     auto modeRadiobox = Radiobox(&context.videoModeLabels, &context.selectedVideoMode);
 
@@ -532,10 +603,12 @@ auto createAdapterVideoModeTab(TuiContext& context, std::function<void()> onAdap
                                }
                            });
 
+    int lastMonitor = context.selectedMonitor;
     int lastAdapter = context.selectedAdapter;
     int lastMode = context.selectedVideoMode;
 
     auto container = Container::Vertical({
+        monitorRadiobox,
         adapterRadiobox,
         modeRadiobox,
         applyBtn,
@@ -544,6 +617,17 @@ auto createAdapterVideoModeTab(TuiContext& context, std::function<void()> onAdap
     return Renderer(container,
                     [=, &context]() mutable
                     {
+                        if (context.selectedMonitor != lastMonitor)
+                        {
+                            lastMonitor = context.selectedMonitor;
+                            if (onMonitorChanged)
+                            {
+                                onMonitorChanged();
+                            }
+                            lastAdapter = context.selectedAdapter;
+                            lastMode = context.selectedVideoMode;
+                        }
+
                         if (context.selectedAdapter != lastAdapter)
                         {
                             lastAdapter = context.selectedAdapter;
@@ -574,8 +658,11 @@ auto createAdapterVideoModeTab(TuiContext& context, std::function<void()> onAdap
                             text("Queried real devices and supported display modes for: " + context.availableSystems[context.selectedRenderSystem].name) | dim,
                             separator(),
                             hbox({
-                                // Left: Adapters
+                                // Left: Monitors & Adapters
                                 vbox({
+                                    text("Target Monitor:") | bold,
+                                    monitorRadiobox->Render(),
+                                    separator(),
                                     text("Detected Adapters (GPUs):") | bold,
                                     adapterRadiobox->Render(),
                                     separator(),
@@ -755,6 +842,11 @@ auto createWindowSummaryTab(TuiContext& context, std::function<void()> onLaunch,
     return Renderer(container,
                     [=, &context]
                     {
+                        std::string const monitorName =
+                            (!context.monitorLabels.empty() && context.selectedMonitor < static_cast<int>(context.monitorLabels.size()))
+                                ? context.monitorLabels[context.selectedMonitor]
+                                : "Default Display";
+
                         std::string const adapterName =
                             (!context.adapterNames.empty() && context.selectedAdapter < static_cast<int>(context.adapterNames.size()))
                                 ? context.adapterNames[context.selectedAdapter]
@@ -797,6 +889,7 @@ auto createWindowSummaryTab(TuiContext& context, std::function<void()> onLaunch,
                                     text("Hardware & Backend Review:") | bold | color(Color::Yellow),
                                     separator(),
                                     text("  • Render API:   " + context.availableSystems[context.selectedRenderSystem].name) | bold,
+                                    text("  • Monitor:      " + monitorName),
                                     text("  • GPU Adapter:  " + adapterName),
                                     text("  • Video Mode:   " + modeStr),
                                     text("  • Anti-Alias:   " + context.msaaOptions[context.selectedMsaa]),
@@ -872,7 +965,12 @@ struct Tui::Impl
         context.renderSystemNames = std::move(renderSystemNames);
         context.selectedRenderSystem = selectedRenderSystem;
 
-        // Query hardware adapters and video modes for the active API
+        auto [monitors, monitorLabels, selectedMonitor] = getMonitorsInfo(initial.windowConfig.monitor, backend.queryMonitors);
+        context.monitors = std::move(monitors);
+        context.monitorLabels = std::move(monitorLabels);
+        context.selectedMonitor = selectedMonitor;
+
+        // Query hardware adapters and video modes for the active API and selected monitor
         context.refreshAdaptersAndModes();
 
         // Initial window state
@@ -900,7 +998,8 @@ struct Tui::Impl
 
         // Build tabs using single responsibility principle
         auto tab0 = createRenderSystemTab(context, [this] { context.refreshAdaptersAndModes(); });
-        auto tab1 = createAdapterVideoModeTab(context, [this] { context.updateVideoModesForSelectedAdapter(); }, [] {});
+        auto tab1 = createAdapterVideoModeTab(
+            context, [this] { context.refreshAdaptersAndModes(); }, [this] { context.updateVideoModesForSelectedAdapter(); }, [] {});
         auto tab2 = createRenderSettingsTab(context);
         auto tab3 = createVisualisationTab(context);
         auto tab4 = createWindowSummaryTab(context, onLaunch, onReturn, onCancel);
@@ -968,6 +1067,10 @@ struct Tui::Impl
         result.windowConfig.colourDepth = (context.selectedColourDepth == 2 ? 16 : (context.selectedColourDepth == 1 ? 24 : 32));
         result.windowConfig.fullScreen = context.isFullscreen;
         result.windowConfig.visible = context.isVisible;
+        if (context.selectedMonitor >= 0 && context.selectedMonitor < static_cast<int>(context.monitors.size()))
+        {
+            result.windowConfig.monitor = context.monitors[context.selectedMonitor];
+        }
 
         result.enableValidationLayers = context.enableValidation;
         result.enableDebugOutput = context.enableDebugOutput;

@@ -1,9 +1,13 @@
+#include <morpheus/gfx/platform/x11/monitor.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
 #include <string>
 #include <type_traits>
+#include <vector>
 
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <X11/extensions/Xrandr.h>
 
 using namespace std::literals;
@@ -67,12 +71,26 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
         return conf::exp::unexpected("Display pointer is null!"s);
     }
 
+    std::vector<Monitor> monitors;
+    for (auto const& monitor : enumerateMonitors())
+    {
+        monitors.push_back(monitor);
+    }
+
+    auto const targetMonitor = resolveMonitor(config.monitor, monitors);
+    if (config.monitor.has_value() && !targetMonitor.has_value())
+    {
+        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+    }
+
+    auto const rect = calculateWindowRect(config, targetMonitor);
+
     ::Window window = XCreateSimpleWindow(display.get(),
                                           DefaultRootWindow(display.get()),
-                                          config.startX,
-                                          config.startY,
-                                          config.width,
-                                          config.height,
+                                          rect.x,
+                                          rect.y,
+                                          rect.width,
+                                          rect.height,
                                           1,
                                           BlackPixel(display.get(), 0),
                                           WhitePixel(display.get(), 0));
@@ -82,7 +100,30 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
         return conf::exp::unexpected("Failed to create window!"s);
     }
 
-    XMapWindow(display.get(), window);
+    XSizeHints sizeHints{};
+    sizeHints.flags = USPosition | PPosition | USSize | PSize;
+    sizeHints.x = rect.x;
+    sizeHints.y = rect.y;
+    sizeHints.width = rect.width;
+    sizeHints.height = rect.height;
+    XSetWMNormalHints(display.get(), window, &sizeHints);
+
+    if (config.fullScreen)
+    {
+        Atom const wmState = XInternAtom(display.get(), "_NET_WM_STATE", False);
+        Atom const wmFullscreen = XInternAtom(display.get(), "_NET_WM_STATE_FULLSCREEN", False);
+        if (wmState != None && wmFullscreen != None)
+        {
+            XChangeProperty(display.get(), window, wmState, XA_ATOM, 32, PropModeReplace, reinterpret_cast<unsigned char const*>(&wmFullscreen), 1);
+        }
+    }
+
+    if (config.visible)
+    {
+        XMapWindow(display.get(), window);
+    }
+    XMoveWindow(display.get(), window, rect.x, rect.y);
+
     WindowPtr windowPtr(window, detail::XDestroyWindowDispatch(display.get()));
     return std::tuple{std::move(display), std::move(windowPtr)};
 }

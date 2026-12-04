@@ -11,7 +11,7 @@ namespace morpheus::gfx::x11
 
 concurrency::Generator<Monitor> enumerateMonitors() noexcept;
 
-/// Enumerate all unique display video modes supported by active X11 displays.
-[[nodiscard]] auto enumerateVideoModes() -> std::vector<VideoMode>;
+/// Enumerate all unique display video modes supported by the specified X11 display.
+[[nodiscard]] auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>;
 
 } // namespace morpheus::gfx::x11

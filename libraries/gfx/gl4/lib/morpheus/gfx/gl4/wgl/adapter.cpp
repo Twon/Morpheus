@@ -3,6 +3,8 @@
 #include <morpheus/gfx/gl4/wgl/context.hpp>
 #include <morpheus/gfx/gl4/wgl/verify.hpp>
 
+#include <wil/resource.h>
+
 #include <cstdint>
 #include <optional>
 #include <regex>
@@ -85,20 +87,8 @@ auto enumerateAdapters() -> concurrency::Generator<Adapter>
     WNDCLASS dummyClass = {.style = CS_OWNDC, .lpfnWndProc = dummyWndProc, .hInstance = hinst, .lpszClassName = dummyText};
     RegisterClass(&dummyClass);
 
-    struct WindowGuard
-    {
-        HWND hwnd = nullptr;
-        ~WindowGuard()
-        {
-            if (hwnd != nullptr)
-            {
-                DestroyWindow(hwnd);
-            }
-        }
-    };
-
-    WindowGuard const dummyWindow{CreateWindow(dummyText, dummyText, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 32, 32, 0, 0, hinst, 0)};
-    if (dummyWindow.hwnd == nullptr)
+    wil::unique_hwnd const dummyWindow{CreateWindow(dummyText, dummyText, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 32, 32, 0, 0, hinst, 0)};
+    if (!dummyWindow)
     {
         co_return;
     }
