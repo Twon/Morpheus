@@ -1,6 +1,7 @@
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/serialisation/adapters/aggregate.hpp"
 #include "morpheus/core/serialisation/adapters/boost/dynamic_bitset.hpp"
+#include "morpheus/core/serialisation/adapters/boost/uuid.hpp"
 #include "morpheus/core/serialisation/adapters/hex.hpp"
 #include "morpheus/core/serialisation/adapters/std/bitset.hpp"
 #include "morpheus/core/serialisation/adapters/std/chrono.hpp"
@@ -18,6 +19,7 @@
 #include "morpheus/core/serialisation/write_serialiser.hpp"
 #include "morpheus/serialisation/types/simple_tuple.hpp"
 
+#include <boost/uuid/uuid.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_tostring.hpp>
@@ -438,6 +440,11 @@ TEST_CASE("Json writer can write std types to underlying text representation", "
 TEST_CASE("Json writer can write std types to underlying text representation", "[morpheus.serialisation.json_writer.adapters.boost]")
 {
     REQUIRE(test::serialise(boost::dynamic_bitset<>("1101")) == R"("1101")");
+    constexpr boost::uuids::uuid uuid{
+        {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10}
+    };
+    REQUIRE(test::serialise(uuid) == R"("01234567-89ab-cdef-fedc-ba9876543210")");
+    REQUIRE(test::serialise(boost::uuids::uuid{}) == R"("00000000-0000-0000-0000-000000000000")");
 }
 
 TEST_CASE("Json writer can write ranges of composites", "[morpheus.serialisation.range.serialise.composites]")

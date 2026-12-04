@@ -4,4 +4,5 @@ target_sources(MorpheusCore
         FILES
             circular_buffer.hpp
             dynamic_bitset.hpp
+            uuid.hpp
 )
