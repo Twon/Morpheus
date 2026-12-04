@@ -34,7 +34,8 @@ TEST_CASE("Vulkan adapter stores self-contained device metadata", "[morpheus.gfx
     REQUIRE(adapter.apiVersion() == VK_MAKE_API_VERSION(0, 1, 3, 0));
     REQUIRE(adapter.driverVersion() == 42u);
     REQUIRE(adapter == adapter);
-    [[maybe_unused]] auto const modes = adapter.getVideoModes();
+    Monitor const mockMonitor{"Mock Display", 0, 0, 1920, 1080, true};
+    [[maybe_unused]] auto const modes = adapter.getVideoModes(mockMonitor);
 
     Adapter const integrated(
         "Integrated GPU", 0x5678u, Vendor::Intel, vk::PhysicalDeviceType::eIntegratedGpu, 2ULL * 1024 * 1024 * 1024, boost::uuids::uuid{}, 0u, 1u);
@@ -51,7 +52,8 @@ TEST_CASE("Enumerate Vulkan adapters without creating a RenderSystem", "[morpheu
         // LCOV_EXCL_START
         // Headless CI runners do not have a Vulkan ICD installed.
         REQUIRE_FALSE(adapter.name().empty());
-        auto const modes = adapter.getVideoModes();
+        Monitor const mockMonitor{"Mock Display", 0, 0, 1920, 1080, true};
+        auto const modes = adapter.getVideoModes(mockMonitor);
         (void)modes;
         // LCOV_EXCL_STOP
     }

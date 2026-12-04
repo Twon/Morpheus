@@ -13,9 +13,9 @@ Adapter::Adapter(std::string name, std::uint64_t const id, bool const isLowPower
     , mMemory(memory)
 {}
 
-auto Adapter::getVideoModes() const -> std::vector<VideoMode>
+auto Adapter::getVideoModes(Monitor const& monitor) const -> std::vector<VideoMode>
 {
-    return gfx::enumerateVideoModes();
+    return gfx::enumerateVideoModes(monitor);
 }
 
 auto enumerateAdapters() -> std::vector<Adapter>

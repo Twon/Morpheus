@@ -6,6 +6,7 @@
 #include <morpheus/gfx/d3d12/types.hpp>
 #include <morpheus/gfx/d3d12/video_mode_list.hpp>
 #include <morpheus/gfx/platform/adapter.hpp>
+#include <morpheus/gfx/platform/monitor.hpp>
 #include <morpheus/gfx/platform/vendor.hpp>
 #include <morpheus/gfx/platform/video_mode.hpp>
 
@@ -47,8 +48,8 @@ public:
     /// \copydoc morpheus::gfx::Adapter::vendor()
     [[nodiscard]] Vendor vendor() const noexcept;
 
-    /// Query available video modes supported by the displays attached to this adapter.
-    [[nodiscard]] auto getVideoModes() const -> std::vector<VideoMode>;
+    /// Query available video modes supported by the specified monitor attached to this adapter.
+    [[nodiscard]] auto getVideoModes(Monitor const& monitor) const -> std::vector<VideoMode>;
 
     /// \copydoc morpheus::gfx::Adapter::operator<=>()
     [[nodiscard]] constexpr auto operator<=>(Adapter const& rhs) const noexcept = default;

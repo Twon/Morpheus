@@ -1,5 +1,6 @@
 #pragma once
 
+#include "morpheus/gfx/platform/monitor.hpp"
 #include "morpheus/gfx/platform/vendor.hpp"
 #include "morpheus/gfx/platform/video_mode.hpp"
 
@@ -43,8 +44,8 @@ public:
     /// Access the adapter vendor.
     [[nodiscard]] constexpr auto vendor() const noexcept { return mVendor; }
 
-    /// Query available video modes supported by the adapter.
-    [[nodiscard]] auto getVideoModes() const -> std::vector<VideoMode> { return gfx::enumerateVideoModes(); }
+    /// Query available video modes supported by the adapter on the specified monitor.
+    [[nodiscard]] auto getVideoModes(Monitor const& monitor) const -> std::vector<VideoMode> { return gfx::enumerateVideoModes(monitor); }
 
     /// Compare two adapter objects.
     [[nodiscard]] constexpr auto operator<=>(Adapter const& rhs) const noexcept -> std::strong_ordering = default;

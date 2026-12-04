@@ -50,15 +50,25 @@ RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr
 
 conf::exp::expected<RenderWindow, std::string> RenderWindow::create(RenderWindow::Config const& config)
 {
+    auto const monitors = gfx::enumerateMonitors();
+    auto const targetMonitor = resolveMonitor(config.monitor, monitors);
+    if (config.monitor.has_value() && !targetMonitor.has_value())
+    {
+        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+    }
+
+    Config resolvedConfig = config;
+    resolvedConfig.monitor = targetMonitor;
+
     return makeDisplay().and_then(
         [&](DisplayPtr&& display)
         {
-            return makeWindow(std::move(display), config)
+            return makeWindow(std::move(display), resolvedConfig)
                 .and_then(
                     [&](std::tuple<DisplayPtr, WindowPtr>&& resources) -> conf::exp::expected<RenderWindow, std::string>
                     {
                         auto&& [displayPtr, windowPtr] = std::move(resources);
-                        return conf::exp::expected<RenderWindow, std::string>(RenderWindow(config, std::move(displayPtr), std::move(windowPtr)));
+                        return conf::exp::expected<RenderWindow, std::string>(RenderWindow(resolvedConfig, std::move(displayPtr), std::move(windowPtr)));
                     });
         });
 }

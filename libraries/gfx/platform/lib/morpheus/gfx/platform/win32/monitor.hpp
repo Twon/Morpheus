@@ -11,7 +11,7 @@ namespace morpheus::gfx::win32
 
 concurrency::Generator<Monitor> enumerateMonitors() noexcept;
 
-/// Enumerate all unique display video modes supported by active Win32 displays.
-[[nodiscard]] auto enumerateVideoModes() -> std::vector<VideoMode>;
+/// Enumerate all unique display video modes supported by the specified Win32 display.
+[[nodiscard]] auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>;
 
 } // namespace morpheus::gfx::win32
