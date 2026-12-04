@@ -399,6 +399,8 @@
 </li>
       <li><a href="#_CPPv4I0ENK8morpheus4conf3fmt9formatterIN8morpheus3gfx7MonitorEE6formatEDaRKN8morpheus3gfx7MonitorER7Context">morpheus::conf::fmt::formatter&lt;morpheus::gfx::Monitor&gt;::format (C++ function)</a>
 </li>
+      <li><a href="#_CPPv4N8morpheus4conf3fmt9formatterIN8morpheus3gfx7MonitorEE13humanReadableE">morpheus::conf::fmt::formatter&lt;morpheus::gfx::Monitor&gt;::humanReadable (C++ member)</a>
+</li>
       <li><a href="#_CPPv4I0EN8morpheus4conf3fmt9formatterIN8morpheus3gfx7MonitorEE5parseEDaR7Context">morpheus::conf::fmt::formatter&lt;morpheus::gfx::Monitor&gt;::parse (C++ function)</a>
 </li>
       <li><a href="#_CPPv4IEN8morpheus4conf3fmt9formatterIN8morpheus3gfx6vulkan7VersionEEE">morpheus::conf::fmt::formatter&lt;morpheus::gfx::vulkan::Version&gt; (C++ struct)</a>
@@ -1017,7 +1019,7 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx7Adapter7AdapterE6IdTypeKNSt11string_viewEK6Vendor">morpheus::gfx::Adapter::Adapter (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx7Adapter7AdapterEv">[1]</a>
 </li>
-      <li><a href="#_CPPv4NK8morpheus3gfx7Adapter13getVideoModesEv">morpheus::gfx::Adapter::getVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4NK8morpheus3gfx7Adapter13getVideoModesERK7Monitor">morpheus::gfx::Adapter::getVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx7Adapter2idEv">morpheus::gfx::Adapter::id (C++ function)</a>
 </li>
@@ -1032,6 +1034,8 @@
       <li><a href="#_CPPv4NK8morpheus3gfx7AdapterssERK7Adapter">morpheus::gfx::Adapter::operator&lt;=&gt; (C++ function)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx7Adapter6vendorEv">morpheus::gfx::Adapter::vendor (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx19calculateWindowRectERK12WindowConfigRKNSt8optionalI7MonitorEE">morpheus::gfx::calculateWindowRect (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx8conceptsE">morpheus::gfx::concepts (C++ type)</a>
 </li>
@@ -1061,7 +1065,7 @@
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5d3d127Adapter11dxgiAdapterEv">morpheus::gfx::d3d12::Adapter::dxgiAdapter (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4NK8morpheus3gfx5d3d127Adapter13getVideoModesEv">morpheus::gfx::d3d12::Adapter::getVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4NK8morpheus3gfx5d3d127Adapter13getVideoModesERK7Monitor">morpheus::gfx::d3d12::Adapter::getVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5d3d127Adapter2idEv">morpheus::gfx::d3d12::Adapter::id (C++ function)</a>
 </li>
@@ -1137,7 +1141,11 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5d3d1215video_mode_list15video_mode_listERKNSt6vectorI14DXGI_MODE_DESCEE">morpheus::gfx::d3d12::video_mode_list::video_mode_list (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx19enumerateVideoModesEv">morpheus::gfx::enumerateVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx17enumerateMonitorsEv">morpheus::gfx::enumerateMonitors (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx19enumerateVideoModesERK7Monitor">morpheus::gfx::enumerateVideoModes (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx30formatMonitorOptionDescriptionEKNSt4spanIK7MonitorEE">morpheus::gfx::formatMonitorOptionDescription (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3gl4E">morpheus::gfx::gl4 (C++ type)</a>
 </li>
@@ -1221,7 +1229,7 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3gl43wgl17enumerateAdaptersEv">morpheus::gfx::gl4::wgl::enumerateAdapters (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx3gl43wgl19enumerateVideoModesERK7Adapter">morpheus::gfx::gl4::wgl::enumerateVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx3gl43wgl19enumerateVideoModesERK7Monitor">morpheus::gfx::gl4::wgl::enumerateVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3gl43wgl19getLastErrorMessageEv">morpheus::gfx::gl4::wgl::getLastErrorMessage (C++ function)</a>
 </li>
@@ -1236,6 +1244,8 @@
       <li><a href="#_CPPv4NK8morpheus3gfx3gl43wgl12RenderWindow6heightEv">morpheus::gfx::gl4::wgl::RenderWindow::height (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3gl43wgl12RenderWindow8mContextE">morpheus::gfx::gl4::wgl::RenderWindow::mContext (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4NK8morpheus3gfx3gl43wgl12RenderWindow7monitorEv">morpheus::gfx::gl4::wgl::RenderWindow::monitor (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3gl43wgl12RenderWindow7mWindowE">morpheus::gfx::gl4::wgl::RenderWindow::mWindow (C++ member)</a>
 </li>
@@ -1297,11 +1307,13 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macosE">morpheus::gfx::macos (C++ type)</a>
 </li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macosUt48_335312157050143321344374230366374202134026231267E">morpheus::gfx::macos::[anonymous] (C++ type)</a>
+</li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detailE">morpheus::gfx::macos::detail (C++ type)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21ActiveDisplayIteratorE">morpheus::gfx::macos::detail::ActiveDisplayIterator (C++ class)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21ActiveDisplayIterator21ActiveDisplayIteratorEPCK17CGDirectDisplayID">morpheus::gfx::macos::detail::ActiveDisplayIterator::ActiveDisplayIterator (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail21ActiveDisplayIterator21ActiveDisplayIteratorEv">[1]</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21ActiveDisplayIterator21ActiveDisplayIteratorEPCK9DisplayId">morpheus::gfx::macos::detail::ActiveDisplayIterator::ActiveDisplayIterator (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail21ActiveDisplayIterator21ActiveDisplayIteratorEv">[1]</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21ActiveDisplayIterator7advanceEKNSt9ptrdiff_tE">morpheus::gfx::macos::detail::ActiveDisplayIterator::advance (C++ function)</a>
 </li>
@@ -1331,7 +1343,7 @@
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail17ActiveDisplayList3endEv">morpheus::gfx::macos::detail::ActiveDisplayList::end (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail17ActiveDisplayList13fetchDisplaysENSt6vectorI17CGDirectDisplayIDEERK3Api">morpheus::gfx::macos::detail::ActiveDisplayList::fetchDisplays (C++ function)</a>
+      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail17ActiveDisplayList13fetchDisplaysENSt6vectorI9DisplayIdEERK3Api">morpheus::gfx::macos::detail::ActiveDisplayList::fetchDisplays (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail17ActiveDisplayList8iteratorE">morpheus::gfx::macos::detail::ActiveDisplayList::iterator (C++ type)</a>
 </li>
@@ -1341,9 +1353,17 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail17ActiveDisplayList10value_typeE">morpheus::gfx::macos::detail::ActiveDisplayList::value_type (C++ type)</a>
 </li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail25calculateCocoaContentRectERK12WindowConfigK11DisplayRect">morpheus::gfx::macos::detail::calculateCocoaContentRect (C++ function)</a>
+</li>
       <li><a href="#_CPPv4I0EN8morpheus3gfx5macos6detail22CoreGraphicsDisplayApiE">morpheus::gfx::macos::detail::CoreGraphicsDisplayApi (C++ concept)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIteratorE">morpheus::gfx::macos::detail::DisplayModeIterator (C++ class)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail12DisplayErrorE">morpheus::gfx::macos::detail::DisplayError (C++ type)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail9DisplayIdE">morpheus::gfx::macos::detail::DisplayId (C++ type)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail17DisplayModeHandleE">morpheus::gfx::macos::detail::DisplayModeHandle (C++ type)</a>
+</li>
+      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail19DisplayModeIteratorE">morpheus::gfx::macos::detail::DisplayModeIterator (C++ class)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator7advanceEKNSt9ptrdiff_tE">morpheus::gfx::macos::detail::DisplayModeIterator::advance (C++ function)</a>
 </li>
@@ -1351,7 +1371,7 @@
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail19DisplayModeIterator11dereferenceEv">morpheus::gfx::macos::detail::DisplayModeIterator::dereference (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator19DisplayModeIteratorEK10CFArrayRefK7CFIndex">morpheus::gfx::macos::detail::DisplayModeIterator::DisplayModeIterator (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator19DisplayModeIteratorEv">[1]</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator19DisplayModeIteratorEPCK3ApiK21DisplayModeListHandleKNSt9ptrdiff_tE">morpheus::gfx::macos::detail::DisplayModeIterator::DisplayModeIterator (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator19DisplayModeIteratorEv">[1]</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail19DisplayModeIterator11distance_toERK19DisplayModeIterator">morpheus::gfx::macos::detail::DisplayModeIterator::distance_to (C++ function)</a>
 </li>
@@ -1361,25 +1381,27 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator16iterator_conceptE">morpheus::gfx::macos::detail::DisplayModeIterator::iterator_concept (C++ type)</a>
 </li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator4mApiE">morpheus::gfx::macos::detail::DisplayModeIterator::mApi (C++ member)</a>
+</li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator6mIndexE">morpheus::gfx::macos::detail::DisplayModeIterator::mIndex (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail19DisplayModeIterator9mModeListE">morpheus::gfx::macos::detail::DisplayModeIterator::mModeList (C++ member)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail19DisplayModeIteratorixEKNSt9ptrdiff_tE">morpheus::gfx::macos::detail::DisplayModeIterator::operator[] (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeListE">morpheus::gfx::macos::detail::DisplayModeList (C++ class)</a>
+      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail15DisplayModeListE">morpheus::gfx::macos::detail::DisplayModeList (C++ class)</a>
+
+      <ul>
+        <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail15DisplayModeListE15DisplayModeListI3ApiE9DisplayIdRK3Api">(C++ function)</a>
 </li>
+      </ul></li>
       <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail15DisplayModeList5beginEv">morpheus::gfx::macos::detail::DisplayModeList::begin (C++ function)</a>
-</li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList16CFReleaseDeleterE">morpheus::gfx::macos::detail::DisplayModeList::CFReleaseDeleter (C++ struct)</a>
-</li>
-      <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail15DisplayModeList16CFReleaseDeleterclEK10CFArrayRef">morpheus::gfx::macos::detail::DisplayModeList::CFReleaseDeleter::operator() (C++ function)</a>
-</li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList16CFReleaseDeleter7pointerE">morpheus::gfx::macos::detail::DisplayModeList::CFReleaseDeleter::pointer (C++ type)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList14const_iteratorE">morpheus::gfx::macos::detail::DisplayModeList::const_iterator (C++ type)</a>
 </li>
-      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail15DisplayModeList15DisplayModeListEK17CGDirectDisplayIDRK3Api">morpheus::gfx::macos::detail::DisplayModeList::DisplayModeList (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList16defaultSystemApiEv">morpheus::gfx::macos::detail::DisplayModeList::defaultSystemApi (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList15DisplayModeListE9DisplayIdRRK3Api">morpheus::gfx::macos::detail::DisplayModeList::DisplayModeList (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList15DisplayModeListEK9DisplayId">[1]</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList15DisplayModeListEK9DisplayIdRK3Api">[2]</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList15DisplayModeListERK15DisplayModeList">[3]</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList15DisplayModeListERR15DisplayModeList">[4]</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail15DisplayModeList5emptyEv">morpheus::gfx::macos::detail::DisplayModeList::empty (C++ function)</a>
 </li>
@@ -1387,37 +1409,71 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList8iteratorE">morpheus::gfx::macos::detail::DisplayModeList::iterator (C++ type)</a>
 </li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList4mApiE">morpheus::gfx::macos::detail::DisplayModeList::mApi (C++ member)</a>
+</li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList6mCountE">morpheus::gfx::macos::detail::DisplayModeList::mCount (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList9mModeListE">morpheus::gfx::macos::detail::DisplayModeList::mModeList (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeListaSERK15DisplayModeList">morpheus::gfx::macos::detail::DisplayModeList::operator= (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeListaSERR15DisplayModeList">[1]</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList5resetEv">morpheus::gfx::macos::detail::DisplayModeList::reset (C++ function)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail15DisplayModeList4sizeEv">morpheus::gfx::macos::detail::DisplayModeList::size (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeList10value_typeE">morpheus::gfx::macos::detail::DisplayModeList::value_type (C++ type)</a>
 </li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail15DisplayModeListD0Ev">morpheus::gfx::macos::detail::DisplayModeList::~DisplayModeList (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21DisplayModeListHandleE">morpheus::gfx::macos::detail::DisplayModeListHandle (C++ type)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail11DisplayRectE">morpheus::gfx::macos::detail::DisplayRect (C++ struct)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail11DisplayRect6heightE">morpheus::gfx::macos::detail::DisplayRect::height (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4NK8morpheus3gfx5macos6detail11DisplayRectssERK11DisplayRect">morpheus::gfx::macos::detail::DisplayRect::operator&lt;=&gt; (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail11DisplayRect5widthE">morpheus::gfx::macos::detail::DisplayRect::width (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail11DisplayRect1xE">morpheus::gfx::macos::detail::DisplayRect::x (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail11DisplayRect1yE">morpheus::gfx::macos::detail::DisplayRect::y (C++ member)</a>
+</li>
       <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail17enumerateMonitorsEN11concurrency9GeneratorI7MonitorEERK3Api">morpheus::gfx::macos::detail::enumerateMonitors (C++ function)</a>, <a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail17enumerateMonitorsEN11concurrency9GeneratorI7MonitorEERRK3Api">[1]</a>
 </li>
-      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail19enumerateVideoModesENSt6vectorI9VideoModeEERK3Api">morpheus::gfx::macos::detail::enumerateVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail19enumerateVideoModesENSt6vectorI9VideoModeEERK7MonitorRK3Api">morpheus::gfx::macos::detail::enumerateVideoModes (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4I_22CoreGraphicsDisplayApiEN8morpheus3gfx5macos6detail13findDisplayIdENSt8optionalI9DisplayIdEERK7MonitorRK3Api">morpheus::gfx::macos::detail::findDisplayId (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail17formatDisplayNameEK9DisplayId">morpheus::gfx::macos::detail::formatDisplayName (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail20kDisplayErrorSuccessE">morpheus::gfx::macos::detail::kDisplayErrorSuccess (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApiE">morpheus::gfx::macos::detail::SystemCoreGraphicsApi (C++ struct)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi19copyAllDisplayModesEK17CGDirectDisplayIDK15CFDictionaryRef">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::copyAllDisplayModes (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi19copyAllDisplayModesE9DisplayId">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::copyAllDisplayModes (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi13displayBoundsEK17CGDirectDisplayID">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::displayBounds (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi13displayBoundsE9DisplayId">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::displayBounds (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi13displayIsMainEK17CGDirectDisplayID">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::displayIsMain (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi13displayIsMainE9DisplayId">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::displayIsMain (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi20getActiveDisplayListEKNSt8uint32_tEPC17CGDirectDisplayIDPCNSt8uint32_tE">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::getActiveDisplayList (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi20getActiveDisplayListENSt8uint32_tEP9DisplayIdPNSt8uint32_tE">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::getActiveDisplayList (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi13modeGetHeightEK16CGDisplayModeRef">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeGetHeight (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi13modeGetHeightE17DisplayModeHandle">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeGetHeight (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi18modeGetRefreshRateEK16CGDisplayModeRef">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeGetRefreshRate (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi18modeGetRefreshRateE17DisplayModeHandle">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeGetRefreshRate (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi12modeGetWidthEK16CGDisplayModeRef">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeGetWidth (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi12modeGetWidthE17DisplayModeHandle">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeGetWidth (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi10modeListAtE21DisplayModeListHandleNSt6size_tE">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeListAt (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi13modeListCountE21DisplayModeListHandle">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::modeListCount (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos6detail21SystemCoreGraphicsApi15releaseModeListE21DisplayModeListHandle">morpheus::gfx::macos::detail::SystemCoreGraphicsApi::releaseModeList (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos17enumerateMonitorsEv">morpheus::gfx::macos::enumerateMonitors (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5macos19enumerateVideoModesEv">morpheus::gfx::macos::enumerateVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5macos19enumerateVideoModesERK7Monitor">morpheus::gfx::macos::enumerateVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos12RenderWindowE">morpheus::gfx::macos::RenderWindow (C++ class)</a>
 </li>
@@ -1434,6 +1490,8 @@
       <li><a href="#_CPPv4NK8morpheus3gfx5macos12RenderWindow6heightEv">morpheus::gfx::macos::RenderWindow::height (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos12RenderWindow7mHandleE">morpheus::gfx::macos::RenderWindow::mHandle (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4NK8morpheus3gfx5macos12RenderWindow7monitorEv">morpheus::gfx::macos::RenderWindow::monitor (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5macos12RenderWindowaSERK12RenderWindow">morpheus::gfx::macos::RenderWindow::operator= (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5macos12RenderWindowaSERR12RenderWindow">[1]</a>
 </li>
@@ -1457,7 +1515,7 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5metal7Adapter7AdapterENSt6stringENSt8uint64_tEbbNSt8uint64_tE">morpheus::gfx::metal::Adapter::Adapter (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5metal7Adapter7AdapterEv">[1]</a>
 </li>
-      <li><a href="#_CPPv4NK8morpheus3gfx5metal7Adapter13getVideoModesEv">morpheus::gfx::metal::Adapter::getVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4NK8morpheus3gfx5metal7Adapter13getVideoModesERK7Monitor">morpheus::gfx::metal::Adapter::getVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5metal7Adapter2idEv">morpheus::gfx::metal::Adapter::id (C++ function)</a>
 </li>
@@ -1565,6 +1623,8 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx6nvidia5nvapi6Driver20NvAPI_QueryInterfaceE">morpheus::gfx::nvidia::nvapi::Driver::NvAPI_QueryInterface (C++ member)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="#_CPPv4N8morpheus3gfx6nvidia5nvapi6Driver12NvAPI_UnloadE">morpheus::gfx::nvidia::nvapi::Driver::NvAPI_Unload (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx6nvidia5nvapi6DriveraSERK6Driver">morpheus::gfx::nvidia::nvapi::Driver::operator= (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx6nvidia5nvapi6DriveraSERR6Driver">[1]</a>
@@ -1581,8 +1641,6 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx6nvidia5nvapi44offset_NvAPI_GPU_GetAdapterIdFromPhysicalGpuE">morpheus::gfx::nvidia::nvapi::offset_NvAPI_GPU_GetAdapterIdFromPhysicalGpu (C++ member)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="#_CPPv4N8morpheus3gfx6nvidia5nvapi33offset_NvAPI_GPU_GetAllDisplayIdsE">morpheus::gfx::nvidia::nvapi::offset_NvAPI_GPU_GetAllDisplayIds (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx6nvidia5nvapi28offset_NvAPI_GPU_GetFullNameE">morpheus::gfx::nvidia::nvapi::offset_NvAPI_GPU_GetFullName (C++ member)</a>
@@ -1685,6 +1743,10 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12RenderWindow11mFullScreenE">morpheus::gfx::RenderWindow::mFullScreen (C++ member)</a>
 </li>
+      <li><a href="#_CPPv4N8morpheus3gfx12RenderWindow8mMonitorE">morpheus::gfx::RenderWindow::mMonitor (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4NK8morpheus3gfx12RenderWindow7monitorEv">morpheus::gfx::RenderWindow::monitor (C++ function)</a>
+</li>
       <li><a href="#_CPPv4N8morpheus3gfx12RenderWindow12mRefreshRateE">morpheus::gfx::RenderWindow::mRefreshRate (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12RenderWindow7mStartXE">morpheus::gfx::RenderWindow::mStartX (C++ member)</a>
@@ -1704,6 +1766,8 @@
       <li><a href="#_CPPv4NK8morpheus3gfx12RenderWindow6startYEv">morpheus::gfx::RenderWindow::startY (C++ function)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx12RenderWindow5widthEv">morpheus::gfx::RenderWindow::width (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx14resolveMonitorERKNSt8optionalI7MonitorEEKNSt4spanIK7MonitorEE">morpheus::gfx::resolveMonitor (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx6VendorE">morpheus::gfx::Vendor (C++ enum)</a>
 </li>
@@ -1763,7 +1827,7 @@
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx6vulkan7Adapter13driverVersionEv">morpheus::gfx::vulkan::Adapter::driverVersion (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4NK8morpheus3gfx6vulkan7Adapter13getVideoModesEv">morpheus::gfx::vulkan::Adapter::getVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4NK8morpheus3gfx6vulkan7Adapter13getVideoModesERK7Monitor">morpheus::gfx::vulkan::Adapter::getVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx6vulkan7Adapter2idEv">morpheus::gfx::vulkan::Adapter::id (C++ function)</a>
 </li>
@@ -1891,7 +1955,7 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5win3217enumerateMonitorsEv">morpheus::gfx::win32::enumerateMonitors (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5win3219enumerateVideoModesEv">morpheus::gfx::win32::enumerateVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5win3219enumerateVideoModesERK7Monitor">morpheus::gfx::win32::enumerateVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5win3213ErrorCategoryEv">morpheus::gfx::win32::ErrorCategory (C++ function)</a>
 </li>
@@ -1935,13 +1999,15 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow10mHInstanceE">morpheus::gfx::win32::RenderWindow::mHInstance (C++ member)</a>
 </li>
+      <li><a href="#_CPPv4NK8morpheus3gfx5win3212RenderWindow7monitorEv">morpheus::gfx::win32::RenderWindow::monitor (C++ function)</a>
+</li>
       <li><a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow7mWindowE">morpheus::gfx::win32::RenderWindow::mWindow (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5win3212RenderWindowaSERK12RenderWindow">morpheus::gfx::win32::RenderWindow::operator= (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5win3212RenderWindowaSERR12RenderWindow">[1]</a>
 </li>
       <li><a href="#_CPPv4NK8morpheus3gfx5win3212RenderWindow11refreshRateEv">morpheus::gfx::win32::RenderWindow::refreshRate (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow12RenderWindowERK12RenderWindow">morpheus::gfx::win32::RenderWindow::RenderWindow (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow12RenderWindowERR12RenderWindow">[1]</a>, <a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow12RenderWindowEv">[2]</a>
+      <li><a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow12RenderWindowERK12RenderWindow">morpheus::gfx::win32::RenderWindow::RenderWindow (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow12RenderWindowERK6Config">[1]</a>, <a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow12RenderWindowERR12RenderWindow">[2]</a>, <a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow12RenderWindowEv">[3]</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx5win3212RenderWindow6resizeEv">morpheus::gfx::win32::RenderWindow::resize (C++ function)</a>
 </li>
@@ -1959,13 +2025,15 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12WindowConfigE">morpheus::gfx::WindowConfig (C++ struct)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig10addOptionsERN5boost15program_options19options_descriptionE">morpheus::gfx::WindowConfig::addOptions (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig10addOptionsERN5boost15program_options19options_descriptionE">morpheus::gfx::WindowConfig::addOptions (C++ function)</a>, <a href="#_CPPv4N8morpheus3gfx12WindowConfig10addOptionsERN5boost15program_options19options_descriptionENSt4spanIK7MonitorEE">[1]</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig11colourDepthE">morpheus::gfx::WindowConfig::colourDepth (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig10fullScreenE">morpheus::gfx::WindowConfig::fullScreen (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig6heightE">morpheus::gfx::WindowConfig::height (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig7monitorE">morpheus::gfx::WindowConfig::monitor (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig6startXE">morpheus::gfx::WindowConfig::startX (C++ member)</a>
 </li>
@@ -1976,6 +2044,18 @@
       <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig5widthE">morpheus::gfx::WindowConfig::width (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx12WindowConfig10windowNameE">morpheus::gfx::WindowConfig::windowName (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx10WindowRectE">morpheus::gfx::WindowRect (C++ struct)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx10WindowRect6heightE">morpheus::gfx::WindowRect::height (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4NK8morpheus3gfx10WindowRectssERK10WindowRect">morpheus::gfx::WindowRect::operator&lt;=&gt; (C++ function)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx10WindowRect5widthE">morpheus::gfx::WindowRect::width (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx10WindowRect1xE">morpheus::gfx::WindowRect::x (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3gfx10WindowRect1yE">morpheus::gfx::WindowRect::y (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3x11E">morpheus::gfx::x11 (C++ type)</a>
 </li>
@@ -2009,7 +2089,7 @@
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3x1117enumerateMonitorsEv">morpheus::gfx::x11::enumerateMonitors (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4N8morpheus3gfx3x1119enumerateVideoModesEv">morpheus::gfx::x11::enumerateVideoModes (C++ function)</a>
+      <li><a href="#_CPPv4N8morpheus3gfx3x1119enumerateVideoModesERK7Monitor">morpheus::gfx::x11::enumerateVideoModes (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3x1111makeDisplayEv">morpheus::gfx::x11::makeDisplay (C++ function)</a>
 </li>
@@ -2030,6 +2110,8 @@
       <li><a href="#_CPPv4NK8morpheus3gfx3x1112RenderWindow6heightEv">morpheus::gfx::x11::RenderWindow::height (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3x1112RenderWindow8mDisplayE">morpheus::gfx::x11::RenderWindow::mDisplay (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4NK8morpheus3gfx3x1112RenderWindow7monitorEv">morpheus::gfx::x11::RenderWindow::monitor (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3gfx3x1112RenderWindow7mWindowE">morpheus::gfx::x11::RenderWindow::mWindow (C++ member)</a>
 </li>
@@ -2783,7 +2865,7 @@
 </li>
       <li><a href="#_CPPv4I_N3gfx8concepts7AdapterEEN8morpheus3vis6detail20formatAdapterDetailsENSt6stringERK8AdapterT">morpheus::vis::detail::formatAdapterDetails (C++ function)</a>
 </li>
-      <li><a href="#_CPPv4I_N3gfx8concepts7AdapterEEN8morpheus3vis6detail21toHardwareAdapterInfoE19HardwareAdapterInfoRK8AdapterT">morpheus::vis::detail::toHardwareAdapterInfo (C++ function)</a>
+      <li><a href="#_CPPv4I_N3gfx8concepts7AdapterEEN8morpheus3vis6detail21toHardwareAdapterInfoE19HardwareAdapterInfoRK8AdapterTRKN3gfx7MonitorE">morpheus::vis::detail::toHardwareAdapterInfo (C++ function)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3vis6detail12toUtf8StringENSt11string_viewE">morpheus::vis::detail::toUtf8String (C++ function)</a>, <a href="#_CPPv4N8morpheus3vis6detail12toUtf8StringENSt12wstring_viewE">[1]</a>
 </li>
@@ -2870,6 +2952,8 @@
       <li><a href="#_CPPv4N8morpheus3vis10TuiBackendE">morpheus::vis::TuiBackend (C++ struct)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3vis10TuiBackend13queryAdaptersE">morpheus::vis::TuiBackend::queryAdapters (C++ member)</a>
+</li>
+      <li><a href="#_CPPv4N8morpheus3vis10TuiBackend13queryMonitorsE">morpheus::vis::TuiBackend::queryMonitors (C++ member)</a>
 </li>
       <li><a href="#_CPPv4N8morpheus3vis10TuiBackend18queryRenderSystemsE">morpheus::vis::TuiBackend::queryRenderSystems (C++ member)</a>
 </li>
