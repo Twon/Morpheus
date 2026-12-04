@@ -109,40 +109,32 @@ concept DeducibleContainer = DeducibleFromRange<C, R, Args...>
 #endif
                              || DeducibleFromIterators<C, R, Args...>;
 
-template <template <typename...> class C, typename R, typename... Args>
-struct DeduceContainer;
+struct DeduceTag0
+{};
+
+struct DeduceTag1 : DeduceTag0
+{};
+
+struct DeduceTag2 : DeduceTag1
+{};
 
 template <template <typename...> class C, typename R, typename... Args>
 requires DeducibleFromRange<C, R, Args...>
-struct DeduceContainer<C, R, Args...>
-{
-    using type = decltype(C(std::declval<R>(), std::declval<Args>()...));
-};
+auto deduceContainer(DeduceTag2) -> decltype(C(std::declval<R>(), std::declval<Args>()...));
 
 #if (defined(__cpp_lib_ranges_to_container) && (__cpp_lib_ranges_to_container >= 202202L)) || \
     (defined(__cpp_lib_containers_ranges) && (__cpp_lib_containers_ranges >= 202202L))
 template <template <typename...> class C, typename R, typename... Args>
-requires(!DeducibleFromRange<C, R, Args...>) && DeducibleFromRangeTag<C, R, Args...>
-struct DeduceContainer<C, R, Args...>
-{
-    using type = decltype(C(std::from_range, std::declval<R>(), std::declval<Args>()...));
-};
+requires DeducibleFromRangeTag<C, R, Args...>
+auto deduceContainer(DeduceTag1) -> decltype(C(std::from_range, std::declval<R>(), std::declval<Args>()...));
 #endif
 
 template <template <typename...> class C, typename R, typename... Args>
-requires(!DeducibleFromRange<C, R, Args...>) &&
-#if (defined(__cpp_lib_ranges_to_container) && (__cpp_lib_ranges_to_container >= 202202L)) || \
-    (defined(__cpp_lib_containers_ranges) && (__cpp_lib_containers_ranges >= 202202L))
-        (!DeducibleFromRangeTag<C, R, Args...>) &&
-#endif
-        DeducibleFromIterators<C, R, Args...>
-struct DeduceContainer<C, R, Args...>
-{
-    using type = decltype(C(std::declval<PhonyInputIterator<R>>(), std::declval<PhonyInputIterator<R>>(), std::declval<Args>()...));
-};
+requires DeducibleFromIterators<C, R, Args...>
+auto deduceContainer(DeduceTag0) -> decltype(C(std::declval<PhonyInputIterator<R>>(), std::declval<PhonyInputIterator<R>>(), std::declval<Args>()...));
 
 template <template <typename...> class C, typename R, typename... Args>
-using DeducedContainer = DeduceContainer<C, R, Args...>::type;
+using DeducedContainer = decltype(deduceContainer<C, R, Args...>(DeduceTag2{}));
 
 template <typename C, typename R>
 concept CompatibleElementRange = conf::ranges::input_range<C> && std::convertible_to<conf::ranges::range_reference_t<R>, conf::ranges::range_value_t<C>>;
