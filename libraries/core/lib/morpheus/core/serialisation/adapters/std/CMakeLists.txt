@@ -4,6 +4,7 @@ target_sources(MorpheusCore
         FILES
             array.hpp
             bitset.hpp
+            chrono.hpp
             deque.hpp
             expected.hpp
             forward_list.hpp

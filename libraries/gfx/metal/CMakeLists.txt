@@ -2,5 +2,7 @@
 if(${MORPHEUS_RENDER_SYSTEM_METAL})
     add_subdirectory(examples)
     add_subdirectory(lib)
-    add_subdirectory(tests)
+    if(BUILD_TESTING)
+        add_subdirectory(tests)
+    endif()
 endif(${MORPHEUS_RENDER_SYSTEM_METAL})

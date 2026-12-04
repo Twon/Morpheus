@@ -2,8 +2,11 @@
 
 #include <morpheus/core/conformance/stacktrace.hpp>
 
+#include <boost/log/trivial.hpp>
+
 #include <concepts>
 #include <exception>
+#include <ostream>
 
 namespace morpheus::application
 {
@@ -18,11 +21,11 @@ void tryCatch(std::invocable auto f)
     }
     catch (std::exception const& ex)
     {
-        BOOST_LOG_TRIVIAL(error) << "Exception caught: " << ex.what() << std::endl << conf::st::stacktrace::current();
+        BOOST_LOG_TRIVIAL(error) << "Exception caught: " << ex.what() << std::endl << MORPHEUS_CURRENT_STACKTRACE;
     }
     catch (...)
     {
-        BOOST_LOG_TRIVIAL(error) << "Unknown exception!\n" << conf::st::stacktrace::current();
+        BOOST_LOG_TRIVIAL(error) << "Unknown exception!\n" << MORPHEUS_CURRENT_STACKTRACE;
     }
 }
 

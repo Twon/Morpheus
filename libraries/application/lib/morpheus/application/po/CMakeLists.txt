@@ -12,3 +12,5 @@ target_link_libraries(MorpheusApplication
     PUBLIC
         Boost::program_options
 )
+
+add_subdirectory(adapters)

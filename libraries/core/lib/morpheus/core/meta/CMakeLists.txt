@@ -5,6 +5,8 @@ target_sources(MorpheusCore
             aggregate.hpp
             binary_search.hpp
             complete.hpp
+            contains.hpp
+            invocable_traits.hpp
             is_array.hpp
             is_specialisation.hpp
             is_string.hpp
