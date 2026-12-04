@@ -10,6 +10,7 @@ target_sources(MorpheusCore
             outptr.hpp
             print.hpp
             ranges.hpp
+            ranges_adaptor_closure.hpp
             ranges_to.hpp
             scan.hpp
             source_location.hpp

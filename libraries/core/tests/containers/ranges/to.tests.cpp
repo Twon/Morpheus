@@ -1,5 +1,6 @@
 #include "morpheus/core/concurrency/generator.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
+#include "morpheus/core/conformance/ranges_adaptor_closure.hpp"
 #include "morpheus/core/containers/ranges/to.hpp"
 #include "morpheus/core/containers/unordered_dense.hpp"
 
@@ -712,8 +713,7 @@ TEST_CASE("ranges::to adaptor closure value categories and composition", "[morph
         REQUIRE((source | std::move(constPipe2)) == std::list<int>{1, 2, 3});
     }
 
-#if defined(__cpp_lib_ranges) && (__cpp_lib_ranges >= 202202L) && (!defined(_LIBCPP_VERSION) || (_LIBCPP_VERSION >= 190000)) && \
-    (!defined(_GLIBCXX_RELEASE) || (_GLIBCXX_RELEASE >= 14))
+#if MORPHEUS_CPP_LIB_RANGE_ADAPTOR_CLOSURE
     SECTION("Composing standard range adaptor with ranges::to closure")
     {
         auto const pipeline = conf::ranges::views::transform([](int const x) { return x + 10; }) | to<std::vector<int>>();

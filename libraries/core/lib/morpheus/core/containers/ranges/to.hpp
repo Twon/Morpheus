@@ -1,11 +1,11 @@
 #pragma once
 
 #include <morpheus/core/conformance/ranges.hpp>
+#include <morpheus/core/conformance/ranges_adaptor_closure.hpp>
 #include <morpheus/core/conformance/version.hpp>
 
 #include <concepts>
 #include <cstddef>
-#include <functional>
 #include <iterator>
 #include <tuple>
 #include <type_traits>
@@ -227,95 +227,10 @@ requires detail::DeducibleContainer<C, R, Args...>
 namespace detail
 {
 
-// P2387R3 (std::ranges::range_adaptor_closure) was added in libc++ 19 and libstdc++ 14,
-// even though earlier releases already defined __cpp_lib_ranges >= 202202L for other papers.
-#if defined(__cpp_lib_ranges) && (__cpp_lib_ranges >= 202202L) && (!defined(_LIBCPP_VERSION) || (_LIBCPP_VERSION >= 190000)) && \
-    (!defined(_GLIBCXX_RELEASE) || (_GLIBCXX_RELEASE >= 14))
-
-template <typename Derived>
-using RangeAdaptorClosure = conf::ranges::range_adaptor_closure<Derived>;
-
-#else
-
-struct RangeAdaptorClosureBase
-{};
-
-template <typename T>
-concept IsRangeAdaptorClosure = std::derived_from<std::remove_cvref_t<T>, RangeAdaptorClosureBase> && !conf::ranges::range<std::remove_cvref_t<T>>;
-
-template <typename Derived>
-class RangeAdaptorClosure : public RangeAdaptorClosureBase
-{
-    friend Derived;
-
-    constexpr RangeAdaptorClosure() = default;
-};
-
-template <typename Lhs, typename Rhs>
-class ComposedClosure : public RangeAdaptorClosure<ComposedClosure<Lhs, Rhs>>
-{
-public:
-    template <typename L, typename R>
-    requires std::constructible_from<Lhs, L> && std::constructible_from<Rhs, R>
-    constexpr ComposedClosure(std::in_place_t, L&& lhs, R&& rhs)
-        : mLhs(std::forward<L>(lhs))
-        , mRhs(std::forward<R>(rhs))
-    {}
-
-    template <conf::ranges::range Range>
-    requires std::invocable<Lhs&, Range> && std::invocable<Rhs&, std::invoke_result_t<Lhs&, Range>>
-    [[nodiscard]] constexpr decltype(auto) operator()(Range&& r) &
-    {
-        return std::invoke(mRhs, std::invoke(mLhs, std::forward<Range>(r)));
-    }
-
-    template <conf::ranges::range Range>
-    requires std::invocable<Lhs const&, Range> && std::invocable<Rhs const&, std::invoke_result_t<Lhs const&, Range>>
-    [[nodiscard]] constexpr decltype(auto) operator()(Range&& r) const&
-    {
-        return std::invoke(mRhs, std::invoke(mLhs, std::forward<Range>(r)));
-    }
-
-    template <conf::ranges::range Range>
-    requires std::invocable<Lhs&&, Range> && std::invocable<Rhs&&, std::invoke_result_t<Lhs&&, Range>>
-    [[nodiscard]] constexpr decltype(auto) operator()(Range&& r) &&
-    {
-        return std::invoke(std::move(mRhs), std::invoke(std::move(mLhs), std::forward<Range>(r)));
-    }
-
-    template <conf::ranges::range Range>
-    requires std::invocable<Lhs const&&, Range> && std::invocable<Rhs const&&, std::invoke_result_t<Lhs const&&, Range>>
-    [[nodiscard]] constexpr decltype(auto) operator()(Range&& r) const&&
-    {
-        return std::invoke(std::move(mRhs), std::invoke(std::move(mLhs), std::forward<Range>(r)));
-    }
-
-private:
-    Lhs mLhs;
-    Rhs mRhs;
-};
-
-template <conf::ranges::range R, typename Closure>
-requires IsRangeAdaptorClosure<Closure> && std::invocable<Closure, R>
-[[nodiscard]] constexpr decltype(auto) operator|(R&& r, Closure&& closure)
-{
-    return std::invoke(std::forward<Closure>(closure), std::forward<R>(r));
-}
-
-template <typename Lhs, typename Rhs>
-requires IsRangeAdaptorClosure<Lhs> && IsRangeAdaptorClosure<Rhs> && std::constructible_from<std::decay_t<Lhs>, Lhs> &&
-         std::constructible_from<std::decay_t<Rhs>, Rhs>
-[[nodiscard]] constexpr auto operator|(Lhs&& lhs, Rhs&& rhs)
-{
-    return ComposedClosure<std::decay_t<Lhs>, std::decay_t<Rhs>>(std::in_place, std::forward<Lhs>(lhs), std::forward<Rhs>(rhs));
-}
-
-#endif // P2387R3 std::ranges::range_adaptor_closure
-
 /// \class ToClosure
 ///     Range adaptor closure object returned by `to<C>(args...)` for an explicit target type \p C.
 template <typename C, typename... BoundArgs>
-class ToClosure : public RangeAdaptorClosure<ToClosure<C, BoundArgs...>>
+class ToClosure : public conf::ranges_adaptor::range_adaptor_closure<ToClosure<C, BoundArgs...>>
 {
 public:
     template <typename... Args>
@@ -361,7 +276,7 @@ private:
 /// \class ToDeducedClosure
 ///     Range adaptor closure object returned by `to<C>(args...)` for a class template \p C deduced via CTAD.
 template <template <typename...> class C, typename... BoundArgs>
-class ToDeducedClosure : public RangeAdaptorClosure<ToDeducedClosure<C, BoundArgs...>>
+class ToDeducedClosure : public conf::ranges_adaptor::range_adaptor_closure<ToDeducedClosure<C, BoundArgs...>>
 {
 public:
     template <typename... Args>

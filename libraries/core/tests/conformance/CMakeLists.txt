@@ -3,6 +3,7 @@ target_sources(MorpheusCoreTests
         date.tests.cpp
         outptr.tests.cpp
         print.tests.cpp
+        ranges_adaptor_closure.tests.cpp
         ranges_to.tests.cpp
         scan.tests.cpp
         stacktrace.tests.cpp
