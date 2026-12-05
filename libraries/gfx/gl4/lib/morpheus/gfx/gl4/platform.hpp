@@ -16,10 +16,9 @@ namespace platform = morpheus::gfx::gl4::wgl;
 
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
 
-/// \todo
-///     Delete me once I really exist and am accessed via a header.
-namespace morpheus::gfx::gl4::agl
-{}
+// clang-format off
+#include <morpheus/gfx/gl4/agl/context.hpp>
+// clang-format on
 
 namespace platform = morpheus::gfx::gl4::agl;
 
