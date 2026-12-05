@@ -12,11 +12,6 @@ target_sources(MorpheusGfxGL4
         context.cpp
         render_window.cpp
 )
-
-target_link_libraries(MorpheusGfxGL4
-    PRIVATE
-        Boost::filesystem
-)
 #[[find_package(OpenCL REQUIRED)
 target_link_libraries(MorpheusRenderSystemGL4Tests
     PRIVATE

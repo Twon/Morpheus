@@ -4,7 +4,6 @@
 #include "morpheus/logging.hpp"
 
 #include <boost/dll/runtime_symbol_info.hpp>
-#include <boost/filesystem/path.hpp>
 #include <boost/program_options/options_description.hpp>
 #include <boost/program_options/value_semantic.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -52,7 +51,7 @@ TEST_CASE_METHOD(LoggingFixture, "Test parsing of std filesystem path as options
         // Not the same, depends on context: https://stackoverflow.com/questions/42952605/boostfilesystempathlexically-normal-is-this-incorrect-behavior
         REQUIRE(getPath((exeLocation / ".").lexically_normal().string()) != exeLocation);
         if (exeLocation.has_parent_path())
-            REQUIRE(getPath((exeLocation / "..").lexically_normal().string()) == exeLocation.parent_path());
+            REQUIRE(std::filesystem::equivalent(getPath((exeLocation / "..").lexically_normal().string()), exeLocation.parent_path()));
 
         // https://github.com/boostorg/program_options/issues/69
         REQUIRE(getPath("/home/user/path with spaces/.") == std::filesystem::path("/home/user/path with spaces/."));

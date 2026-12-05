@@ -15,6 +15,10 @@ target_sources(MorpheusGfxGL4Tests
         render_system.tests.cpp
 )
 
+if(APPLE)
+    add_subdirectory(agl)
+endif(APPLE)
+
 if (WIN32)
     add_subdirectory(wgl)
 endif(WIN32)

@@ -12,6 +12,10 @@
 
     #include <GL/gl.h>
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+    #ifndef GL_SILENCE_DEPRECATION
+        #define GL_SILENCE_DEPRECATION
+    #endif
+    #include <OpenGL/OpenGL.h>
     #include <OpenGL/gl.h>
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
     #include <GL/gl.h>

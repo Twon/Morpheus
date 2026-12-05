@@ -32,6 +32,7 @@ add_subdirectory(morpheus/core)
 
 target_compile_definitions(MorpheusCore
     PUBLIC
+        BOOST_DLL_USE_STD_FS
         $<$<PLATFORM_ID:Windows>:BOOST_USE_WINAPI_VERSION=BOOST_WINAPI_NTDDI_WIN10>
 )
 
