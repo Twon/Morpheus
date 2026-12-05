@@ -58,8 +58,8 @@ TEST_CASE("Create an AGL Context attached to Cocoa objects", "[morpheus.gfx.gl4.
                 REQUIRE(CGLGetCurrentContext() == nullptr);
                 REQUIRE([NSOpenGLContext currentContext] == nil);
 
-                auto reEnabled = context.value().enable();
-                REQUIRE(reEnabled);
+                auto reactivated = context.value().enable();
+                REQUIRE(reactivated);
                 auto restored = prev.value().enable();
                 REQUIRE(restored);
                 REQUIRE(restored.value().getNativeContext() == context.value().getNativeContext());
