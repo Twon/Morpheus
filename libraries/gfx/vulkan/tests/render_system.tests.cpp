@@ -1,4 +1,6 @@
+#include <morpheus/core/base/platform.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
+#include <morpheus/gfx/platform/concepts/render_window.hpp>
 #include <morpheus/gfx/vulkan/render_system.hpp>
 
 #include <catch2/catch_all.hpp>
@@ -6,7 +8,9 @@
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
+#include <concepts>
 #include <iostream>
+#include <utility>
 #include <vector>
 
 namespace morpheus::gfx::vulkan
@@ -17,6 +21,12 @@ TEST_CASE("Verify the Graphics API and concepts", "[morpheus.gfx.vulkan.render_s
     STATIC_REQUIRE(gfx::concepts::RenderSystem<RenderSystem>);
     STATIC_REQUIRE(RenderSystem::getGraphicsApi() == "Vulkan");
     STATIC_REQUIRE(!RenderSystem::getGraphicsApiDescription().empty());
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+    STATIC_REQUIRE(gfx::concepts::RenderWindow<RenderSystem::Window>);
+    STATIC_REQUIRE(gfx::concepts::RenderWindow<RenderSystem::RenderWindow>);
+    STATIC_REQUIRE(std::same_as<RenderSystem::Window, gfx::macos::RenderWindow>);
+    STATIC_REQUIRE(std::same_as<RenderSystem::RenderWindow, gfx::macos::RenderWindow>);
+#endif
 }
 
 TEST_CASE("Resolve Vulkan adapter selection by UUID and vendor/device ID", "[morpheus.gfx.vulkan.render_system]")
@@ -93,6 +103,52 @@ TEST_CASE("Create Vulkan RenderSystem from pre-enumerated adapter", "[morpheus.g
     REQUIRE_FALSE(missingResult.has_value());
     REQUIRE_FALSE(missingResult.error().empty());
 }
+
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+TEST_CASE("Vulkan RenderSystem creates a Metal surface from the common macOS platform RenderWindow", "[morpheus.gfx.vulkan.render_system.window]")
+{
+    RenderSystem::Window::Config config;
+    config.windowName = "Vulkan macOS Platform Window";
+    config.width = 320u;
+    config.height = 200u;
+    config.visible = false;
+    config.fullScreen = false;
+
+    auto windowResult = RenderSystem::Window::create(config);
+    REQUIRE(windowResult);
+
+    auto window = std::move(windowResult).value();
+    REQUIRE(window.getHandle() != nullptr);
+    REQUIRE(window.getViewHandle() != nullptr);
+    REQUIRE(window.getMetalLayer() == nullptr);
+
+    auto const adapters = RenderSystem::enumerateAdapters();
+    if (!adapters.empty())
+    {
+        // LCOV_EXCL_START
+        auto renderSystem = RenderSystem::create(adapters.front());
+        REQUIRE(renderSystem.has_value());
+
+        auto surfaceResult = renderSystem->createSurface(window);
+        REQUIRE(surfaceResult.has_value());
+        REQUIRE(window.getMetalLayer() != nullptr);
+
+        // Moved-from window fails surface creation cleanly
+        RenderSystem::Window moved{std::move(window)};
+        auto invalidSurface = renderSystem->createSurface(window);
+        REQUIRE_FALSE(invalidSurface.has_value());
+        REQUIRE_FALSE(invalidSurface.error().empty());
+        // LCOV_EXCL_STOP
+    }
+    else
+    {
+        auto layerResult = window.ensureMetalLayer();
+        REQUIRE(layerResult.has_value());
+        REQUIRE(layerResult.value() != nullptr);
+        REQUIRE(window.getMetalLayer() == layerResult.value());
+    }
+}
+#endif
 
 } // namespace morpheus::gfx::vulkan
 

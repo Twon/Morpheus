@@ -47,6 +47,11 @@ target_link_libraries(MorpheusGfxVulkan
 # preserves any per-configuration generator expressions (including user-defined configurations); filtering out empty
 # entries ensures inactive configurations never emit a bare "-Wl,-rpath," flag.
 if(APPLE)
+    target_compile_definitions(MorpheusGfxVulkan
+        PUBLIC
+            VK_USE_PLATFORM_METAL_EXT
+    )
+
     get_target_property(_moltenvk_lib_dirs moltenvk::moltenvk INTERFACE_LINK_DIRECTORIES)
     if(_moltenvk_lib_dirs)
         target_link_options(MorpheusGfxVulkan

@@ -2,6 +2,7 @@
 
 #include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/gl4/prerequisites.hpp>
+#include <morpheus/gfx/platform/macos/render_window.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -23,7 +24,7 @@ public:
     using Expected = conf::exp::expected<Context, std::string>;
 
     /// Opaque Cocoa window or view handle (NSWindow* or NSView*).
-    using WindowHandle = void*;
+    using WindowHandle = gfx::macos::RenderWindow::WindowHandle;
 
     /// Opaque Cocoa OpenGL context handle (NSOpenGLContext*).
     using NativeContextHandle = void*;

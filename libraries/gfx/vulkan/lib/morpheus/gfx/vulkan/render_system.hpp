@@ -24,6 +24,7 @@ class RenderSystem : public gfx::RenderSystem
 {
 public:
     using Window = gfx::os::RenderWindow;
+    using RenderWindow = Window;
     using Adapter = vulkan::Adapter;
 
     RenderSystem(std::string_view appName, std::string_view engineName);
@@ -54,6 +55,13 @@ public:
     [[nodiscard]] auto adapters() const noexcept -> AdapterList const& { return mAdapters; } // LCOV_EXCL_LINE
 
     [[nodiscard]] auto selectedAdapter() const noexcept -> std::optional<Adapter> const& { return mSelectedAdapter; } // LCOV_EXCL_LINE
+
+    /// Create a Vulkan presentation surface backed by the given platform render window.
+    /// \param[in,out] window
+    ///     The platform render window (on macOS, configures and binds its shared CAMetalLayer).
+    /// \return
+    ///     An expected containing the created vk::raii::SurfaceKHR, or an error message on failure.
+    [[nodiscard]] auto createSurface(Window& window) const -> conf::exp::expected<vk::raii::SurfaceKHR, std::string>;
 
 private:
     RenderSystem(std::string_view appName, std::string_view engineName, std::optional<Adapter> const& requestedAdapter);

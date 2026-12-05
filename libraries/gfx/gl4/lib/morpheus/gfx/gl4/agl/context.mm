@@ -73,28 +73,15 @@ auto createCGLContext(CGLPixelFormatObj const pixelFormat, CGLContextObj const s
 
 auto attachToWindow(Context::WindowHandle const window, CGLContextObj const glContext) -> AGLExpected<Context::NativeContextHandle>
 {
+    auto viewResult = gfx::macos::resolveViewHandle(window);
+    if (!viewResult)
+    {
+        return conf::exp::unexpected("Failed to attach OpenGL context: " + std::move(viewResult).error());
+    }
+
     @autoreleasepool
     {
-        id const nsHandle = static_cast<id>(window);
-        NSView* targetView = nil;
-        if ([nsHandle isKindOfClass:[NSWindow class]])
-        {
-            targetView = [static_cast<NSWindow*>(nsHandle) contentView];
-        }
-        else if ([nsHandle isKindOfClass:[NSView class]])
-        {
-            targetView = static_cast<NSView*>(nsHandle);
-        }
-        else
-        {
-            return conf::exp::unexpected(std::string{"Failed to attach OpenGL context: window handle must be an NSWindow or NSView"});
-        }
-
-        if (targetView == nil)
-        {
-            return conf::exp::unexpected(std::string{"Failed to attach OpenGL context: target window has no content view"});
-        }
-
+        auto* const targetView = static_cast<NSView*>(viewResult.value());
         NSOpenGLContext* const nsContext = [[NSOpenGLContext alloc] initWithCGLContextObj:glContext];
         if (nsContext == nil)
         {

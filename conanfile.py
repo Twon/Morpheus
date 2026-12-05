@@ -350,7 +350,7 @@ class Morpheus(ConanFile):
         gfx_platform.libs = ["MorpheusGfxPlatform"]
         gfx_platform.requires = ["application", "core"]
         if self.settings.os == "Macos":
-            gfx_platform.frameworks.extend(["Foundation", "Cocoa"])
+            gfx_platform.frameworks.extend(["Foundation", "Cocoa", "QuartzCore"])
         elif self.settings.os == "Linux":
             gfx_platform.system_libs.extend(["X11", "Xrandr"])
 
@@ -400,6 +400,7 @@ class Morpheus(ConanFile):
             vulkan.defines = ["VK_NO_PROTOTYPES", "VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1"]
             vulkan.requires = ["gfx_platform", "vulkan-headers::vulkanheaders"]
             if self.settings.os in ["Macos", "iOS", "tvOS"]:
+                vulkan.defines.append("VK_USE_PLATFORM_METAL_EXT")
                 vulkan.requires.append("moltenvk::moltenvk")
             vis.requires.append("gfx_vulkan")
             vis.defines.append("MORPHEUS_RENDER_SYSTEM_VULKAN=1")

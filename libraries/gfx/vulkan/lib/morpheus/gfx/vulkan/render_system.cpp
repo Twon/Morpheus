@@ -1,3 +1,4 @@
+#include "morpheus/core/base/platform.hpp"
 #include "morpheus/gfx/vulkan/render_system.hpp"
 
 #include <vulkan/vulkan.h>
@@ -80,8 +81,17 @@ auto createInstance(vk::raii::Context const& context, std::string_view const app
         {
             extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
             flags |= vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR;
-            break;
         }
+        else if (std::strcmp(ext.extensionName.data(), VK_KHR_SURFACE_EXTENSION_NAME) == 0)
+        {
+            extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
+        }
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+        else if (std::strcmp(ext.extensionName.data(), VK_EXT_METAL_SURFACE_EXTENSION_NAME) == 0)
+        {
+            extensions.push_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
+        }
+#endif
     }
 
     vk::InstanceCreateInfo const instanceCreateInfo(flags, &applicationInfo, {}, extensions);
@@ -163,6 +173,30 @@ auto RenderSystem::create(Adapter const& adapter, std::string_view const appName
     {
         return conf::exp::unexpected(std::string(ex.what()));
     }
+}
+
+auto RenderSystem::createSurface(Window& window) const -> conf::exp::expected<vk::raii::SurfaceKHR, std::string>
+{
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+    auto layerResult = window.ensureMetalLayer();
+    if (!layerResult)
+    {
+        return conf::exp::unexpected(std::move(layerResult).error());
+    }
+
+    try
+    {
+        vk::MetalSurfaceCreateInfoEXT const createInfo{{}, static_cast<CAMetalLayer const*>(layerResult.value())};
+        return vk::raii::SurfaceKHR(mInstance, createInfo);
+    }
+    catch (std::exception const& ex)
+    {
+        return conf::exp::unexpected(std::string(ex.what()));
+    }
+#else
+    (void)window;
+    return conf::exp::unexpected(std::string{"Vulkan surface creation is not implemented for this platform."});
+#endif
 }
 // LCOV_EXCL_STOP
 //---------------------------------------------------------------------------------------------------------------------

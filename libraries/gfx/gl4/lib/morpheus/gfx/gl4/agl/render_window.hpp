@@ -18,6 +18,7 @@ class RenderWindow
 {
 public:
     using WindowHandle = gfx::macos::RenderWindow::WindowHandle;
+    using ViewHandle = gfx::macos::RenderWindow::ViewHandle;
     using Config = gfx::macos::RenderWindow::Config;
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
@@ -108,6 +109,15 @@ public:
     /// Queries whether the window currently has input focus.
     [[nodiscard]] auto hasFocus() const -> bool { return mWindow.hasFocus(); }
 
+    /// \copydoc gfx::macos::RenderWindow::backingScaleFactor()
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double { return mWindow.backingScaleFactor(); }
+
+    /// \copydoc gfx::macos::RenderWindow::drawableWidth()
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t { return mWindow.drawableWidth(); }
+
+    /// \copydoc gfx::macos::RenderWindow::drawableHeight()
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t { return mWindow.drawableHeight(); }
+
     /// Brings the window to the front and makes it visible.
     auto show() -> void { mWindow.show(); }
 
@@ -131,6 +141,15 @@ public:
 
     /// Access the underlying Cocoa window or view handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
+
+    /// Access the underlying Cocoa NSView* handle.
+    [[nodiscard]] auto getViewHandle() const noexcept -> ViewHandle { return mWindow.getViewHandle(); }
+
+    /// Access the underlying macOS platform render window.
+    [[nodiscard]] auto platformWindow() noexcept -> gfx::macos::RenderWindow& { return mWindow; }
+
+    /// Access the underlying macOS platform render window (const).
+    [[nodiscard]] auto platformWindow() const noexcept -> gfx::macos::RenderWindow const& { return mWindow; }
 
     /// Access the underlying AGL OpenGL context.
     [[nodiscard]] auto context() noexcept -> Context& { return mContext; }

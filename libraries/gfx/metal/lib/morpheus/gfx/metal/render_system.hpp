@@ -1,8 +1,10 @@
 #pragma once
 
+#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/metal/adapter.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
 
+#include <string>
 #include <string_view>
 
 namespace morpheus::gfx::metal
@@ -14,6 +16,7 @@ class RenderSystem
 {
 public:
     using Window = macos::RenderWindow; ///< Associated platform render window type.
+    using RenderWindow = Window;        ///< Alias for the associated platform render window type.
     using Adapter = metal::Adapter;     ///< Associated graphics hardware adapter type.
 
     /// Default constructor.
@@ -33,6 +36,13 @@ public:
 
     /// Enumerate available Metal adapters before constructing a RenderSystem.
     [[nodiscard]] static auto enumerateAdapters() -> AdapterList { return metal::enumerateAdapters(); }
+
+    /// Ensures the given macOS platform window is backed by a CAMetalLayer configured for Metal rendering.
+    /// \param[in,out] window
+    ///     The common macOS platform render window to attach a Metal layer to.
+    /// \return
+    ///     An expected containing the CAMetalLayer* handle, or an error message if configuration failed.
+    [[nodiscard]] static auto attachMetalLayer(Window& window) -> conf::exp::expected<Window::MetalLayerHandle, std::string>;
 
 private:
     class Implementation;
