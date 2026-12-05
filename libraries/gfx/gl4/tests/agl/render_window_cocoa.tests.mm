@@ -15,18 +15,12 @@ namespace
 constexpr auto defaultTestAttributes() -> std::array<Context::PixelFormatAttribute, 12>
 {
     return {
-        kCGLPFAOpenGLProfile,
-        kCGLOGLPVersion_GL4_Core,
-        kCGLPFAColorSize,
-        24,
-        kCGLPFAAlphaSize,
-        8,
-        kCGLPFADepthSize,
-        24,
-        kCGLPFAStencilSize,
-        8,
-        kCGLPFADoubleBuffer,
-        0,
+        kCGLPFAOpenGLProfile, kCGLOGLPVersion_GL4_Core,
+        kCGLPFAColorSize,     24,
+        kCGLPFAAlphaSize,     8,
+        kCGLPFADepthSize,     24,
+        kCGLPFAStencilSize,   8,
+        kCGLPFADoubleBuffer,  0,
     };
 }
 

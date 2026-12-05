@@ -115,10 +115,7 @@ namespace
 
 } // namespace
 
-RenderWindow::RenderWindow(Config const& config,
-                           WindowHandle const handle,
-                           bool const ownsHandle,
-                           std::optional<Monitor> monitor,
+RenderWindow::RenderWindow(Config const& config, WindowHandle const handle, bool const ownsHandle, std::optional<Monitor> monitor,
                            std::uint16_t const refreshRate) noexcept
     : gfx::RenderWindow(config)
     , mHandle(handle)
@@ -163,11 +160,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         NSRect const frame = NSMakeRect(contentRect.x, contentRect.y, contentRect.width, contentRect.height);
         NSUInteger const styleMask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable;
 
-        NSWindow* const nsWindow = [[NSWindow alloc] initWithContentRect:frame
-                                                               styleMask:styleMask
-                                                                 backing:NSBackingStoreBuffered
-                                                                   defer:NO
-                                                                  screen:targetScreen];
+        NSWindow* const nsWindow = [[NSWindow alloc] initWithContentRect:frame styleMask:styleMask backing:NSBackingStoreBuffered defer:NO screen:targetScreen];
         if (nsWindow == nil)
         {
             return conf::exp::unexpected(std::string{"Failed to allocate Cocoa NSWindow"});
