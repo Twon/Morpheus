@@ -2,7 +2,7 @@ target_sources(MorpheusGfxGL4
     PUBLIC
         FILE_SET HEADERS
         FILES
-            platform.hpp
+            native.hpp
             prerequisites.hpp
             render_system.hpp
             traits.hpp
