@@ -15,18 +15,12 @@ namespace
 constexpr auto defaultWindowAttributes() -> std::array<CGLPixelFormatAttribute, 12>
 {
     return {
-        kCGLPFAOpenGLProfile,
-        static_cast<CGLPixelFormatAttribute>(kCGLOGLPVersion_GL4_Core),
-        kCGLPFAColorSize,
-        static_cast<CGLPixelFormatAttribute>(24),
-        kCGLPFAAlphaSize,
-        static_cast<CGLPixelFormatAttribute>(8),
-        kCGLPFADepthSize,
-        static_cast<CGLPixelFormatAttribute>(24),
-        kCGLPFAStencilSize,
-        static_cast<CGLPixelFormatAttribute>(8),
-        kCGLPFADoubleBuffer,
-        static_cast<CGLPixelFormatAttribute>(0),
+        kCGLPFAOpenGLProfile, static_cast<CGLPixelFormatAttribute>(kCGLOGLPVersion_GL4_Core),
+        kCGLPFAColorSize,     static_cast<CGLPixelFormatAttribute>(24),
+        kCGLPFAAlphaSize,     static_cast<CGLPixelFormatAttribute>(8),
+        kCGLPFADepthSize,     static_cast<CGLPixelFormatAttribute>(24),
+        kCGLPFAStencilSize,   static_cast<CGLPixelFormatAttribute>(8),
+        kCGLPFADoubleBuffer,  static_cast<CGLPixelFormatAttribute>(0),
     };
 }
 

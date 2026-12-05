@@ -1,4 +1,3 @@
-#include <morpheus/core/conformance/bit_cast.hpp>
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/gl4/agl/context.hpp>
 #include <morpheus/gfx/gl4/agl/verify.hpp>
@@ -6,8 +5,9 @@
 
 #import <Cocoa/Cocoa.h>
 
-#include <dlfcn.h>
+#include <boost/dll/shared_library.hpp>
 
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -17,8 +17,7 @@ namespace morpheus::gfx::gl4::agl
 namespace
 {
 
-template <typename T>
-using AGLExpected = conf::exp::expected<T, std::string>;
+template <typename T> using AGLExpected = conf::exp::expected<T, std::string>;
 
 auto choosePixelFormat(std::span<CGLPixelFormatAttribute const> const attributes) -> AGLExpected<CGLPixelFormatObj>
 {
@@ -108,20 +107,25 @@ auto attachToWindow(Context::WindowHandle const window, CGLContextObj const glCo
 
 auto initializeGlBinding() -> void
 {
-    auto const resolveProcAddress = [](char const* const name) -> glbinding::ProcAddress
-    {
-        static void* const openglFramework = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
-        void* const symbol = openglFramework ? dlsym(openglFramework, name) : dlsym(RTLD_DEFAULT, name);
-        return conf::bit::bit_cast<glbinding::ProcAddress>(symbol);
+    auto const resolveProcAddress = [](char const* const name) -> glbinding::ProcAddress {
+        static boost::dll::shared_library const openglFramework = [] {
+            std::error_code ec;
+            boost::dll::shared_library library;
+            library.load("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", boost::dll::load_mode::rtld_lazy, ec);
+            return library;
+        }();
+        if (!openglFramework.is_loaded() || !openglFramework.has(name))
+        {
+            return nullptr;
+        }
+        return &openglFramework.get<void()>(name);
     };
     glbinding::initialize(resolveProcAddress, false);
 }
 
 } // namespace
 
-auto Context::create(WindowHandle const window,
-                     std::span<CGLPixelFormatAttribute const> const attributes,
-                     CGLContextObj const shareContext) -> Expected
+auto Context::create(WindowHandle const window, std::span<CGLPixelFormatAttribute const> const attributes, CGLContextObj const shareContext) -> Expected
 {
     auto pixelFormatResult = choosePixelFormat(attributes);
     if (!pixelFormatResult)
@@ -137,19 +141,17 @@ auto Context::create(WindowHandle const window,
         return conf::exp::unexpected(std::move(glContextResult).error());
     }
 
-    GLContext glContext(glContextResult.value(),
-                        {[](CGLContextObj const ctx)
-                         {
-                             if (CGLGetCurrentContext() == ctx)
-                             {
-                                 @autoreleasepool
-                                 {
-                                     [NSOpenGLContext clearCurrentContext];
-                                 }
-                                 CGLSetCurrentContext(nullptr);
-                             }
-                             CGLReleaseContext(ctx);
-                         }});
+    GLContext glContext(glContextResult.value(), {[](CGLContextObj const ctx) {
+                            if (CGLGetCurrentContext() == ctx)
+                            {
+                                @autoreleasepool
+                                {
+                                    [NSOpenGLContext clearCurrentContext];
+                                }
+                                CGLSetCurrentContext(nullptr);
+                            }
+                            CGLReleaseContext(ctx);
+                        }});
 
     NativeContext nativeContext(nullptr, {});
     std::optional<WindowHandle> owningWindow;
@@ -162,20 +164,18 @@ auto Context::create(WindowHandle const window,
         }
 
         owningWindow = window;
-        nativeContext = NativeContext(nativeResult.value(),
-                                      {[](NativeContextHandle const handle)
-                                       {
-                                           @autoreleasepool
-                                           {
-                                               auto* const nsContext = static_cast<NSOpenGLContext*>(handle);
-                                               if ([NSOpenGLContext currentContext] == nsContext)
-                                               {
-                                                   [NSOpenGLContext clearCurrentContext];
-                                               }
-                                               [nsContext clearDrawable];
-                                               [nsContext release];
-                                           }
-                                       }});
+        nativeContext = NativeContext(nativeResult.value(), {[](NativeContextHandle const handle) {
+                                          @autoreleasepool
+                                          {
+                                              auto* const nsContext = static_cast<NSOpenGLContext*>(handle);
+                                              if ([NSOpenGLContext currentContext] == nsContext)
+                                              {
+                                                  [NSOpenGLContext clearCurrentContext];
+                                              }
+                                              [nsContext clearDrawable];
+                                              [nsContext release];
+                                          }
+                                      }});
     }
 
     initializeGlBinding();
@@ -187,10 +187,7 @@ auto Context::create(std::span<CGLPixelFormatAttribute const> const attributes, 
     return create(nullptr, attributes, shareContext);
 }
 
-Context::Context(std::optional<WindowHandle> const window,
-                 PixelFormat pixelFormat,
-                 GLContext glContext,
-                 NativeContext nativeContext)
+Context::Context(std::optional<WindowHandle> const window, PixelFormat pixelFormat, GLContext glContext, NativeContext nativeContext)
     : mOwningWindow(window)
     , mPixelFormat(std::move(pixelFormat))
     , mGLContext(std::move(glContext))

@@ -23,6 +23,7 @@ namespace morpheus::gfx::gl4::agl
     {                                                                               \
         CGLError const morpheusAglError = (expr);                                   \
         ASSERT(morpheusAglError == kCGLNoError, getErrorMessage(morpheusAglError)); \
-    } while (false)
+    }                                                                               \
+    while (false)
 
 } // namespace morpheus::gfx::gl4::agl

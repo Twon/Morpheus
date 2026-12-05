@@ -31,16 +31,14 @@ public:
     /// \param attributes The CGL pixel format attribute list (null-termination is ensured automatically if omitted).
     /// \param shareContext Optional existing CGL context to share OpenGL resources with.
     /// \return Returns an expected containing the new OpenGL context or an error message.
-    [[nodiscard]] static auto create(WindowHandle const window,
-                                     std::span<CGLPixelFormatAttribute const> const attributes,
-                                     CGLContextObj const shareContext = nullptr) -> Expected;
+    [[nodiscard]] static auto
+    create(WindowHandle const window, std::span<CGLPixelFormatAttribute const> const attributes, CGLContextObj const shareContext = nullptr) -> Expected;
 
     /// Creates a new headless OpenGL context without an attached window.
     /// \param attributes The CGL pixel format attribute list (null-termination is ensured automatically if omitted).
     /// \param shareContext Optional existing CGL context to share OpenGL resources with.
     /// \return Returns an expected containing the new OpenGL context or an error message.
-    [[nodiscard]] static auto create(std::span<CGLPixelFormatAttribute const> const attributes,
-                                     CGLContextObj const shareContext = nullptr) -> Expected;
+    [[nodiscard]] static auto create(std::span<CGLPixelFormatAttribute const> const attributes, CGLContextObj const shareContext = nullptr) -> Expected;
 
     /// Context initialised from the current thread's global default OpenGL context (non-owning).
     Context();
@@ -105,10 +103,7 @@ private:
     ///     Rule of zero managed Cocoa NSOpenGLContext handle.
     using NativeContext = ResourceWrapper<NativeContextHandle>;
 
-    explicit Context(std::optional<WindowHandle> const window,
-                     PixelFormat pixelFormat,
-                     GLContext glContext,
-                     NativeContext nativeContext);
+    explicit Context(std::optional<WindowHandle> const window, PixelFormat pixelFormat, GLContext glContext, NativeContext nativeContext);
 
     std::optional<WindowHandle> mOwningWindow; /// Optional Cocoa window or view owning the drawable.
     PixelFormat mPixelFormat;                  /// The CGL pixel format handle.
