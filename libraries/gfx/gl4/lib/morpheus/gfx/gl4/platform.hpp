@@ -17,6 +17,7 @@ namespace platform = morpheus::gfx::gl4::wgl;
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
 
 // clang-format off
+#include <morpheus/gfx/gl4/agl/adapter.hpp>
 #include <morpheus/gfx/gl4/agl/context.hpp>
 // clang-format on
 

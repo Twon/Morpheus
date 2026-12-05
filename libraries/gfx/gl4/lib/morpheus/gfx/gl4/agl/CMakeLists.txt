@@ -1,10 +1,14 @@
+add_subdirectory(detail)
+
 target_sources(MorpheusGfxGL4
     PUBLIC
         FILE_SET HEADERS
         FILES
+            adapter.hpp
             context.hpp
             verify.hpp
     PRIVATE
+        adapter.cpp
         context.mm
 )
 

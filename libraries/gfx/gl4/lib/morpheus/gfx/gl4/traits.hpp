@@ -18,7 +18,7 @@ template <concepts::RenderWindow W>
 struct Traits
 {
     using RenderWindow = W;
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS) || (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
     using Adapter = platform::Adapter;
 
     [[nodiscard]] static auto enumerateAdapters() { return platform::enumerateAdapters(); }
@@ -38,9 +38,9 @@ using GL4Traits = Traits<platform::RenderWindow>;
 struct GL4Traits
 {
     using RenderWindow = int;
-    using Adapter = gfx::Adapter<std::string>;
+    using Adapter = platform::Adapter;
 
-    [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
+    [[nodiscard]] static auto enumerateAdapters() { return platform::enumerateAdapters(); }
 };
 
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
