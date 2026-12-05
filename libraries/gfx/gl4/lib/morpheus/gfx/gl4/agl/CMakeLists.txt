@@ -6,10 +6,12 @@ target_sources(MorpheusGfxGL4
         FILES
             adapter.hpp
             context.hpp
+            render_window.hpp
             verify.hpp
     PRIVATE
         adapter.cpp
         context.mm
+        render_window.cpp
 )
 
 target_compile_definitions(MorpheusGfxGL4
