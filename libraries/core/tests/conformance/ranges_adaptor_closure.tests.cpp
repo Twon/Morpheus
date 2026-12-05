@@ -38,7 +38,7 @@ struct SliceView : conf::ranges_adaptor::range_adaptor_closure<SliceView>
     constexpr std::string_view operator()(std::string_view const sv) const { return sv.substr(start, count); }
 };
 
-struct IncrementAll : conf::ranges_adaptor::range_adaptor_closure<IncrementAll>
+struct IncrementAllElements : conf::ranges_adaptor::range_adaptor_closure<IncrementAllElements>
 {
     template <conf::ranges::input_range R>
     std::vector<int> operator()(R&& r) const
@@ -82,7 +82,7 @@ TEST_CASE("Verify ranges_adaptor_closure conformance", "[morpheus.core.conforman
 
         WHEN("Composing two user-defined range adaptor closures")
         {
-            auto const pipeline = IncrementAll{} | MultiplySum{{}, 2};
+            auto const pipeline = IncrementAllElements{} | MultiplySum{{}, 2};
 
             THEN("Expect the composed closure to work with both pipe and call syntax")
             {
