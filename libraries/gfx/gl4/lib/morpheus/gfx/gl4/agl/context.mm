@@ -259,4 +259,68 @@ void Context::disable()
     MORPHEUS_AGL_VERIFY(CGLSetCurrentContext(nullptr));
 }
 
+void Context::flushBuffer()
+{
+    if (mNativeContext)
+    {
+        @autoreleasepool
+        {
+            [static_cast<NSOpenGLContext*>(mNativeContext.get()) flushBuffer];
+        }
+        return;
+    }
+
+    if (mGLContext)
+    {
+        CGLFlushDrawable(mGLContext.get());
+    }
+}
+
+void Context::update()
+{
+    if (mNativeContext)
+    {
+        @autoreleasepool
+        {
+            [static_cast<NSOpenGLContext*>(mNativeContext.get()) update];
+        }
+        return;
+    }
+
+    if (mGLContext)
+    {
+        CGLUpdateContext(mGLContext.get());
+    }
+}
+
+auto Context::setSwapInterval(std::int32_t const interval) -> conf::exp::expected<void, std::string>
+{
+    if (!mGLContext)
+    {
+        return conf::exp::unexpected(std::string{"Failed to set swap interval: OpenGL context is not initialised"});
+    }
+
+    GLint const value = static_cast<GLint>(interval);
+    if (CGLError const error = CGLSetParameter(mGLContext.get(), kCGLCPSwapInterval, &value); error != kCGLNoError)
+    {
+        return conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", getErrorMessage(error)));
+    }
+    return {};
+}
+
+auto Context::swapInterval() const -> conf::exp::expected<std::int32_t, std::string>
+{
+    if (!mGLContext)
+    {
+        return conf::exp::unexpected(std::string{"Failed to query swap interval: OpenGL context is not initialised"});
+    }
+
+    GLint value = 0;
+    if (CGLError const error = CGLGetParameter(mGLContext.get(), kCGLCPSwapInterval, &value); error != kCGLNoError)
+    {
+        return conf::exp::unexpected(conf::fmt::format("Failed to query swap interval: {}", getErrorMessage(error)));
+    }
+    return static_cast<std::int32_t>(value);
+}
+
 } // namespace morpheus::gfx::gl4::agl

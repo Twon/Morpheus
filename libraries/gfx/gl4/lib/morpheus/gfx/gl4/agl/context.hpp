@@ -3,6 +3,7 @@
 #include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/gl4/prerequisites.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -61,6 +62,21 @@ public:
 
     /// Clears the current OpenGL context on the calling thread.
     auto disable() -> void;
+
+    /// Swaps the front and back buffers for the attached drawable, or flushes the CGL drawable if headless.
+    auto flushBuffer() -> void;
+
+    /// Updates the attached OpenGL drawable state (for example after resizing or moving the host view/window).
+    auto update() -> void;
+
+    /// Sets the vertical synchronisation swap interval (0 = disabled, 1 = sync to vertical retrace).
+    /// \param interval The swap interval value to configure.
+    /// \return An expected holding void on success or an error message on failure.
+    [[nodiscard]] auto setSwapInterval(std::int32_t interval) -> conf::exp::expected<void, std::string>;
+
+    /// Queries the current vertical synchronisation swap interval from the CGL context.
+    /// \return An expected containing the swap interval value or an error message on failure.
+    [[nodiscard]] auto swapInterval() const -> conf::exp::expected<std::int32_t, std::string>;
 
     /// Gets the current CGL pixel format handle.
     [[nodiscard]] auto getPixelFormat() const noexcept -> CGLPixelFormatObj { return mPixelFormat.get(); }

@@ -24,6 +24,7 @@ namespace native = wgl;
 // clang-format off
 #include <morpheus/gfx/gl4/agl/adapter.hpp>
 #include <morpheus/gfx/gl4/agl/context.hpp>
+#include <morpheus/gfx/gl4/agl/render_window.hpp>
 // clang-format on
 
 namespace morpheus::gfx::gl4
