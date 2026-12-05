@@ -12,15 +12,26 @@
 #include <morpheus/gfx/gl4/wgl/video_mode.hpp>
 // clang-format on
 
-namespace platform = morpheus::gfx::gl4::wgl;
+namespace morpheus::gfx::gl4
+{
+
+namespace native = wgl;
+
+} // namespace morpheus::gfx::gl4
 
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
 
 // clang-format off
+#include <morpheus/gfx/gl4/agl/adapter.hpp>
 #include <morpheus/gfx/gl4/agl/context.hpp>
 // clang-format on
 
-namespace platform = morpheus::gfx::gl4::agl;
+namespace morpheus::gfx::gl4
+{
+
+namespace native = agl;
+
+} // namespace morpheus::gfx::gl4
 
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
 
@@ -28,6 +39,11 @@ namespace platform = morpheus::gfx::gl4::agl;
 #include <morpheus/gfx/gl4/xgl/context.hpp>
 // clang-format on
 
-namespace platform = morpheus::gfx::gl4::xgl;
+namespace morpheus::gfx::gl4
+{
+
+namespace native = xgl;
+
+} // namespace morpheus::gfx::gl4
 
 #endif

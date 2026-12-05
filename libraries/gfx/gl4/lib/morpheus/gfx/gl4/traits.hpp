@@ -1,6 +1,7 @@
 #pragma once
+
 #include <morpheus/core/base/platform.hpp>
-#include <morpheus/gfx/gl4/platform.hpp>
+#include <morpheus/gfx/gl4/native.hpp>
 #include <morpheus/gfx/platform/adapter.hpp>
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
 
@@ -10,18 +11,14 @@
 namespace morpheus::gfx::gl4
 {
 
-/// \class Traits
-///     Traits class describing the traits of a GL render system.
-/// \tparam W
-///     The type of rendering window.
-template <concepts::RenderWindow W>
-struct Traits
+/// \class AdapterTraits
+///     Traits describing native OpenGL adapter discovery for the current OS.
+struct AdapterTraits
 {
-    using RenderWindow = W;
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-    using Adapter = platform::Adapter;
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS) || (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+    using Adapter = native::Adapter;
 
-    [[nodiscard]] static auto enumerateAdapters() { return platform::enumerateAdapters(); }
+    [[nodiscard]] static auto enumerateAdapters() { return native::enumerateAdapters(); }
 #else
     using Adapter = gfx::Adapter<std::string>;
 
@@ -29,28 +26,25 @@ struct Traits
 #endif
 };
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-
-using GL4Traits = Traits<platform::RenderWindow>;
-
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-
-struct GL4Traits
+/// \class Traits
+///     Traits class describing the traits of a GL render system.
+/// \tparam W
+///     The type of rendering window.
+template <concepts::RenderWindow W>
+struct Traits : AdapterTraits
 {
-    using RenderWindow = int;
-    using Adapter = gfx::Adapter<std::string>;
-
-    [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
+    using RenderWindow = W;
 };
 
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
 
-struct GL4Traits
+using GL4Traits = Traits<native::RenderWindow>;
+
+#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE) || (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+
+struct GL4Traits : AdapterTraits
 {
     using RenderWindow = int;
-    using Adapter = gfx::Adapter<std::string>;
-
-    [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
 };
 
 #endif
