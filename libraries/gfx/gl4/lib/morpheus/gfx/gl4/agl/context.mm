@@ -19,26 +19,30 @@ namespace
 
 template <typename T> using AGLExpected = conf::exp::expected<T, std::string>;
 
-auto choosePixelFormat(std::span<CGLPixelFormatAttribute const> const attributes) -> AGLExpected<CGLPixelFormatObj>
+auto choosePixelFormat(std::span<Context::PixelFormatAttribute const> const attributes) -> AGLExpected<CGLPixelFormatObj>
 {
+    static_assert(sizeof(Context::PixelFormatAttribute) == sizeof(CGLPixelFormatAttribute));
+    static_assert(alignof(Context::PixelFormatAttribute) == alignof(CGLPixelFormatAttribute));
+
     if (attributes.empty())
     {
         return conf::exp::unexpected(std::string{"Failed to choose pixel format: attribute list is empty"});
     }
 
-    std::vector<CGLPixelFormatAttribute> terminatedAttributes;
-    CGLPixelFormatAttribute const* attribsPtr = attributes.data();
-    if (attributes.back() != static_cast<CGLPixelFormatAttribute>(0))
+    std::vector<Context::PixelFormatAttribute> terminatedAttributes;
+    Context::PixelFormatAttribute const* attribsPtr = attributes.data();
+    if (attributes.back() != Context::PixelFormatAttribute{0})
     {
         terminatedAttributes.reserve(attributes.size() + 1u);
         terminatedAttributes.assign(attributes.begin(), attributes.end());
-        terminatedAttributes.push_back(static_cast<CGLPixelFormatAttribute>(0));
+        terminatedAttributes.push_back(Context::PixelFormatAttribute{0});
         attribsPtr = terminatedAttributes.data();
     }
 
     CGLPixelFormatObj pixelFormat = nullptr;
     GLint numPixelFormats = 0;
-    if (CGLError const error = CGLChoosePixelFormat(attribsPtr, &pixelFormat, &numPixelFormats); error != kCGLNoError)
+    auto const* const cglAttributes = reinterpret_cast<CGLPixelFormatAttribute const*>(attribsPtr);
+    if (CGLError const error = CGLChoosePixelFormat(cglAttributes, &pixelFormat, &numPixelFormats); error != kCGLNoError)
     {
         return conf::exp::unexpected(conf::fmt::format("Failed to choose pixel format: {}", getErrorMessage(error)));
     }
@@ -125,7 +129,7 @@ auto initializeGlBinding() -> void
 
 } // namespace
 
-auto Context::create(WindowHandle const window, std::span<CGLPixelFormatAttribute const> const attributes, CGLContextObj const shareContext) -> Expected
+auto Context::create(WindowHandle const window, std::span<PixelFormatAttribute const> const attributes, CGLContextObj const shareContext) -> Expected
 {
     auto pixelFormatResult = choosePixelFormat(attributes);
     if (!pixelFormatResult)
@@ -182,7 +186,7 @@ auto Context::create(WindowHandle const window, std::span<CGLPixelFormatAttribut
     return Context(owningWindow, std::move(pixelFormat), std::move(glContext), std::move(nativeContext));
 }
 
-auto Context::create(std::span<CGLPixelFormatAttribute const> const attributes, CGLContextObj const shareContext) -> Expected
+auto Context::create(std::span<PixelFormatAttribute const> const attributes, CGLContextObj const shareContext) -> Expected
 {
     return create(nullptr, attributes, shareContext);
 }

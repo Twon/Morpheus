@@ -13,21 +13,21 @@ namespace morpheus::gfx::gl4::agl
 namespace
 {
 
-constexpr auto defaultCoreAttributes() -> std::array<CGLPixelFormatAttribute, 12>
+constexpr auto defaultCoreAttributes() -> std::array<Context::PixelFormatAttribute, 12>
 {
     return {
         kCGLPFAOpenGLProfile,
-        static_cast<CGLPixelFormatAttribute>(kCGLOGLPVersion_GL4_Core),
+        kCGLOGLPVersion_GL4_Core,
         kCGLPFAColorSize,
-        static_cast<CGLPixelFormatAttribute>(24),
+        24,
         kCGLPFAAlphaSize,
-        static_cast<CGLPixelFormatAttribute>(8),
+        8,
         kCGLPFADepthSize,
-        static_cast<CGLPixelFormatAttribute>(24),
+        24,
         kCGLPFAStencilSize,
-        static_cast<CGLPixelFormatAttribute>(8),
+        8,
         kCGLPFADoubleBuffer,
-        static_cast<CGLPixelFormatAttribute>(0),
+        0,
     };
 }
 
@@ -139,11 +139,11 @@ TEST_CASE("AGL Context switching, sharing, and lifecycle", "[morpheus.gfx.gl4.ag
 
     SECTION("Attribute list without trailing zero terminator is handled safely")
     {
-        std::array<CGLPixelFormatAttribute, 4> const unterminated{
+        std::array<Context::PixelFormatAttribute, 4> const unterminated{
             kCGLPFAOpenGLProfile,
-            static_cast<CGLPixelFormatAttribute>(kCGLOGLPVersion_GL4_Core),
+            kCGLOGLPVersion_GL4_Core,
             kCGLPFAColorSize,
-            static_cast<CGLPixelFormatAttribute>(24),
+            24,
         };
         auto context = Context::create(unterminated);
         REQUIRE(context);
@@ -152,13 +152,13 @@ TEST_CASE("AGL Context switching, sharing, and lifecycle", "[morpheus.gfx.gl4.ag
 
     SECTION("Invalid or empty attributes return an unexpected error")
     {
-        auto emptyResult = Context::create(std::span<CGLPixelFormatAttribute const>{});
+        auto emptyResult = Context::create(std::span<Context::PixelFormatAttribute const>{});
         REQUIRE_FALSE(emptyResult);
         REQUIRE_FALSE(emptyResult.error().empty());
 
-        std::array<CGLPixelFormatAttribute, 2> const invalidAttributes{
-            static_cast<CGLPixelFormatAttribute>(999999),
-            static_cast<CGLPixelFormatAttribute>(0),
+        std::array<Context::PixelFormatAttribute, 2> const invalidAttributes{
+            999999,
+            0,
         };
         auto invalidResult = Context::create(invalidAttributes);
         REQUIRE_FALSE(invalidResult);

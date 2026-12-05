@@ -8,6 +8,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <type_traits>
 
 namespace morpheus::gfx::gl4::agl
 {
@@ -26,19 +27,24 @@ public:
     /// Opaque Cocoa OpenGL context handle (NSOpenGLContext*).
     using NativeContextHandle = void*;
 
+    /// Underlying integer type for CGL pixel format attribute lists.
+    /// \note CGL pixel format lists mix CGLPixelFormatAttribute keys with integer and profile values
+    ///     (such as kCGLOGLPVersion_GL4_Core = 0x4100) that exceed the C++ enum value range of _CGLPixelFormatAttribute.
+    using PixelFormatAttribute = std::underlying_type_t<CGLPixelFormatAttribute>;
+
     /// Creates a new OpenGL context attached to a Cocoa window or view.
     /// \param window The Cocoa window (NSWindow*) or view (NSView*) handle to attach the context to, or nullptr for a headless context.
     /// \param attributes The CGL pixel format attribute list (null-termination is ensured automatically if omitted).
     /// \param shareContext Optional existing CGL context to share OpenGL resources with.
     /// \return Returns an expected containing the new OpenGL context or an error message.
     [[nodiscard]] static auto
-    create(WindowHandle const window, std::span<CGLPixelFormatAttribute const> const attributes, CGLContextObj const shareContext = nullptr) -> Expected;
+    create(WindowHandle const window, std::span<PixelFormatAttribute const> const attributes, CGLContextObj const shareContext = nullptr) -> Expected;
 
     /// Creates a new headless OpenGL context without an attached window.
     /// \param attributes The CGL pixel format attribute list (null-termination is ensured automatically if omitted).
     /// \param shareContext Optional existing CGL context to share OpenGL resources with.
     /// \return Returns an expected containing the new OpenGL context or an error message.
-    [[nodiscard]] static auto create(std::span<CGLPixelFormatAttribute const> const attributes, CGLContextObj const shareContext = nullptr) -> Expected;
+    [[nodiscard]] static auto create(std::span<PixelFormatAttribute const> const attributes, CGLContextObj const shareContext = nullptr) -> Expected;
 
     /// Context initialised from the current thread's global default OpenGL context (non-owning).
     Context();

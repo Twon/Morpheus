@@ -12,15 +12,15 @@ namespace morpheus::gfx::gl4::agl
 namespace
 {
 
-constexpr auto defaultWindowAttributes() -> std::array<CGLPixelFormatAttribute, 12>
+constexpr auto defaultWindowAttributes() -> std::array<Context::PixelFormatAttribute, 12>
 {
     return {
-        kCGLPFAOpenGLProfile, static_cast<CGLPixelFormatAttribute>(kCGLOGLPVersion_GL4_Core),
-        kCGLPFAColorSize,     static_cast<CGLPixelFormatAttribute>(24),
-        kCGLPFAAlphaSize,     static_cast<CGLPixelFormatAttribute>(8),
-        kCGLPFADepthSize,     static_cast<CGLPixelFormatAttribute>(24),
-        kCGLPFAStencilSize,   static_cast<CGLPixelFormatAttribute>(8),
-        kCGLPFADoubleBuffer,  static_cast<CGLPixelFormatAttribute>(0),
+        kCGLPFAOpenGLProfile, kCGLOGLPVersion_GL4_Core,
+        kCGLPFAColorSize,     24,
+        kCGLPFAAlphaSize,     8,
+        kCGLPFADepthSize,     24,
+        kCGLPFAStencilSize,   8,
+        kCGLPFADoubleBuffer,  0,
     };
 }
 
