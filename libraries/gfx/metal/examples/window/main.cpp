@@ -46,11 +46,19 @@ int main(int argc, char const* argv[])
                        configured->windowConfig.startY);
     std::cout.flush();
 
-    auto const visualisation = vis::Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, configured->windowConfig);
+    auto visualisation = vis::Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, configured->windowConfig);
 
     if (!visualisation)
     {
         conf::print::print("Failed to initialize visualisation: {}\n", visualisation.error());
         return 1;
     }
+
+    if (auto const layer = gfx::metal::RenderSystem::attachMetalLayer(visualisation->window()); !layer)
+    {
+        conf::print::print("Failed to initialize Metal layer: {}\n", layer.error());
+        return 1;
+    }
+
+    gfx::macos::RenderWindow::runEventLoop();
 }

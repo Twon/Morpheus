@@ -159,6 +159,34 @@ TEST_CASE("Test Visualisation template and window association", "[morpheus.vis.v
         STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::RenderSystemType, gfx::metal::RenderSystem>);
         STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::WindowType, gfx::metal::RenderSystem::Window>);
         STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::WindowType, gfx::macos::RenderWindow>);
+
+        gfx::WindowConfig hiddenConfig;
+        hiddenConfig.windowName = "Visualisation Metal Window";
+        hiddenConfig.width = 240u;
+        hiddenConfig.height = 160u;
+        hiddenConfig.visible = false;
+        hiddenConfig.fullScreen = false;
+
+        auto visResult = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, hiddenConfig);
+        REQUIRE(visResult);
+        REQUIRE(visResult->window().getHandle() != nullptr);
+        REQUIRE(visResult->window().width() == 240u);
+        REQUIRE(visResult->window().height() == 160u);
+        REQUIRE_FALSE(visResult->window().visible());
+
+        gfx::WindowConfig badMonitorConfig = hiddenConfig;
+        badMonitorConfig.monitor = gfx::Monitor{"NonExistentVisualisationDisplay", 0, 0, 800, 600, false};
+        auto failedVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, badMonitorConfig);
+        REQUIRE_FALSE(failedVis);
+#endif
+#if (MORPHEUS_RENDER_SYSTEM_VULKAN)
+        STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::vulkan::RenderSystem>::WindowType, gfx::os::RenderWindow>);
+    #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+        STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::vulkan::RenderSystem>::WindowType, gfx::macos::RenderWindow>);
+    #endif
+#endif
+#if (MORPHEUS_RENDER_SYSTEM_OPENGL4) && (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+        STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::gl4::RenderSystem<gfx::gl4::GL4Traits>>::WindowType, gfx::gl4::agl::RenderWindow>);
 #endif
     }
 }

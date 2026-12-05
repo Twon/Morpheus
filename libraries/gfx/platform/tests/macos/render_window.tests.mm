@@ -2,9 +2,11 @@
 #include <morpheus/gfx/platform/macos/render_window.hpp>
 
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/CAMetalLayer.h>
 
 #include <catch2/catch_all.hpp>
 
+#include <cmath>
 #include <future>
 #include <utility>
 
@@ -31,6 +33,11 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
         auto window = std::move(result.value());
         auto const originalHandle = window.getHandle();
         REQUIRE(originalHandle != nullptr);
+        REQUIRE(window.getViewHandle() != nullptr);
+        REQUIRE(window.getMetalLayer() == nullptr);
+        REQUIRE(window.backingScaleFactor() >= 1.0);
+        REQUIRE(window.drawableWidth() == static_cast<std::uint32_t>(std::round(320.0 * window.backingScaleFactor())));
+        REQUIRE(window.drawableHeight() == static_cast<std::uint32_t>(std::round(200.0 * window.backingScaleFactor())));
         REQUIRE(window.name() == "macOS Platform Window");
         REQUIRE(window.width() == 320u);
         REQUIRE(window.height() == 200u);
@@ -40,11 +47,27 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
 
         RenderWindow moved{std::move(window)};
         REQUIRE(moved.getHandle() == originalHandle);
+        REQUIRE(moved.getViewHandle() != nullptr);
         REQUIRE(window.getHandle() == nullptr);
+        REQUIRE(window.getViewHandle() == nullptr);
+        REQUIRE(window.getMetalLayer() == nullptr);
+        REQUIRE(window.drawableWidth() == 0u);
+        REQUIRE(window.drawableHeight() == 0u);
+        REQUIRE_FALSE(window.ensureMetalLayer());
         REQUIRE_FALSE(window.visible());
         REQUIRE_FALSE(window.hasFocus());
         window.show();
         window.resize();
+
+        auto metalLayerResult = moved.ensureMetalLayer();
+        REQUIRE(metalLayerResult);
+        REQUIRE(metalLayerResult.value() != nullptr);
+        REQUIRE(moved.getMetalLayer() == metalLayerResult.value());
+
+        // Calling ensureMetalLayer again reuses the existing CAMetalLayer idempotently
+        auto metalLayerAgain = moved.ensureMetalLayer();
+        REQUIRE(metalLayerAgain);
+        REQUIRE(metalLayerAgain.value() == metalLayerResult.value());
 
         @autoreleasepool
         {
@@ -53,6 +76,14 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
         moved.resize();
         REQUIRE(moved.width() == 480u);
         REQUIRE(moved.height() == 270u);
+
+        @autoreleasepool
+        {
+            auto* const layer = static_cast<CAMetalLayer*>(moved.getMetalLayer());
+            REQUIRE(layer != nil);
+            REQUIRE(static_cast<std::uint32_t>(std::round(layer.drawableSize.width)) == moved.drawableWidth());
+            REQUIRE(static_cast<std::uint32_t>(std::round(layer.drawableSize.height)) == moved.drawableHeight());
+        }
     }
 
     SECTION("Wraps external NSWindow and NSView handles safely")
@@ -87,8 +118,13 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
                 REQUIRE(wrappedView);
                 REQUIRE(wrappedView.value().width() == 80u);
                 REQUIRE(wrappedView.value().height() == 60u);
+                REQUIRE(wrappedView.value().getViewHandle() == static_cast<RenderWindow::ViewHandle>(nsView));
                 REQUIRE(wrappedView.value().visible());
                 REQUIRE_FALSE(wrappedView.value().hasFocus());
+
+                auto viewLayer = wrappedView.value().ensureMetalLayer();
+                REQUIRE(viewLayer);
+                REQUIRE(wrappedView.value().getMetalLayer() == viewLayer.value());
             }
             [nsView release];
         }
@@ -98,12 +134,14 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
     {
         auto nullResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nullptr));
         REQUIRE_FALSE(nullResult);
+        REQUIRE_FALSE(resolveViewHandle(nullptr));
 
         @autoreleasepool
         {
             NSObject* const obj = [[NSObject alloc] init];
             auto invalidObjResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(obj));
             REQUIRE_FALSE(invalidObjResult);
+            REQUIRE_FALSE(resolveViewHandle(static_cast<RenderWindow::WindowHandle>(obj)));
             [obj release];
         }
 

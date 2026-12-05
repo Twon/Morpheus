@@ -99,7 +99,12 @@ auto Visualisation<R>::create(RenderSystemType&& renderSystem, WindowType&& wind
 template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::create(RenderSystemType&& renderSystem, typename WindowType::Config const& config) -> conf::exp::expected<Visualisation<R>, std::string>
 {
-    return Visualisation<R>{std::move(renderSystem), WindowType{config}};
+    auto window = WindowType::create(config);
+    if (!window)
+    {
+        return conf::exp::unexpected(std::move(window).error());
+    }
+    return Visualisation<R>{std::move(renderSystem), std::move(window).value()};
 }
 
 } // namespace morpheus::vis
