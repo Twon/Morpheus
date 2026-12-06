@@ -77,17 +77,17 @@ auto createInstance(vk::raii::Context const& context, std::string_view const app
     vk::InstanceCreateFlags flags{};
     for (auto const& ext : context.enumerateInstanceExtensionProperties())
     {
-        if (std::strcmp(ext.extensionName.data(), VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
+        if (ext.extensionName.data() == std::string_view(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME))
         {
             extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
             flags |= vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR;
         }
-        else if (std::strcmp(ext.extensionName.data(), VK_KHR_SURFACE_EXTENSION_NAME) == 0)
+        else if (ext.extensionName.data() == std::string_view(VK_KHR_SURFACE_EXTENSION_NAME))
         {
             extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
         }
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-        else if (std::strcmp(ext.extensionName.data(), VK_EXT_METAL_SURFACE_EXTENSION_NAME) == 0)
+        else if (ext.extensionName.data() == std::string_view(VK_EXT_METAL_SURFACE_EXTENSION_NAME))
         {
             extensions.push_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
         }
