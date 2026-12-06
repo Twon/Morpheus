@@ -302,14 +302,24 @@ jobs:
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
           fi
+          # Suppress known one-time allocations and intentional process-lifetime caches inside third-party
+          # Linux graphics, software-rendering (Mesa Lavapipe/llvmpipe), X11, and dynamic loader libraries.
+          # These libraries intentionally retain global state (e.g. Vulkan ICD/loader tables, LLVM JIT/target
+          # singletons, X11/XCB caches, and dlopen metadata) until process exit, which otherwise trigger
+          # false-positive LeakSanitizer failures in ASan-instrumented test runs without masking Morpheus leaks.
           cat << 'EOF' > /tmp/lsan_gfx.supp
+          # Vulkan loader and Lavapipe ICD global state
           leak:libvulkan
+          # LLVM JIT/compiler caches used by Mesa Lavapipe and llvmpipe
           leak:libLLVM
+          # X11 / XCB client connection and extension caches
           leak:libX11
           leak:libxcb
+          # Mesa OpenGL / Gallium software rasteriser global state
           leak:libGL
           leak:libgallium
           leak:libmesa
+          # Dynamic loader metadata retained for Vulkan/Mesa ICD shared libraries loaded via dlopen
           leak:libdl
           EOF
           export LSAN_OPTIONS="suppressions=/tmp/lsan_gfx.supp"
