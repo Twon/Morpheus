@@ -19,21 +19,35 @@ RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr
     XStoreName(mDisplay.get(), mWindow.get(), config.windowName.c_str());
 }
 
+RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
+{
+    if (this != &rhs)
+    {
+        // Destroy the existing X11 window while its display connection is still open,
+        // then transfer the new display and window ownership.
+        mWindow.reset();
+        gfx::RenderWindow::operator=(std::move(rhs));
+        mDisplay = std::move(rhs.mDisplay);
+        mWindow = std::move(rhs.mWindow);
+    }
+    return *this;
+}
+
 conf::exp::expected<RenderWindow, std::string> RenderWindow::create(RenderWindow::Config const& config)
 {
-    auto const monitors = gfx::enumerateMonitors();
-    auto const targetMonitor = resolveMonitor(config.monitor, monitors);
-    if (config.monitor.has_value() && !targetMonitor.has_value())
-    {
-        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
-    }
-
-    Config resolvedConfig = config;
-    resolvedConfig.monitor = targetMonitor;
-
     return makeDisplay().and_then(
-        [&](DisplayPtr&& display)
+        [&](DisplayPtr&& display) -> conf::exp::expected<RenderWindow, std::string>
         {
+            auto const monitors = gfx::enumerateMonitors();
+            auto const targetMonitor = resolveMonitor(config.monitor, monitors);
+            if (config.monitor.has_value() && !targetMonitor.has_value())
+            {
+                return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+            }
+
+            Config resolvedConfig = config;
+            resolvedConfig.monitor = targetMonitor;
+
             return makeWindow(std::move(display), resolvedConfig)
                 .and_then(
                     [&](std::tuple<DisplayPtr, WindowPtr>&& resources) -> conf::exp::expected<RenderWindow, std::string>
@@ -46,7 +60,7 @@ conf::exp::expected<RenderWindow, std::string> RenderWindow::create(RenderWindow
 
 bool RenderWindow::visible() const noexcept
 {
-    if (!mDisplay || mWindow.get() == 0)
+    if (!hasValidNativeWindow())
     {
         return false;
     }
@@ -61,7 +75,7 @@ bool RenderWindow::visible() const noexcept
 
 bool RenderWindow::hasFocus() const noexcept
 {
-    if (!mDisplay || mWindow.get() == 0)
+    if (!hasValidNativeWindow())
     {
         return false;
     }
@@ -74,7 +88,7 @@ bool RenderWindow::hasFocus() const noexcept
 
 void RenderWindow::show()
 {
-    if (!mDisplay || mWindow.get() == 0)
+    if (!hasValidNativeWindow())
     {
         return;
     }
@@ -85,7 +99,7 @@ void RenderWindow::show()
 
 void RenderWindow::resize()
 {
-    if (!mDisplay || mWindow.get() == 0)
+    if (!hasValidNativeWindow())
     {
         return;
     }
@@ -105,7 +119,7 @@ void RenderWindow::resize()
 
 void RenderWindow::run()
 {
-    if (!mDisplay || mWindow.get() == 0)
+    if (!hasValidNativeWindow())
     {
         return;
     }

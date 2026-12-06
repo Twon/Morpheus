@@ -331,12 +331,15 @@ RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
 
 RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
 {
-    gfx::RenderWindow::operator=(std::move(rhs));
-    mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
-    mWindow = std::move(rhs.mWindow);
-    if (mWindow)
+    if (this != &rhs)
     {
-        SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+        gfx::RenderWindow::operator=(std::move(rhs));
+        mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
+        mWindow = std::move(rhs.mWindow);
+        if (mWindow)
+        {
+            SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+        }
     }
     return *this;
 }

@@ -313,7 +313,9 @@ jobs:
           leak:libdl
           EOF
           export LSAN_OPTIONS="suppressions=/tmp/lsan_gfx.supp"
-          xvfb-run -a -s "-screen 0 1920x1080x24" ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
+          # Pass -noreset so Xvfb does not reset the X server whenever the last client disconnects
+          # between short-lived CTest processes, which otherwise causes intermittent XOpenDisplay failures.
+          xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
 
       - name: Test (macOS)
         if: runner.os == 'macOS'

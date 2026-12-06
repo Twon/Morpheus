@@ -117,7 +117,9 @@ jobs:
           elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
             source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
           fi
-          xvfb-run -a -s "-screen 0 1920x1080x24" ctest --preset ${{ env.CONAN_BUILD_PRESET }} --rerun-failed --output-on-failure
+          # Pass -noreset so Xvfb does not reset the X server whenever the last client disconnects
+          # between short-lived CTest processes, which otherwise causes intermittent XOpenDisplay failures.
+          xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" ctest --preset ${{ env.CONAN_BUILD_PRESET }} --rerun-failed --output-on-failure
 
       - name: Generate Coverage Reports
         shell: bash

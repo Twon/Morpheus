@@ -26,6 +26,10 @@ TEST_CASE("Ensure move construction of a x11 render window", "[morpheus.gfx.x11.
     auto result = RenderWindow::create(config);
     if (std::getenv("DISPLAY") != nullptr)
     {
+        if (!result.has_value())
+        {
+            UNSCOPED_INFO("RenderWindow::create failed: " << result.error());
+        }
         REQUIRE(result.has_value());
     }
 
@@ -68,6 +72,21 @@ TEST_CASE("Ensure move construction of a x11 render window", "[morpheus.gfx.x11.
         REQUIRE(newWindow.width() == config.width);
         REQUIRE(newWindow.height() == config.height);
         REQUIRE(newWindow.colourDepth() == config.colourDepth);
+
+        auto& selfRef = newWindow;
+        newWindow = std::move(selfRef);
+        REQUIRE(newWindow.getHandle() == originalHandle);
+
+        auto secondResult = RenderWindow::create(config);
+        if (!secondResult.has_value())
+        {
+            UNSCOPED_INFO("Second RenderWindow::create failed: " << secondResult.error());
+        }
+        REQUIRE(secondResult.has_value());
+        auto const secondHandle = secondResult->getHandle();
+        newWindow = std::move(secondResult).value();
+        REQUIRE(newWindow.getHandle() == secondHandle);
+        REQUIRE(newWindow.getDisplay() != nullptr);
     }
 }
 
