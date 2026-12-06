@@ -1,3 +1,4 @@
+#include "morpheus/core/base/platform.hpp"
 #include "morpheus/gfx/vulkan/render_system.hpp"
 
 #include <vulkan/vulkan.h>
@@ -76,12 +77,31 @@ auto createInstance(vk::raii::Context const& context, std::string_view const app
     vk::InstanceCreateFlags flags{};
     for (auto const& ext : context.enumerateInstanceExtensionProperties())
     {
-        if (std::strcmp(ext.extensionName.data(), VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0)
+        if (ext.extensionName.data() == std::string_view(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME))
         {
             extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
             flags |= vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR;
-            break;
         }
+        else if (ext.extensionName.data() == std::string_view(VK_KHR_SURFACE_EXTENSION_NAME))
+        {
+            extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
+        }
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+        else if (ext.extensionName.data() == std::string_view("VK_EXT_metal_surface"))
+        {
+            extensions.push_back("VK_EXT_metal_surface");
+        }
+#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
+        else if (ext.extensionName.data() == std::string_view("VK_KHR_win32_surface"))
+        {
+            extensions.push_back("VK_KHR_win32_surface");
+        }
+#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+        else if (ext.extensionName.data() == std::string_view("VK_KHR_xlib_surface"))
+        {
+            extensions.push_back("VK_KHR_xlib_surface");
+        }
+#endif
     }
 
     vk::InstanceCreateInfo const instanceCreateInfo(flags, &applicationInfo, {}, extensions);
@@ -163,6 +183,11 @@ auto RenderSystem::create(Adapter const& adapter, std::string_view const appName
     {
         return conf::exp::unexpected(std::string(ex.what()));
     }
+}
+
+auto RenderSystem::createWindow(Window::Config const& config) const -> Window::Expected
+{
+    return Window::create(mInstance, config);
 }
 // LCOV_EXCL_STOP
 //---------------------------------------------------------------------------------------------------------------------

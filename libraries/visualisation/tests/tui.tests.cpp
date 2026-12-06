@@ -151,14 +151,68 @@ TEST_CASE("Test available rendering APIs query", "[morpheus.vis.render_system_fa
     }
 }
 
-TEST_CASE("Test Visualisation template and window association", "[morpheus.vis.visualisation]")
+namespace
 {
-    SECTION("Window type is deduced directly from RenderSystem::Window")
+
+template <typename T>
+concept ExposesRenderSystem = requires(T v) { v.renderSystem(); };
+
+template <typename T>
+concept ExposesWindow = requires(T v) { v.window(); };
+
+} // namespace
+
+TEST_CASE("Test Visualisation facade encapsulates render system and window creation", "[morpheus.vis.visualisation]")
+{
+    SECTION("Visualisation hides internal render system and window details")
     {
 #if (MORPHEUS_RENDER_SYSTEM_METAL)
-        STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::RenderSystemType, gfx::metal::RenderSystem>);
-        STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::WindowType, gfx::metal::RenderSystem::Window>);
-        STATIC_REQUIRE(std::is_same_v<Visualisation<gfx::metal::RenderSystem>::WindowType, gfx::macos::RenderWindow>);
+        STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::metal::RenderSystem>>);
+        STATIC_REQUIRE_FALSE(ExposesWindow<Visualisation<gfx::metal::RenderSystem>>);
+        STATIC_REQUIRE_FALSE(std::is_convertible_v<Visualisation<gfx::metal::RenderSystem>&&, Visualisation<gfx::metal::RenderSystem>>);
+
+        gfx::WindowConfig metalConfig;
+        metalConfig.windowName = "Visualisation Metal Window";
+        metalConfig.width = 240u;
+        metalConfig.height = 160u;
+        metalConfig.visible = false;
+        metalConfig.fullScreen = false;
+
+        auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
+        REQUIRE(metalVis.has_value());
+
+        gfx::WindowConfig badMonitorConfig = metalConfig;
+        badMonitorConfig.monitor = gfx::Monitor{"NonExistentVisualisationDisplay", 0, 0, 800, 600, false};
+        auto failedVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, badMonitorConfig);
+        REQUIRE_FALSE(failedVis.has_value());
+#endif
+#if (MORPHEUS_RENDER_SYSTEM_VULKAN)
+        STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::vulkan::RenderSystem>>);
+        STATIC_REQUIRE_FALSE(ExposesWindow<Visualisation<gfx::vulkan::RenderSystem>>);
+
+    #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+        if (auto const adapters = gfx::vulkan::RenderSystem::enumerateAdapters(); !adapters.empty())
+        {
+            // LCOV_EXCL_START
+            auto renderSystem = gfx::vulkan::RenderSystem::create(adapters.front());
+            REQUIRE(renderSystem.has_value());
+
+            gfx::WindowConfig vulkanConfig;
+            vulkanConfig.windowName = "Visualisation Vulkan Window";
+            vulkanConfig.width = 240u;
+            vulkanConfig.height = 160u;
+            vulkanConfig.visible = false;
+            vulkanConfig.fullScreen = false;
+
+            auto vulkanVis = Visualisation<gfx::vulkan::RenderSystem>::create(std::move(renderSystem).value(), vulkanConfig);
+            REQUIRE(vulkanVis.has_value());
+            // LCOV_EXCL_STOP
+        }
+    #endif
+#endif
+#if (MORPHEUS_RENDER_SYSTEM_OPENGL4)
+        STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::gl4::RenderSystem<gfx::gl4::GL4Traits>>>);
+        STATIC_REQUIRE_FALSE(ExposesWindow<Visualisation<gfx::gl4::RenderSystem<gfx::gl4::GL4Traits>>>);
 #endif
     }
 }

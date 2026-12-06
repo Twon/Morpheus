@@ -1,4 +1,5 @@
 #include "morpheus/core/conformance/ranges.hpp"
+#include "morpheus/core/conformance/ranges_to.hpp"
 #include "morpheus/gfx/vulkan/adapter.hpp"
 
 #include <algorithm>
@@ -120,11 +121,8 @@ auto Adapter::getVideoModes(Monitor const& monitor) const -> VideoModeList
 // Requires a live Vulkan instance.
 auto enumerateAdapters(vk::raii::Instance const& instance) -> AdapterList
 {
-    AdapterList adapters;
-    for (auto const& physicalDevice : instance.enumeratePhysicalDevices())
-    {
-        adapters.emplace_back(physicalDevice);
-    }
+    AdapterList adapters = instance.enumeratePhysicalDevices() | std::views::transform([](auto const& physicalDevice) { return Adapter(physicalDevice); }) |
+                           conf::ranges_to::to<AdapterList>();
     return adapters;
 }
 // LCOV_EXCL_STOP

@@ -65,6 +65,8 @@ TEST_CASE("AGL RenderWindow satisfies concepts and type traits", "[morpheus.gfx.
     STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<RenderWindow>);
     STATIC_REQUIRE(std::is_nothrow_move_constructible_v<RenderWindow>);
     STATIC_REQUIRE(std::is_nothrow_move_assignable_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_convertible_v<RenderWindow&&, RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_convertible_v<gfx::macos::RenderWindow&&, gfx::macos::RenderWindow>);
 }
 
 TEST_CASE("AGL pixel format attribute builder maps WindowConfig and PixelFormatOptions", "[morpheus.gfx.gl4.agl.render_window.pixel_format]")
@@ -155,6 +157,9 @@ TEST_CASE("Create and operate an AGL RenderWindow", "[morpheus.gfx.gl4.agl.rende
         REQUIRE_FALSE(window.fullScreen());
         REQUIRE_FALSE(window.visible());
         REQUIRE(window.getHandle() != nullptr);
+        REQUIRE(window.backingScaleFactor() >= 1.0);
+        REQUIRE(window.drawableWidth() >= window.width());
+        REQUIRE(window.drawableHeight() >= window.height());
         REQUIRE(window.context().getGL() != nullptr);
         REQUIRE(window.context().getPixelFormat() != nullptr);
         REQUIRE(window.context().getNativeContext() != nullptr);

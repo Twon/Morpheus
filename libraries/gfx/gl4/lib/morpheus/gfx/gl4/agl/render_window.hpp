@@ -14,6 +14,9 @@ namespace morpheus::gfx::gl4::agl
 
 /// \class RenderWindow
 ///     A specialisation of the render window for the Apple macOS platform combining a Cocoa window with an AGL OpenGL context.
+/// \par Moved-from state
+///     A moved-from RenderWindow transfers ownership of both its underlying macOS platform window and AGL OpenGL
+///     context, remaining in a safe empty state where member functions no-op or return neutral defaults.
 class RenderWindow
 {
 public:
@@ -21,10 +24,10 @@ public:
     using Config = gfx::macos::RenderWindow::Config;
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
-    RenderWindow(RenderWindow const&) = delete;
+    explicit RenderWindow(RenderWindow const&) = delete;
     auto operator=(RenderWindow const&) -> RenderWindow& = delete;
 
-    RenderWindow(RenderWindow&&) noexcept = default;
+    explicit RenderWindow(RenderWindow&&) noexcept = default;
     auto operator=(RenderWindow&& rhs) noexcept -> RenderWindow&;
 
     ~RenderWindow() = default;
@@ -108,11 +111,23 @@ public:
     /// Queries whether the window currently has input focus.
     [[nodiscard]] auto hasFocus() const -> bool { return mWindow.hasFocus(); }
 
+    /// \copydoc gfx::macos::RenderWindow::backingScaleFactor()
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double { return mWindow.backingScaleFactor(); }
+
+    /// \copydoc gfx::macos::RenderWindow::drawableWidth()
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t { return mWindow.drawableWidth(); }
+
+    /// \copydoc gfx::macos::RenderWindow::drawableHeight()
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t { return mWindow.drawableHeight(); }
+
     /// Brings the window to the front and makes it visible.
     auto show() -> void { mWindow.show(); }
 
     /// Synchronises stored dimensions with the underlying Cocoa window/view and updates the OpenGL drawable.
     auto resize() -> void;
+
+    /// Runs the macOS Cocoa application event loop for interactive rendering.
+    auto run() -> void { mWindow.run(); }
 
     /// Swaps the front and back buffers of the attached OpenGL drawable.
     auto swapBuffers() -> void;
@@ -139,7 +154,7 @@ public:
     [[nodiscard]] auto context() const noexcept -> Context const& { return mContext; }
 
 private:
-    explicit RenderWindow(gfx::macos::RenderWindow window, Context context) noexcept;
+    explicit RenderWindow(gfx::macos::RenderWindow&& window, Context&& context) noexcept;
 
     gfx::macos::RenderWindow mWindow;
     Context mContext;

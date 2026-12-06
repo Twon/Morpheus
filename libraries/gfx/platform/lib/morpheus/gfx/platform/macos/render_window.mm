@@ -1,10 +1,9 @@
-#include <morpheus/core/base/exceptions.hpp>
 #include <morpheus/gfx/platform/macos/application_delegate.h>
 #include <morpheus/gfx/platform/macos/detail/monitor.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
-#include <morpheus/gfx/platform/macos/window_delegate.h>
 
-#import "Cocoa/Cocoa.h"
+#import <Cocoa/Cocoa.h>
+#import <QuartzCore/CAMetalLayer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -25,6 +24,16 @@ namespace
     }
     auto const maxVal = static_cast<CGFloat>(std::numeric_limits<std::uint16_t>::max());
     return static_cast<std::uint16_t>(std::min(std::round(value), maxVal));
+}
+
+[[nodiscard]] auto clampToUint32(double const value) noexcept -> std::uint32_t
+{
+    if (value <= 0.0)
+    {
+        return 0u;
+    }
+    auto const maxVal = static_cast<double>(std::numeric_limits<std::uint32_t>::max());
+    return static_cast<std::uint32_t>(std::min(std::round(value), maxVal));
 }
 
 [[nodiscard]] auto findTargetScreen(std::optional<Monitor> const& requestedMonitor) -> NSScreen*
@@ -113,7 +122,116 @@ namespace
     return roundedRate == 0u ? static_cast<std::uint16_t>(60u) : roundedRate;
 }
 
+[[nodiscard]] auto hostWindowFromHandle(RenderWindow::WindowHandle const handle) noexcept -> NSWindow*
+{
+    if (handle == nullptr)
+    {
+        return nil;
+    }
+
+    id const nsHandle = static_cast<id>(handle);
+    if ([nsHandle isKindOfClass:[NSWindow class]])
+    {
+        return static_cast<NSWindow*>(nsHandle);
+    }
+    if ([nsHandle isKindOfClass:[NSView class]])
+    {
+        return [static_cast<NSView*>(nsHandle) window];
+    }
+    return nil;
+}
+
+[[nodiscard]] auto viewFromHandle(RenderWindow::WindowHandle const handle) noexcept -> NSView*
+{
+    if (handle == nullptr)
+    {
+        return nil;
+    }
+
+    id const nsHandle = static_cast<id>(handle);
+    if ([nsHandle isKindOfClass:[NSWindow class]])
+    {
+        return [static_cast<NSWindow*>(nsHandle) contentView];
+    }
+    if ([nsHandle isKindOfClass:[NSView class]])
+    {
+        return static_cast<NSView*>(nsHandle);
+    }
+    return nil;
+}
+
+[[nodiscard]] auto backingScaleFactorForHandle(RenderWindow::WindowHandle const handle) noexcept -> double
+{
+    if (NSWindow* const window = hostWindowFromHandle(handle); window != nil)
+    {
+        if (CGFloat const scale = [window backingScaleFactor]; scale > 0.0)
+        {
+            return static_cast<double>(scale);
+        }
+        if (NSScreen* const screen = [window screen]; screen != nil)
+        {
+            if (CGFloat const screenScale = [screen backingScaleFactor]; screenScale > 0.0)
+            {
+                return static_cast<double>(screenScale);
+            }
+        }
+    }
+
+    if (NSScreen* const mainScreen = [NSScreen mainScreen]; mainScreen != nil)
+    {
+        if (CGFloat const scale = [mainScreen backingScaleFactor]; scale > 0.0)
+        {
+            return static_cast<double>(scale);
+        }
+    }
+
+    return 1.0;
+}
+
+void syncMetalLayer(NSView* const view, CAMetalLayer* const layer, double const scale) noexcept
+{
+    if (view == nil || layer == nil)
+    {
+        return;
+    }
+
+    double const effectiveScale = scale > 0.0 ? scale : 1.0;
+    [layer setContentsScale:static_cast<CGFloat>(effectiveScale)];
+
+    NSRect const bounds = [view bounds];
+    CGFloat const drawableWidth = std::max<CGFloat>(0.0, std::round(bounds.size.width * static_cast<CGFloat>(effectiveScale)));
+    CGFloat const drawableHeight = std::max<CGFloat>(0.0, std::round(bounds.size.height * static_cast<CGFloat>(effectiveScale)));
+    [layer setDrawableSize:CGSizeMake(drawableWidth, drawableHeight)];
+}
+
 } // namespace
+
+auto resolveViewHandle(RenderWindow::WindowHandle const handle) -> conf::exp::expected<RenderWindow::ViewHandle, std::string>
+{
+    if (handle == nullptr)
+    {
+        return conf::exp::unexpected(std::string{"Cocoa window handle is null"});
+    }
+
+    @autoreleasepool
+    {
+        id const nsHandle = static_cast<id>(handle);
+        if ([nsHandle isKindOfClass:[NSWindow class]])
+        {
+            NSView* const contentView = [static_cast<NSWindow*>(nsHandle) contentView];
+            if (contentView == nil)
+            {
+                return conf::exp::unexpected(std::string{"Cocoa window has no content view"});
+            }
+            return static_cast<RenderWindow::ViewHandle>(contentView);
+        }
+        if ([nsHandle isKindOfClass:[NSView class]])
+        {
+            return static_cast<RenderWindow::ViewHandle>(nsHandle);
+        }
+        return conf::exp::unexpected(std::string{"Cocoa window handle must be an NSWindow or NSView"});
+    }
+}
 
 RenderWindow::RenderWindow(Config const& config, WindowHandle const handle, bool const ownsHandle, std::optional<Monitor> monitor,
                            std::uint16_t const refreshRate) noexcept
@@ -188,160 +306,84 @@ auto RenderWindow::create(Config const& config) -> Expected
         resolvedConfig.width = clampToUint16(static_cast<CGFloat>(contentRect.width));
         resolvedConfig.height = clampToUint16(static_cast<CGFloat>(contentRect.height));
 
-        return RenderWindow(resolvedConfig, static_cast<WindowHandle>(nsWindow), true, std::move(resolvedMonitor), refreshRate);
+        return Expected(RenderWindow(resolvedConfig, static_cast<WindowHandle>(nsWindow), true, std::move(resolvedMonitor), refreshRate));
     }
 }
 
 auto RenderWindow::create(WindowHandle const window, Config const& config) -> Expected
 {
-    if (window == nullptr)
+    auto viewResult = resolveViewHandle(window);
+    if (!viewResult)
     {
-        return conf::exp::unexpected(std::string{"Failed to wrap Cocoa window handle: handle is null"});
+        return conf::exp::unexpected("Failed to wrap Cocoa window handle: " + std::move(viewResult).error());
     }
 
     @autoreleasepool
     {
-        id const nsHandle = static_cast<id>(window);
+        auto* const nsView = static_cast<NSView*>(viewResult.value());
         Config resolvedConfig = config;
-        NSScreen* screen = nil;
 
-        if ([nsHandle isKindOfClass:[NSWindow class]])
+        NSRect const bounds = [nsView bounds];
+        if (bounds.size.width > 0.0 && bounds.size.height > 0.0)
         {
-            auto* const nsWindow = static_cast<NSWindow*>(nsHandle);
-            NSView* const contentView = [nsWindow contentView];
-            NSRect const bounds = contentView != nil ? [contentView bounds] : [nsWindow contentRectForFrameRect:[nsWindow frame]];
-            if (bounds.size.width > 0.0 && bounds.size.height > 0.0)
-            {
-                resolvedConfig.width = clampToUint16(bounds.size.width);
-                resolvedConfig.height = clampToUint16(bounds.size.height);
-            }
-            NSString* const title = [nsWindow title];
+            resolvedConfig.width = clampToUint16(bounds.size.width);
+            resolvedConfig.height = clampToUint16(bounds.size.height);
+        }
+
+        NSWindow* const hostWindow = hostWindowFromHandle(window);
+        if (hostWindow != nil)
+        {
+            NSString* const title = [hostWindow title];
             if (title != nil && [title length] > 0)
             {
                 resolvedConfig.windowName = [title UTF8String];
             }
-            screen = [nsWindow screen];
-            if (screen == nil)
-            {
-                screen = findTargetScreen(std::nullopt);
-            }
         }
-        else if ([nsHandle isKindOfClass:[NSView class]])
+
+        NSScreen* screen = hostWindow != nil ? [hostWindow screen] : nil;
+        if (screen == nil)
         {
-            auto* const nsView = static_cast<NSView*>(nsHandle);
-            NSRect const bounds = [nsView bounds];
-            if (bounds.size.width > 0.0 && bounds.size.height > 0.0)
-            {
-                resolvedConfig.width = clampToUint16(bounds.size.width);
-                resolvedConfig.height = clampToUint16(bounds.size.height);
-            }
-            NSWindow* const hostWindow = [nsView window];
-            screen = hostWindow != nil ? [hostWindow screen] : findTargetScreen(std::nullopt);
-        }
-        else
-        {
-            return conf::exp::unexpected(std::string{"Failed to wrap Cocoa window handle: handle must be an NSWindow or NSView"});
+            screen = findTargetScreen(std::nullopt);
         }
 
         auto resolvedMonitor = monitorFromScreen(screen);
         std::uint16_t const refreshRate = refreshRateFromScreen(screen);
-        return RenderWindow(resolvedConfig, window, false, std::move(resolvedMonitor), refreshRate);
+        return Expected(RenderWindow(resolvedConfig, window, false, std::move(resolvedMonitor), refreshRate));
     }
 }
 
-RenderWindow::RenderWindow(Config const& config)
-    : gfx::RenderWindow(config)
-    , mOwnsHandle(true)
+// LCOV_EXCL_START
+void RenderWindow::runEventLoop()
 {
     @autoreleasepool
     {
-
         if ([NSThread currentThread] != [NSThread mainThread])
         {
-            // See
-            // https://lists.apple.com/archives/cocoa-dev/2011/Feb/msg00460.html
-            throwRuntimeException("Cannot create a window from a worker "
-                                  "thread. (OS X limitation)");
+            return;
         }
 
         [NSApplication sharedApplication];
 
-        NSScreen* targetScreen = findTargetScreen(config.monitor);
-        if (config.monitor.has_value() && targetScreen == nil)
+        ApplicationDelegate* createdDelegate = nil;
+        if ([NSApp delegate] == nil)
         {
-            throwRuntimeException("Requested monitor '" + config.monitor->name() + "' was not found");
+            createdDelegate = [[ApplicationDelegate alloc] init];
+            [NSApp setDelegate:createdDelegate];
         }
 
-        if (auto resolvedMonitor = monitorFromScreen(targetScreen))
-        {
-            mMonitor = std::move(resolvedMonitor);
-        }
-        mRefreshRate = refreshRateFromScreen(targetScreen);
-
-        NSString* title = [NSString stringWithUTF8String:config.windowName.c_str()];
-
-        NSRect const rawScreenFrame = targetScreen != nil ? [targetScreen frame] : NSZeroRect;
-        detail::DisplayRect const screenFrame{
-            static_cast<double>(rawScreenFrame.origin.x),
-            static_cast<double>(rawScreenFrame.origin.y),
-            static_cast<double>(rawScreenFrame.size.width),
-            static_cast<double>(rawScreenFrame.size.height),
-        };
-        detail::DisplayRect const contentRect = detail::calculateCocoaContentRect(config, screenFrame);
-        NSRect const frame = NSMakeRect(contentRect.x, contentRect.y, contentRect.width, contentRect.height);
-        NSUInteger styleMask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable;
-        mHandle = [[NSWindow alloc] initWithContentRect:frame styleMask:styleMask backing:NSBackingStoreBuffered defer:NO screen:targetScreen];
-        [(NSWindow*)mHandle setReleasedWhenClosed:NO];
-        [(NSWindow*)mHandle setTitle:title];
-
-        if (config.fullScreen)
-        {
-            [(NSWindow*)mHandle toggleFullScreen:nil];
-        }
-
-        if (config.visible)
-        {
-            [(NSWindow*)mHandle makeKeyAndOrderFront:nil];
-        }
-
-        [NSApp setDelegate:[ApplicationDelegate alloc]];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         [NSApp activateIgnoringOtherApps:YES];
-
-        [(NSWindow*)mHandle setBackgroundColor:[NSColor blackColor]];
-        // [window setIsVisible:YES];
-        // [window makeKeyAndOrderFront:windoAw];
-        [[NSApplication sharedApplication] finishLaunching];
+        [NSApp finishLaunching];
         [NSApp run];
-        //[(NSWindow *)mHandle setDelegate: [WindowDelegate alloc]];
-    }
-}
 
-RenderWindow::RenderWindow(WindowHandle const window)
-    : mHandle(window)
-    , mOwnsHandle(false)
-{
-    if (mHandle == nullptr)
-    {
-        return;
-    }
-
-    @autoreleasepool
-    {
-        id const nsHandle = static_cast<id>(mHandle);
-        if ([nsHandle isKindOfClass:[NSWindow class]])
+        if (createdDelegate != nil)
         {
-            [(NSWindow*)window setDelegate:[WindowDelegate alloc]];
-            // We have a window.
-            // m_delegate = [[SFWindowController alloc] initWithWindow:nsHandle];
-        }
-        else if ([nsHandle isKindOfClass:[NSView class]])
-        {
-            // We have a window.
-            // m_delegate = [[SFWindowController alloc] initWithWindow:nsHandle];
+            [NSApp setDelegate:nil];
+            [createdDelegate release];
         }
     }
 }
+// LCOV_EXCL_STOP
 
 RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     : gfx::RenderWindow(std::move(rhs))
@@ -414,16 +456,7 @@ bool RenderWindow::hasFocus() const
 
     @autoreleasepool
     {
-        id const nsHandle = static_cast<id>(mHandle);
-        NSWindow* window = nil;
-        if ([nsHandle isKindOfClass:[NSWindow class]])
-        {
-            window = static_cast<NSWindow*>(nsHandle);
-        }
-        else if ([nsHandle isKindOfClass:[NSView class]])
-        {
-            window = [static_cast<NSView*>(nsHandle) window];
-        }
+        NSWindow* const window = hostWindowFromHandle(mHandle);
         if (window == nil)
         {
             return false;
@@ -431,6 +464,32 @@ bool RenderWindow::hasFocus() const
 
         return [window isKeyWindow] || [window isMainWindow];
     }
+}
+
+auto RenderWindow::backingScaleFactor() const noexcept -> double
+{
+    @autoreleasepool
+    {
+        return backingScaleFactorForHandle(mHandle);
+    }
+}
+
+auto RenderWindow::drawableWidth() const noexcept -> std::uint32_t
+{
+    if (mHandle == nullptr)
+    {
+        return 0u;
+    }
+    return clampToUint32(static_cast<double>(width()) * backingScaleFactor());
+}
+
+auto RenderWindow::drawableHeight() const noexcept -> std::uint32_t
+{
+    if (mHandle == nullptr)
+    {
+        return 0u;
+    }
+    return clampToUint32(static_cast<double>(height()) * backingScaleFactor());
 }
 
 void RenderWindow::show()
@@ -468,12 +527,12 @@ void RenderWindow::resize()
 
     @autoreleasepool
     {
+        NSView* const view = viewFromHandle(mHandle);
         id const nsHandle = static_cast<id>(mHandle);
         if ([nsHandle isKindOfClass:[NSWindow class]])
         {
             auto* const nsWindow = static_cast<NSWindow*>(nsHandle);
-            NSView* const contentView = [nsWindow contentView];
-            NSRect const bounds = contentView != nil ? [contentView bounds] : [nsWindow contentRectForFrameRect:[nsWindow frame]];
+            NSRect const bounds = view != nil ? [view bounds] : [nsWindow contentRectForFrameRect:[nsWindow frame]];
             mWidth = clampToUint16(bounds.size.width);
             mHeight = clampToUint16(bounds.size.height);
 
@@ -492,13 +551,85 @@ void RenderWindow::resize()
                 mRefreshRate = refreshRateFromScreen(screen);
             }
         }
-        else if ([nsHandle isKindOfClass:[NSView class]])
+        else if (view != nil)
         {
-            auto* const nsView = static_cast<NSView*>(nsHandle);
-            NSRect const bounds = [nsView bounds];
+            NSRect const bounds = [view bounds];
             mWidth = clampToUint16(bounds.size.width);
             mHeight = clampToUint16(bounds.size.height);
         }
+
+        if (view != nil)
+        {
+            CALayer* const layer = [view layer];
+            if (layer != nil && [layer isKindOfClass:[CAMetalLayer class]])
+            {
+                syncMetalLayer(view, static_cast<CAMetalLayer*>(layer), backingScaleFactorForHandle(mHandle));
+            }
+        }
+    }
+}
+
+auto RenderWindow::getViewHandle() const noexcept -> ViewHandle
+{
+    @autoreleasepool
+    {
+        return static_cast<ViewHandle>(viewFromHandle(mHandle));
+    }
+}
+
+auto RenderWindow::ensureMetalLayer() -> conf::exp::expected<MetalLayerHandle, std::string>
+{
+    auto viewResult = resolveViewHandle(mHandle);
+    if (!viewResult)
+    {
+        return conf::exp::unexpected("Failed to configure CAMetalLayer: " + std::move(viewResult).error());
+    }
+
+    @autoreleasepool
+    {
+        auto* const view = static_cast<NSView*>(viewResult.value());
+        CALayer* const existingLayer = [view layer];
+        CAMetalLayer* metalLayer = nil;
+        if (existingLayer != nil && [existingLayer isKindOfClass:[CAMetalLayer class]])
+        {
+            metalLayer = static_cast<CAMetalLayer*>(existingLayer);
+        }
+        else
+        {
+            metalLayer = [CAMetalLayer layer];
+            if (metalLayer == nil)
+            {
+                return conf::exp::unexpected(std::string{"Failed to allocate QuartzCore CAMetalLayer"});
+            }
+            [view setLayer:metalLayer];
+        }
+
+        [view setWantsLayer:YES];
+        syncMetalLayer(view, metalLayer, backingScaleFactorForHandle(mHandle));
+        return static_cast<MetalLayerHandle>(metalLayer);
+    }
+}
+
+auto RenderWindow::getMetalLayer() const noexcept -> MetalLayerHandle
+{
+    if (mHandle == nullptr)
+    {
+        return nullptr;
+    }
+
+    @autoreleasepool
+    {
+        NSView* const view = viewFromHandle(mHandle);
+        if (view == nil)
+        {
+            return nullptr;
+        }
+        CALayer* const layer = [view layer];
+        if (layer != nil && [layer isKindOfClass:[CAMetalLayer class]])
+        {
+            return static_cast<MetalLayerHandle>(layer);
+        }
+        return nullptr;
     }
 }
 

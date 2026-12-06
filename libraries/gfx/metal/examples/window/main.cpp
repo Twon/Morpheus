@@ -1,7 +1,7 @@
 #include <morpheus/application/po/options.hpp>
 #include <morpheus/core/conformance/print.hpp>
 #include <morpheus/gfx/metal/render_system.hpp>
-#include <morpheus/gfx/platform/macos/monitor.hpp>
+#include <morpheus/gfx/platform/monitor.hpp>
 #include <morpheus/vis/tui.hpp>
 #include <morpheus/vis/visualisation.hpp>
 
@@ -9,7 +9,6 @@
 
 using namespace morpheus;
 using namespace morpheus::application::po;
-using namespace morpheus::gfx::macos;
 
 int main(int argc, char const* argv[])
 {
@@ -27,9 +26,9 @@ int main(int argc, char const* argv[])
         return 0;
     }
 
-    for (auto const& monitors : enumerateMonitors())
+    for (auto const& monitor : gfx::enumerateMonitors())
     {
-        conf::print::print("Monitor: {}\n", monitors);
+        conf::print::print("Monitor: {}\n", monitor);
         std::cout.flush(); // Ensure it's not buffered
     }
 
@@ -46,11 +45,13 @@ int main(int argc, char const* argv[])
                        configured->windowConfig.startY);
     std::cout.flush();
 
-    auto const visualisation = vis::Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, configured->windowConfig);
+    auto visualisation = vis::Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, configured->windowConfig);
 
     if (!visualisation)
     {
         conf::print::print("Failed to initialize visualisation: {}\n", visualisation.error());
         return 1;
     }
+
+    visualisation->run();
 }

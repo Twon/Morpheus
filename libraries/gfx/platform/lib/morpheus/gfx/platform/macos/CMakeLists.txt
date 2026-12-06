@@ -19,4 +19,5 @@ target_link_libraries(MorpheusGfxPlatform
     PUBLIC
         "-framework Foundation"
         "-framework Cocoa"
+        "-framework QuartzCore"
 )

@@ -54,7 +54,13 @@ if(APPLE)
                 "$<LIST:TRANSFORM,$<LIST:FILTER,${_moltenvk_lib_dirs},INCLUDE,.+>,PREPEND,-Wl$<COMMA>-rpath$<COMMA>>"
         )
     endif()
-endif(APPLE)
+elseif(UNIX)
+    find_package(X11 REQUIRED)
+    target_include_directories(MorpheusGfxVulkan
+        PRIVATE
+            ${X11_INCLUDE_DIR}
+    )
+endif()
 
 set_target_properties(MorpheusGfxVulkan
     PROPERTIES

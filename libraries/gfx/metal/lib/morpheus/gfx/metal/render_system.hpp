@@ -1,7 +1,7 @@
 #pragma once
 
 #include <morpheus/gfx/metal/adapter.hpp>
-#include <morpheus/gfx/platform/macos/render_window.hpp>
+#include <morpheus/gfx/metal/render_window.hpp>
 
 #include <string_view>
 
@@ -13,7 +13,8 @@ namespace morpheus::gfx::metal
 class RenderSystem
 {
 public:
-    using Window = macos::RenderWindow; ///< Associated platform render window type.
+    using Window = metal::RenderWindow; ///< Associated Metal render window type.
+    using RenderWindow = Window;        ///< Alias for the associated Metal render window type.
     using Adapter = metal::Adapter;     ///< Associated graphics hardware adapter type.
 
     /// Default constructor.
@@ -33,6 +34,13 @@ public:
 
     /// Enumerate available Metal adapters before constructing a RenderSystem.
     [[nodiscard]] static auto enumerateAdapters() -> AdapterList { return metal::enumerateAdapters(); }
+
+    /// Creates a Metal render window backed by the common macOS platform window.
+    /// \param[in] config
+    ///     The settings to configure the window with.
+    /// \return
+    ///     An expected containing the newly created Metal render window, or an error message if creation failed.
+    [[nodiscard]] auto createWindow(Window::Config const& config = {}) const -> Window::Expected;
 
 private:
     class Implementation;

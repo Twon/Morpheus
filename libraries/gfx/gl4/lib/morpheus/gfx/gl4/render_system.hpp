@@ -39,6 +39,14 @@ public:
 
     [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
 
+    /// Creates an OpenGL 4 render window backed by the platform OS window and OpenGL context.
+    template <typename W = RenderWindow>
+    requires requires(typename W::Config const& cfg) { W::create(cfg); }
+    [[nodiscard]] auto createWindow(typename W::Config const& config = {}) const
+    {
+        return W::create(config);
+    }
+
 private:
 };
 

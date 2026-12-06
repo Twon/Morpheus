@@ -26,7 +26,7 @@ namespace detail
 ///     A functor to close an X11 display.
 struct XCloseDisplayDispatch
 {
-    void operator()(Display* display);
+    void operator()(Display* display) noexcept;
 };
 
 /// \struct XDestroyWindowDispatch
@@ -37,7 +37,7 @@ struct XDestroyWindowDispatch
 
     using pointer = Window;
 
-    void operator()(pointer window);
+    void operator()(pointer window) noexcept;
 
 private:
     Display* mDisplay = nullptr;
@@ -47,7 +47,7 @@ struct XDestroyScreenResource
 {
     using pointer = ScreenResources*;
 
-    void operator()(pointer screenResource);
+    void operator()(pointer screenResource) noexcept;
 };
 
 } // namespace detail

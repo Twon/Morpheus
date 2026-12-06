@@ -1,9 +1,9 @@
 #pragma once
 
 #include <morpheus/core/conformance/expected.hpp>
-#include <morpheus/gfx/platform/os.hpp>
 #include <morpheus/gfx/platform/render_system.hpp>
 #include <morpheus/gfx/vulkan/adapter.hpp>
+#include <morpheus/gfx/vulkan/render_window.hpp>
 #include <morpheus/gfx/vulkan/version.hpp>
 
 #include <vulkan/vulkan.hpp>
@@ -23,7 +23,8 @@ namespace morpheus::gfx::vulkan
 class RenderSystem : public gfx::RenderSystem
 {
 public:
-    using Window = gfx::os::RenderWindow;
+    using Window = vulkan::RenderWindow;
+    using RenderWindow = Window;
     using Adapter = vulkan::Adapter;
 
     RenderSystem(std::string_view appName, std::string_view engineName);
@@ -54,6 +55,13 @@ public:
     [[nodiscard]] auto adapters() const noexcept -> AdapterList const& { return mAdapters; } // LCOV_EXCL_LINE
 
     [[nodiscard]] auto selectedAdapter() const noexcept -> std::optional<Adapter> const& { return mSelectedAdapter; } // LCOV_EXCL_LINE
+
+    /// Creates a Vulkan render window backed by the platform OS window and an internal Vulkan presentation surface.
+    /// \param[in] config
+    ///     The settings to configure the window with.
+    /// \return
+    ///     An expected containing the newly created Vulkan render window, or an error message on failure.
+    [[nodiscard]] auto createWindow(Window::Config const& config = {}) const -> Window::Expected;
 
 private:
     RenderSystem(std::string_view appName, std::string_view engineName, std::optional<Adapter> const& requestedAdapter);

@@ -1,4 +1,6 @@
+#include <morpheus/core/base/platform.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
+#include <morpheus/gfx/platform/concepts/render_window.hpp>
 #include <morpheus/gfx/vulkan/render_system.hpp>
 
 #include <catch2/catch_all.hpp>
@@ -6,7 +8,10 @@
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
+#include <concepts>
 #include <iostream>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace morpheus::gfx::vulkan
@@ -15,8 +20,19 @@ namespace morpheus::gfx::vulkan
 TEST_CASE("Verify the Graphics API and concepts", "[morpheus.gfx.vulkan.render_system.api]")
 {
     STATIC_REQUIRE(gfx::concepts::RenderSystem<RenderSystem>);
+    STATIC_REQUIRE(gfx::concepts::RenderWindow<RenderWindow>);
+    STATIC_REQUIRE(gfx::concepts::RenderWindow<RenderSystem::Window>);
+    STATIC_REQUIRE(gfx::concepts::RenderWindow<RenderSystem::RenderWindow>);
+    STATIC_REQUIRE(std::same_as<RenderSystem::Window, RenderWindow>);
+    STATIC_REQUIRE(std::same_as<RenderSystem::RenderWindow, RenderWindow>);
     STATIC_REQUIRE(RenderSystem::getGraphicsApi() == "Vulkan");
     STATIC_REQUIRE(!RenderSystem::getGraphicsApiDescription().empty());
+
+    STATIC_REQUIRE_FALSE(std::copy_constructible<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<RenderWindow>);
+    STATIC_REQUIRE(std::is_nothrow_move_constructible_v<RenderWindow>);
+    STATIC_REQUIRE(std::is_nothrow_move_assignable_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_convertible_v<RenderWindow&&, RenderWindow>);
 }
 
 TEST_CASE("Resolve Vulkan adapter selection by UUID and vendor/device ID", "[morpheus.gfx.vulkan.render_system]")
@@ -93,6 +109,64 @@ TEST_CASE("Create Vulkan RenderSystem from pre-enumerated adapter", "[morpheus.g
     REQUIRE_FALSE(missingResult.has_value());
     REQUIRE_FALSE(missingResult.error().empty());
 }
+
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an internal Metal surface", "[morpheus.gfx.vulkan.render_system.window]")
+{
+    RenderWindow::Config config;
+    config.windowName = "Vulkan macOS Platform Window";
+    config.width = 320u;
+    config.height = 200u;
+    config.colourDepth = 32u;
+    config.visible = false;
+    config.fullScreen = false;
+
+    auto const adapters = RenderSystem::enumerateAdapters();
+    if (!adapters.empty())
+    {
+        // LCOV_EXCL_START
+        auto renderSystem = RenderSystem::create(adapters.front());
+        REQUIRE(renderSystem.has_value());
+
+        auto windowResult = renderSystem->createWindow(config);
+        REQUIRE(windowResult.has_value());
+
+        RenderWindow window(std::move(windowResult).value());
+        auto const originalHandle = window.getHandle();
+        REQUIRE(originalHandle != nullptr);
+        REQUIRE(window.name() == "Vulkan macOS Platform Window");
+        REQUIRE(window.width() == 320u);
+        REQUIRE(window.height() == 200u);
+        REQUIRE(window.colourDepth() == 32u);
+        REQUIRE_FALSE(window.fullScreen());
+        REQUIRE_FALSE(window.visible());
+        REQUIRE(window.backingScaleFactor() >= 1.0);
+        REQUIRE(window.drawableWidth() >= window.width());
+        REQUIRE(window.drawableHeight() >= window.height());
+
+        window.resize();
+
+        // Move construction and move assignment preserve lifetime ordering (surface before window)
+        RenderWindow moved{std::move(window)};
+        REQUIRE(moved.getHandle() == originalHandle);
+        REQUIRE(window.getHandle() == nullptr);
+
+        auto secondResult = renderSystem->createWindow(config);
+        REQUIRE(secondResult.has_value());
+        auto const secondHandle = secondResult->getHandle();
+        moved = std::move(secondResult).value();
+        REQUIRE(moved.getHandle() == secondHandle);
+
+        // Missing monitor fails cleanly
+        RenderWindow::Config badMonitorConfig = config;
+        badMonitorConfig.monitor = Monitor{"MissingVulkanDisplay", 0, 0, 800, 600, false};
+        auto badWindow = renderSystem->createWindow(badMonitorConfig);
+        REQUIRE_FALSE(badWindow.has_value());
+        REQUIRE_FALSE(badWindow.error().empty());
+        // LCOV_EXCL_STOP
+    }
+}
+#endif
 
 } // namespace morpheus::gfx::vulkan
 

@@ -13,22 +13,27 @@ namespace morpheus::gfx::macos
 
 /*! \class RenderWindow
         A specialisation of the render window for the MacOS platform based on the Cocoa API.
+        Provides common Cocoa window/view lifecycle, HiDPI backing metrics, and optional
+        CAMetalLayer backing shared across Metal, Vulkan (MoltenVK), and OpenGL (AGL).
+    \par Moved-from state
+        A moved-from RenderWindow relinquishes ownership of its Cocoa handle (`mHandle == nullptr`).
+        All member functions guard against a null handle so that moved-from instances safely no-op
+        or return neutral defaults (and `ensureMetalLayer()` returns an unexpected error).
  */
 class RenderWindow : protected gfx::RenderWindow
 {
 public:
-    using WindowHandle = void*;
+    using WindowHandle = void*;     ///< Opaque Cocoa NSWindow* or NSView* handle.
+    using ViewHandle = void*;       ///< Opaque Cocoa NSView* handle.
+    using MetalLayerHandle = void*; ///< Opaque QuartzCore CAMetalLayer* handle.
     using Config = gfx::RenderWindow::Config;
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
-    explicit RenderWindow(Config const& config = Config{});
-    explicit RenderWindow(WindowHandle const window);
-
-    RenderWindow(RenderWindow const&) = delete;
+    explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;
 
     /// Move constructor transfers window handle ownership.
-    RenderWindow(RenderWindow&&) noexcept;
+    explicit RenderWindow(RenderWindow&&) noexcept;
     /// Move assignment operator transfers window handle ownership.
     RenderWindow& operator=(RenderWindow&&) noexcept;
 
@@ -49,6 +54,9 @@ public:
     /// \return
     ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
     [[nodiscard]] static auto create(WindowHandle const window, Config const& config = Config{}) -> Expected;
+
+    /// Runs the macOS Cocoa application event loop (NSApplication::run) for interactive applications.
+    static void runEventLoop();
 
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
@@ -85,6 +93,15 @@ public:
     /// Does the window have focus?
     [[nodiscard]] bool hasFocus() const;
 
+    /// Query the HiDPI backing scale factor for the window or its hosting screen (defaults to 1.0).
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double;
+
+    /// Query the drawable pixel width accounting for the backing scale factor.
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t;
+
+    /// Query the drawable pixel height accounting for the backing scale factor.
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t;
+
     //    void isHidden(bool const hidden) const noexcept
     //    void isFocus(bool const focus) const noexcept
     //    void isVisible(bool const visible) const noexcept
@@ -93,8 +110,23 @@ public:
 
     void resize();
 
-    /// Access the underlying OS Window handle.
+    /// Runs the macOS Cocoa application event loop for interactive rendering.
+    void run() { runEventLoop(); }
+
+    /// Access the underlying OS Window handle (NSWindow* or wrapped NSView*).
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mHandle; }
+
+    /// Access the underlying Cocoa NSView* backing this window (contentView for NSWindow, or the wrapped NSView).
+    [[nodiscard]] auto getViewHandle() const noexcept -> ViewHandle;
+
+    /// Ensures the underlying NSView is backed by a QuartzCore CAMetalLayer configured for Metal or Vulkan (MoltenVK),
+    /// synchronising its contentsScale and drawableSize with the current view bounds and backing scale factor.
+    /// \return
+    ///     An expected containing the CAMetalLayer* handle, or an error message if the window has no valid view.
+    [[nodiscard]] auto ensureMetalLayer() -> conf::exp::expected<MetalLayerHandle, std::string>;
+
+    /// Access the attached CAMetalLayer* handle if one has already been configured on the underlying NSView, or nullptr otherwise.
+    [[nodiscard]] auto getMetalLayer() const noexcept -> MetalLayerHandle;
 
 private:
     explicit RenderWindow(Config const& config, WindowHandle handle, bool ownsHandle, std::optional<Monitor> monitor, std::uint16_t refreshRate) noexcept;
@@ -107,5 +139,12 @@ private:
     // Should we use a Windows controller subclass to enable unit testing?
     // https://eschatologist.net/blog/?p=10
 };
+
+/// Resolves a Cocoa NSWindow* or NSView* handle to its target NSView* (the window's contentView, or the view itself).
+/// \param[in] handle
+///     Opaque Cocoa NSWindow* or NSView* handle.
+/// \return
+///     An expected containing the resolved NSView* handle, or an error message if the handle is null, invalid, or has no content view.
+[[nodiscard]] auto resolveViewHandle(RenderWindow::WindowHandle handle) -> conf::exp::expected<RenderWindow::ViewHandle, std::string>;
 
 } // namespace morpheus::gfx::macos

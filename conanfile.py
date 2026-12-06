@@ -350,7 +350,7 @@ class Morpheus(ConanFile):
         gfx_platform.libs = ["MorpheusGfxPlatform"]
         gfx_platform.requires = ["application", "core"]
         if self.settings.os == "Macos":
-            gfx_platform.frameworks.extend(["Foundation", "Cocoa"])
+            gfx_platform.frameworks.extend(["Foundation", "Cocoa", "QuartzCore"])
         elif self.settings.os == "Linux":
             gfx_platform.system_libs.extend(["X11", "Xrandr"])
 

@@ -14,13 +14,18 @@ namespace morpheus::gfx::win32
 
 /// \class RenderWindow
 ///     A specialisation of the render window for the Windows platform based on the Win32 API.
+/// \par Moved-from state
+///     A moved-from (or default-constructed) RenderWindow releases ownership of its Win32 `HWND` (`mWindow == nullptr`).
+///     All member functions guard against a null `mWindow` so that moved-from instances—and synchronous `WM_SIZE`
+///     callbacks dispatched during `CreateWindow` before `mWindow` is assigned—safely no-op or return neutral defaults
+///     instead of invoking Win32 APIs with a null handle.
 class RenderWindow : protected gfx::RenderWindow
 {
 public:
     using WindowHandle = HWND;
     using Config = gfx::RenderWindow::Config;
 
-    RenderWindow() = default;
+    explicit RenderWindow() = default;
 
     explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;
@@ -37,6 +42,9 @@ public:
     ///     An expected of the newly created window, or an error if creation failed.
     static conf::exp::expected<RenderWindow, std::string> create(Config const& config = Config{});
 
+    /// \copydoc gfx::RenderWindow::name()
+    [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
+
     /// \copydoc gfx::RenderTarget::width()
     [[nodiscard]] std::uint16_t width() const noexcept { return gfx::RenderWindow::width(); }
 
@@ -45,6 +53,12 @@ public:
 
     /// \copydoc gfx::RenderTarget::colourDepth()
     [[nodiscard]] std::uint16_t colourDepth() const noexcept { return gfx::RenderWindow::colourDepth(); }
+
+    /// \copydoc gfx::RenderWindow::startX()
+    [[nodiscard]] std::uint16_t startX() const noexcept { return gfx::RenderWindow::startX(); }
+
+    /// \copydoc gfx::RenderWindow::startY()
+    [[nodiscard]] std::uint16_t startY() const noexcept { return gfx::RenderWindow::startY(); }
 
     /// \copydoc gfx::RenderWindow::refreshRate()
     [[nodiscard]] std::uint16_t refreshRate() const noexcept { return gfx::RenderWindow::refreshRate(); }
@@ -60,14 +74,34 @@ public:
 
     [[nodiscard]] bool visible() const noexcept;
 
+    /// Does the window currently have input focus?
+    [[nodiscard]] bool hasFocus() const noexcept;
+
+    /// Query the HiDPI backing scale factor for the window (defaults to 1.0).
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double;
+
+    /// Query the drawable pixel width of the window.
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t;
+
+    /// Query the drawable pixel height of the window.
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t;
+
     //    void isHidden(bool const hidden) const noexcept
     //    void isFocus(bool const focus) const noexcept
     //    void isVisible(bool const visible) const noexcept
 
+    void show();
+
     void resize();
 
+    /// Runs the Win32 message loop for interactive rendering.
+    void run();
+
     /// Access the underlying OS Window handle.
-    auto getHandle() const noexcept { return mWindow.get(); }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.get(); }
+
+    /// Access the initiating Win32 module instance handle.
+    [[nodiscard]] auto getInstance() const noexcept -> HINSTANCE { return mHInstance.value_or(nullptr); }
 
 private:
     explicit RenderWindow(Config const& config)
