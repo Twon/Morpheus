@@ -91,7 +91,7 @@ public:
     void run();
 
     /// Access the underlying X11 window handle.
-    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.get(); }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.allocated() ? mWindow.get() : WindowHandle{}; }
 
     /// Access the underlying X11 display connection.
     [[nodiscard]] auto getDisplay() const noexcept -> Display* { return mDisplay.get(); }

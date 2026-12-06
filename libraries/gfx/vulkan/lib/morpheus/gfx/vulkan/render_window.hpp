@@ -20,8 +20,6 @@ class RenderSystem;
 /// \par Moved-from state
 ///     A moved-from RenderWindow transfers ownership of both its underlying OS window and internal Vulkan
 ///     presentation surface, remaining in a safe empty state where member functions no-op or return neutral defaults.
-// LCOV_EXCL_START
-// Requires a live Vulkan loader/ICD and native display server to construct.
 class RenderWindow
 {
 public:
@@ -86,7 +84,7 @@ public:
     auto resize() -> void { mWindow.resize(); }
 
     /// Runs the platform event loop for interactive rendering.
-    auto run() -> void { mWindow.run(); }
+    auto run() -> void { mWindow.run(); } // LCOV_EXCL_LINE
 
     /// Access the underlying native OS window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
@@ -101,6 +99,5 @@ private:
     gfx::os::RenderWindow mWindow;
     vk::raii::SurfaceKHR mSurface;
 };
-// LCOV_EXCL_STOP
 
 } // namespace morpheus::gfx::vulkan

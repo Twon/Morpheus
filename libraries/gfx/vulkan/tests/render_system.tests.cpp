@@ -9,6 +9,7 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include <concepts>
+#include <cstdlib>
 #include <iostream>
 #include <type_traits>
 #include <utility>
@@ -110,11 +111,17 @@ TEST_CASE("Create Vulkan RenderSystem from pre-enumerated adapter", "[morpheus.g
     REQUIRE_FALSE(missingResult.error().empty());
 }
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an internal Metal surface", "[morpheus.gfx.vulkan.render_system.window]")
+TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an internal presentation surface", "[morpheus.gfx.vulkan.render_system.window]")
 {
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+    if (std::getenv("DISPLAY") == nullptr)
+    {
+        return; // LCOV_EXCL_LINE
+    }
+#endif
+
     RenderWindow::Config config;
-    config.windowName = "Vulkan macOS Platform Window";
+    config.windowName = "Vulkan Platform Window";
     config.width = 320u;
     config.height = 200u;
     config.colourDepth = 32u;
@@ -124,7 +131,6 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
     auto const adapters = RenderSystem::enumerateAdapters();
     if (!adapters.empty())
     {
-        // LCOV_EXCL_START
         auto renderSystem = RenderSystem::create(adapters.front());
         REQUIRE(renderSystem.has_value());
 
@@ -133,11 +139,16 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
 
         RenderWindow window(std::move(windowResult).value());
         auto const originalHandle = window.getHandle();
-        REQUIRE(originalHandle != nullptr);
-        REQUIRE(window.name() == "Vulkan macOS Platform Window");
+        REQUIRE(originalHandle != RenderWindow::WindowHandle{});
+        REQUIRE(window.name() == "Vulkan Platform Window");
         REQUIRE(window.width() == 320u);
         REQUIRE(window.height() == 200u);
         REQUIRE(window.colourDepth() == 32u);
+        REQUIRE(window.startX() == config.startX);
+        REQUIRE(window.startY() == config.startY);
+        (void)window.refreshRate();
+        (void)window.monitor();
+        (void)window.hasFocus();
         REQUIRE_FALSE(window.fullScreen());
         REQUIRE_FALSE(window.visible());
         REQUIRE(window.backingScaleFactor() >= 1.0);
@@ -145,11 +156,16 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
         REQUIRE(window.drawableHeight() >= window.height());
 
         window.resize();
+        window.show();
 
-        // Move construction and move assignment preserve lifetime ordering (surface before window)
+        // Move construction, self-move, and move assignment preserve lifetime ordering (surface before window)
         RenderWindow moved{std::move(window)};
         REQUIRE(moved.getHandle() == originalHandle);
-        REQUIRE(window.getHandle() == nullptr);
+        REQUIRE(window.getHandle() == RenderWindow::WindowHandle{});
+
+        auto& selfRef = moved;
+        moved = std::move(selfRef);
+        REQUIRE(moved.getHandle() == originalHandle);
 
         auto secondResult = renderSystem->createWindow(config);
         REQUIRE(secondResult.has_value());
@@ -157,16 +173,14 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
         moved = std::move(secondResult).value();
         REQUIRE(moved.getHandle() == secondHandle);
 
-        // Missing monitor fails cleanly
+        // Missing monitor without explicit bounds fails cleanly across all platforms
         RenderWindow::Config badMonitorConfig = config;
-        badMonitorConfig.monitor = Monitor{"MissingVulkanDisplay", 0, 0, 800, 600, false};
+        badMonitorConfig.monitor = Monitor{"MissingVulkanDisplay", 0, 0, 0, 0, false};
         auto badWindow = renderSystem->createWindow(badMonitorConfig);
         REQUIRE_FALSE(badWindow.has_value());
         REQUIRE_FALSE(badWindow.error().empty());
-        // LCOV_EXCL_STOP
     }
 }
-#endif
 
 } // namespace morpheus::gfx::vulkan
 

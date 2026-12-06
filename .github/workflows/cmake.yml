@@ -219,6 +219,13 @@ jobs:
           stdlib: ${{ matrix.settings.lib || '' }}
           os: ${{ matrix.settings.os }}
 
+      - name: Install Virtual Display and Software GPU Drivers (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri
+
       - name: Setup Python
         uses: ./.github/actions/setup-python
 
@@ -286,8 +293,30 @@ jobs:
           if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
           ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
 
-      - name: Test (Linux/macOS)
-        if: runner.os != 'Windows'
+      - name: Test (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          cat << 'EOF' > /tmp/lsan_gfx.supp
+          leak:libvulkan
+          leak:libLLVM
+          leak:libX11
+          leak:libxcb
+          leak:libGL
+          leak:libgallium
+          leak:libmesa
+          leak:libdl
+          EOF
+          export LSAN_OPTIONS="suppressions=/tmp/lsan_gfx.supp"
+          xvfb-run -a -s "-screen 0 1920x1080x24" ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
+
+      - name: Test (macOS)
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
