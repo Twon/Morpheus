@@ -32,6 +32,7 @@ TEST_CASE("Verify the Graphics API and concepts", "[morpheus.gfx.vulkan.render_s
     STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<RenderWindow>);
     STATIC_REQUIRE(std::is_nothrow_move_constructible_v<RenderWindow>);
     STATIC_REQUIRE(std::is_nothrow_move_assignable_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_convertible_v<RenderWindow&&, RenderWindow>);
 }
 
 TEST_CASE("Resolve Vulkan adapter selection by UUID and vendor/device ID", "[morpheus.gfx.vulkan.render_system]")
@@ -130,7 +131,7 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
         auto windowResult = renderSystem->createWindow(config);
         REQUIRE(windowResult.has_value());
 
-        auto window = std::move(windowResult).value();
+        RenderWindow window(std::move(windowResult).value());
         auto const originalHandle = window.getHandle();
         REQUIRE(originalHandle != nullptr);
         REQUIRE(window.name() == "Vulkan macOS Platform Window");

@@ -9,7 +9,7 @@ namespace morpheus::gfx::gl4::agl
 namespace
 {
 
-[[nodiscard]] auto attachContextToWindow(gfx::macos::RenderWindow window,
+[[nodiscard]] auto attachContextToWindow(gfx::macos::RenderWindow&& window,
                                          std::span<Context::PixelFormatAttribute const> const attributes,
                                          CGLContextObj const shareContext,
                                          auto&& constructWindow) -> RenderWindow::Expected
@@ -25,7 +25,7 @@ namespace
 
 } // namespace
 
-RenderWindow::RenderWindow(gfx::macos::RenderWindow window, Context context) noexcept
+RenderWindow::RenderWindow(gfx::macos::RenderWindow&& window, Context&& context) noexcept
     : mWindow(std::move(window))
     , mContext(std::move(context))
 {}
@@ -59,7 +59,8 @@ auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAt
     return attachContextToWindow(std::move(windowResult).value(),
                                  attributes,
                                  shareContext,
-                                 [](gfx::macos::RenderWindow window, Context context) { return RenderWindow(std::move(window), std::move(context)); });
+                                 [](gfx::macos::RenderWindow&& window, Context&& context)
+                                 { return Expected(RenderWindow(std::move(window), std::move(context))); });
 }
 
 auto RenderWindow::create(WindowHandle const handle, Config const& config, CGLContextObj const shareContext) -> Expected
@@ -74,7 +75,8 @@ auto RenderWindow::create(WindowHandle const handle, Config const& config, CGLCo
     return attachContextToWindow(std::move(windowResult).value(),
                                  attributes,
                                  shareContext,
-                                 [](gfx::macos::RenderWindow window, Context context) { return RenderWindow(std::move(window), std::move(context)); });
+                                 [](gfx::macos::RenderWindow&& window, Context&& context)
+                                 { return Expected(RenderWindow(std::move(window), std::move(context))); });
 }
 
 auto RenderWindow::create(WindowHandle const handle, std::span<Context::PixelFormatAttribute const> const attributes, CGLContextObj const shareContext)
@@ -89,7 +91,8 @@ auto RenderWindow::create(WindowHandle const handle, std::span<Context::PixelFor
     return attachContextToWindow(std::move(windowResult).value(),
                                  attributes,
                                  shareContext,
-                                 [](gfx::macos::RenderWindow window, Context context) { return RenderWindow(std::move(window), std::move(context)); });
+                                 [](gfx::macos::RenderWindow&& window, Context&& context)
+                                 { return Expected(RenderWindow(std::move(window), std::move(context))); });
 }
 
 void RenderWindow::resize()

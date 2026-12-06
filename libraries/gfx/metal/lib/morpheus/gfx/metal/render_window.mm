@@ -39,7 +39,7 @@ namespace
 
 } // namespace
 
-RenderWindow::RenderWindow(gfx::macos::RenderWindow window) noexcept
+RenderWindow::RenderWindow(gfx::macos::RenderWindow&& window) noexcept
     : mWindow(std::move(window))
 {}
 
@@ -56,7 +56,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         return conf::exp::unexpected(std::move(layerResult).error());
     }
 
-    return RenderWindow(std::move(windowResult).value());
+    return Expected(RenderWindow(std::move(windowResult).value()));
 }
 
 auto RenderWindow::create(WindowHandle const handle, Config const& config) -> Expected
@@ -72,7 +72,7 @@ auto RenderWindow::create(WindowHandle const handle, Config const& config) -> Ex
         return conf::exp::unexpected(std::move(layerResult).error());
     }
 
-    return RenderWindow(std::move(windowResult).value());
+    return Expected(RenderWindow(std::move(windowResult).value()));
 }
 
 } // namespace morpheus::gfx::metal

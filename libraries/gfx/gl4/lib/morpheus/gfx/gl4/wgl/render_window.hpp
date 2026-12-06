@@ -96,7 +96,7 @@ public:
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 
 private:
-    RenderWindow() = default;
+    explicit RenderWindow() = default;
 
     gfx::win32::RenderWindow mWindow;
     Context mContext;

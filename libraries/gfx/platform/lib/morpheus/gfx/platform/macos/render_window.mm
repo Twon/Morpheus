@@ -306,7 +306,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         resolvedConfig.width = clampToUint16(static_cast<CGFloat>(contentRect.width));
         resolvedConfig.height = clampToUint16(static_cast<CGFloat>(contentRect.height));
 
-        return RenderWindow(resolvedConfig, static_cast<WindowHandle>(nsWindow), true, std::move(resolvedMonitor), refreshRate);
+        return Expected(RenderWindow(resolvedConfig, static_cast<WindowHandle>(nsWindow), true, std::move(resolvedMonitor), refreshRate));
     }
 }
 
@@ -348,7 +348,7 @@ auto RenderWindow::create(WindowHandle const window, Config const& config) -> Ex
 
         auto resolvedMonitor = monitorFromScreen(screen);
         std::uint16_t const refreshRate = refreshRateFromScreen(screen);
-        return RenderWindow(resolvedConfig, window, false, std::move(resolvedMonitor), refreshRate);
+        return Expected(RenderWindow(resolvedConfig, window, false, std::move(resolvedMonitor), refreshRate));
     }
 }
 

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <type_traits>
 
 namespace morpheus::gfx::concepts
 {
@@ -40,6 +41,10 @@ concept RenderWindow = requires(T t, T const ct) {
     { t.show() } -> std::same_as<void>;
     { t.resize() } -> std::same_as<void>;
     { t.run() } -> std::same_as<void>;
+    requires !std::is_copy_constructible_v<T>;
+    requires !std::is_copy_assignable_v<T>;
+    requires std::is_move_constructible_v<T>;
+    requires !std::is_convertible_v<T&&, T>;
 };
 
 } // namespace morpheus::gfx::concepts

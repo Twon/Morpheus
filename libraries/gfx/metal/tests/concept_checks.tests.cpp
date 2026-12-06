@@ -23,6 +23,7 @@ TEST_CASE("Test the Metal render system adheres to GFX concepts", "[morpheus.gfx
     STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<RenderWindow>);
     STATIC_REQUIRE(std::is_nothrow_move_constructible_v<RenderWindow>);
     STATIC_REQUIRE(std::is_nothrow_move_assignable_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_convertible_v<RenderWindow&&, RenderWindow>);
 }
 
 } // namespace morpheus::gfx::metal

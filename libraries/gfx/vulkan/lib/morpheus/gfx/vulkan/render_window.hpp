@@ -27,10 +27,10 @@ public:
     using Config = gfx::os::RenderWindow::Config;
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
-    RenderWindow(RenderWindow const&) = delete;
+    explicit RenderWindow(RenderWindow const&) = delete;
     auto operator=(RenderWindow const&) -> RenderWindow& = delete;
 
-    RenderWindow(RenderWindow&&) noexcept = default;
+    explicit RenderWindow(RenderWindow&&) noexcept = default;
     auto operator=(RenderWindow&& rhs) noexcept -> RenderWindow&;
 
     ~RenderWindow() = default;
@@ -94,7 +94,7 @@ private:
 
     [[nodiscard]] static auto create(vk::raii::Instance const& instance, Config const& config) -> Expected;
 
-    explicit RenderWindow(gfx::os::RenderWindow window, vk::raii::SurfaceKHR surface) noexcept;
+    explicit RenderWindow(gfx::os::RenderWindow&& window, vk::raii::SurfaceKHR&& surface) noexcept;
 
     gfx::os::RenderWindow mWindow;
     vk::raii::SurfaceKHR mSurface;

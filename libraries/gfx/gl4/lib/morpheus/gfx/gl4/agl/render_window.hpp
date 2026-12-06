@@ -24,10 +24,10 @@ public:
     using Config = gfx::macos::RenderWindow::Config;
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
-    RenderWindow(RenderWindow const&) = delete;
+    explicit RenderWindow(RenderWindow const&) = delete;
     auto operator=(RenderWindow const&) -> RenderWindow& = delete;
 
-    RenderWindow(RenderWindow&&) noexcept = default;
+    explicit RenderWindow(RenderWindow&&) noexcept = default;
     auto operator=(RenderWindow&& rhs) noexcept -> RenderWindow&;
 
     ~RenderWindow() = default;
@@ -154,7 +154,7 @@ public:
     [[nodiscard]] auto context() const noexcept -> Context const& { return mContext; }
 
 private:
-    explicit RenderWindow(gfx::macos::RenderWindow window, Context context) noexcept;
+    explicit RenderWindow(gfx::macos::RenderWindow&& window, Context&& context) noexcept;
 
     gfx::macos::RenderWindow mWindow;
     Context mContext;

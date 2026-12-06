@@ -25,7 +25,7 @@ public:
     using WindowHandle = HWND;
     using Config = gfx::RenderWindow::Config;
 
-    RenderWindow() = default;
+    explicit RenderWindow() = default;
 
     explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;

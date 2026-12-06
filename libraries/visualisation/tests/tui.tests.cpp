@@ -169,6 +169,7 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
 #if (MORPHEUS_RENDER_SYSTEM_METAL)
         STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::metal::RenderSystem>>);
         STATIC_REQUIRE_FALSE(ExposesWindow<Visualisation<gfx::metal::RenderSystem>>);
+        STATIC_REQUIRE_FALSE(std::is_convertible_v<Visualisation<gfx::metal::RenderSystem>&&, Visualisation<gfx::metal::RenderSystem>>);
 
         gfx::WindowConfig metalConfig;
         metalConfig.windowName = "Visualisation Metal Window";

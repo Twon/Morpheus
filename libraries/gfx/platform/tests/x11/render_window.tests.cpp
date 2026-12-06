@@ -1,12 +1,22 @@
+#include "morpheus/gfx/platform/concepts/render_window.hpp"
 #include "morpheus/gfx/platform/x11/render_window.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <type_traits>
 
 namespace morpheus::gfx::x11
 {
 
 TEST_CASE("Ensure move construction of a x11 render window", "[morpheus.gfx.x11.render_window.construct.move]")
 {
+    STATIC_REQUIRE(gfx::concepts::RenderWindow<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<RenderWindow>);
+    STATIC_REQUIRE(std::is_nothrow_move_constructible_v<RenderWindow>);
+    STATIC_REQUIRE(std::is_nothrow_move_assignable_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_convertible_v<RenderWindow&&, RenderWindow>);
+
     RenderWindow::Config const config;
     [[maybe_unused]] auto const window = RenderWindow::create(config).and_then(
         // LCOV_EXCL_START

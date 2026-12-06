@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <future>
+#include <type_traits>
 #include <utility>
 
 namespace morpheus::gfx::macos
@@ -16,6 +17,11 @@ namespace morpheus::gfx::macos
 TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.gfx.macos.render_window]")
 {
     STATIC_REQUIRE(gfx::concepts::RenderWindow<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<RenderWindow>);
+    STATIC_REQUIRE(std::is_nothrow_move_constructible_v<RenderWindow>);
+    STATIC_REQUIRE(std::is_nothrow_move_assignable_v<RenderWindow>);
+    STATIC_REQUIRE_FALSE(std::is_convertible_v<RenderWindow&&, RenderWindow>);
 
     SECTION("Creates a hidden window without blocking and transfers ownership on move")
     {
@@ -30,7 +36,7 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
         auto result = RenderWindow::create(config);
         REQUIRE(result);
 
-        auto window = std::move(result.value());
+        RenderWindow window(std::move(result.value()));
         auto const originalHandle = window.getHandle();
         REQUIRE(originalHandle != nullptr);
         REQUIRE(window.getViewHandle() != nullptr);

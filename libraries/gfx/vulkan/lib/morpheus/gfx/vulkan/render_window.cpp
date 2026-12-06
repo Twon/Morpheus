@@ -126,7 +126,7 @@ namespace
 
 } // namespace
 
-RenderWindow::RenderWindow(gfx::os::RenderWindow window, vk::raii::SurfaceKHR surface) noexcept
+RenderWindow::RenderWindow(gfx::os::RenderWindow&& window, vk::raii::SurfaceKHR&& surface) noexcept
     : mWindow(std::move(window))
     , mSurface(std::move(surface))
 {}
@@ -153,14 +153,14 @@ auto RenderWindow::create(vk::raii::Instance const& instance, Config const& conf
         return conf::exp::unexpected(std::move(windowResult).error());
     }
 
-    auto window = std::move(windowResult).value();
+    gfx::os::RenderWindow window(std::move(windowResult).value());
     auto surfaceResult = createPlatformSurface(instance, window);
     if (!surfaceResult)
     {
         return conf::exp::unexpected(std::move(surfaceResult).error());
     }
 
-    return RenderWindow(std::move(window), std::move(surfaceResult).value());
+    return Expected(RenderWindow(std::move(window), std::move(surfaceResult).value()));
 }
 // LCOV_EXCL_STOP
 

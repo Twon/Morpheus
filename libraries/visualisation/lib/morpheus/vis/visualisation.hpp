@@ -23,10 +23,10 @@ class Visualisation
 public:
     using Config = VisualisationConfig; ///< The configuration options for visualisation setup.
 
-    Visualisation(Visualisation const&) = delete;
+    explicit Visualisation(Visualisation const&) = delete;
     Visualisation& operator=(Visualisation const&) = delete;
 
-    Visualisation(Visualisation&&) = default;
+    explicit Visualisation(Visualisation&&) = default;
     Visualisation& operator=(Visualisation&&) = default;
 
     /// Create a visualisation instance encapsulating the given render system and a window built from configuration.
@@ -49,7 +49,7 @@ private:
     using RenderSystemType = R;
     using WindowType = typename R::Window;
 
-    Visualisation(RenderSystemType&& renderSystem, WindowType&& window);
+    explicit Visualisation(RenderSystemType&& renderSystem, WindowType&& window);
 
     RenderSystemType mRenderSystem;
     WindowType mWindow;
@@ -79,7 +79,7 @@ auto Visualisation<R>::create(R&& renderSystem, gfx::WindowConfig const& config)
     {
         return conf::exp::unexpected(std::move(window).error());
     }
-    return Visualisation<R>{std::move(renderSystem), std::move(window).value()};
+    return conf::exp::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(window).value()));
 }
 
 template <gfx::concepts::RenderSystem R>

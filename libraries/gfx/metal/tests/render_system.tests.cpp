@@ -28,7 +28,7 @@ TEST_CASE("Metal RenderSystem creates an encapsulated RenderWindow backed by the
     auto windowResult = renderSystem.createWindow(config);
     REQUIRE(windowResult);
 
-    auto window = std::move(windowResult).value();
+    RenderWindow window(std::move(windowResult).value());
     auto const originalHandle = window.getHandle();
     REQUIRE(originalHandle != nullptr);
     REQUIRE(window.name() == "Metal Platform Window");

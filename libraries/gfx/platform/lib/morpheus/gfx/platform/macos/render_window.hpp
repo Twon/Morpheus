@@ -29,11 +29,11 @@ public:
     using Config = gfx::RenderWindow::Config;
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
-    RenderWindow(RenderWindow const&) = delete;
+    explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;
 
     /// Move constructor transfers window handle ownership.
-    RenderWindow(RenderWindow&&) noexcept;
+    explicit RenderWindow(RenderWindow&&) noexcept;
     /// Move assignment operator transfers window handle ownership.
     RenderWindow& operator=(RenderWindow&&) noexcept;
 
