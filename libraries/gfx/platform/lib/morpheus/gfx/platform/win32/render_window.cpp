@@ -423,7 +423,7 @@ auto RenderWindow::backingScaleFactor() const noexcept -> double
     {
         return 1.0;
     }
-    if (wil::unique_hdc_window const hdc = ::GetDC(mWindow.get()); hdc != nullptr)
+    if (auto const hdc = wil::unique_hdc_window{::GetDC(mWindow.get())}; hdc != nullptr)
     {
         int const dpiX = ::GetDeviceCaps(hdc.get(), LOGPIXELSX);
         if (dpiX > 0)
