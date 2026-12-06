@@ -41,6 +41,67 @@ auto isEventForWindow(::Display* /*display*/, ::XEvent* const candidate, XPointe
         return candidate->xany.window == targetWindow ? True : False;
     }
 }
+
+[[nodiscard]] auto resolveExternalConfig(::Display* const display, ::Window const window, RenderWindow::Config const& config, XWindowAttributes const& attrs)
+    -> RenderWindow::Config
+{
+    RenderWindow::Config resolvedConfig = config;
+    auto const maxCoord = static_cast<int>(std::numeric_limits<std::uint16_t>::max());
+
+    if (attrs.width > 0 && attrs.height > 0)
+    {
+        resolvedConfig.width = static_cast<std::uint16_t>(std::clamp(attrs.width, 0, maxCoord));
+        resolvedConfig.height = static_cast<std::uint16_t>(std::clamp(attrs.height, 0, maxCoord));
+    }
+    resolvedConfig.startX = static_cast<std::uint16_t>(std::clamp(attrs.x, 0, maxCoord));
+    resolvedConfig.startY = static_cast<std::uint16_t>(std::clamp(attrs.y, 0, maxCoord));
+    resolvedConfig.visible = (attrs.map_state == IsViewable);
+
+    char* rawTitle = nullptr;
+    if (XFetchName(display, window, &rawTitle) != 0)
+    {
+        XFreePtr<char> const fetchedTitle(rawTitle);
+        if (fetchedTitle && fetchedTitle.get()[0] != '\0')
+        {
+            resolvedConfig.windowName = fetchedTitle.get();
+        }
+    }
+
+    auto const monitors = gfx::enumerateMonitors();
+    if (!monitors.empty())
+    {
+        ::Window const rootWindow = (attrs.root != static_cast<::Window>(None)) ? attrs.root : DefaultRootWindow(display);
+        int rootX = attrs.x;
+        int rootY = attrs.y;
+        ::Window child = None;
+        XTranslateCoordinates(display, window, rootWindow, 0, 0, &rootX, &rootY, &child);
+
+        for (auto const& monitor : monitors)
+        {
+            auto const monLeft = monitor.startX();
+            auto const monTop = monitor.startY();
+            auto const monRight = monLeft + static_cast<Monitor::PixelDiff>(monitor.width());
+            auto const monBottom = monTop + static_cast<Monitor::PixelDiff>(monitor.height());
+            if (rootX >= monLeft && rootX < monRight && rootY >= monTop && rootY < monBottom)
+            {
+                resolvedConfig.monitor = monitor;
+                break;
+            }
+        }
+        if (!resolvedConfig.monitor.has_value())
+        {
+            resolvedConfig.monitor = resolveMonitor(config.monitor, monitors);
+        }
+        if (resolvedConfig.monitor.has_value())
+        {
+            auto const& selected = *resolvedConfig.monitor;
+            resolvedConfig.startX = static_cast<std::uint16_t>(std::clamp(rootX - static_cast<int>(selected.startX()), 0, maxCoord));
+            resolvedConfig.startY = static_cast<std::uint16_t>(std::clamp(rootY - static_cast<int>(selected.startY()), 0, maxCoord));
+        }
+    }
+
+    return resolvedConfig;
+}
 // LCOV_EXCL_STOP
 
 } // namespace
@@ -61,6 +122,13 @@ RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, ColormapP
     // Set the window name
     XStoreName(mDisplay, mWindowHandle, config.windowName.c_str());
 }
+
+RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, WindowHandle const window)
+    : gfx::RenderWindow(config)
+    , mDisplay(display.get())
+    , mWindowHandle(window)
+    , mOwnedDisplay(std::move(display))
+{}
 
 RenderWindow::RenderWindow(Config const& config, Display* const display, WindowHandle const window)
     : gfx::RenderWindow(config)
@@ -161,6 +229,31 @@ auto RenderWindow::create(DisplayPtr&& display, RenderWindow::Config const& conf
             });
 }
 
+auto RenderWindow::create(WindowHandle const window, Config const& config) -> Expected
+{
+    if (window == WindowHandle{})
+    {
+        return conf::exp::unexpected(std::string{"Failed to wrap X11 window handle: X11 window handle is invalid"});
+    }
+
+    return makeDisplay().and_then(
+        [&](DisplayPtr&& display) -> Expected
+        {
+            XWindowAttributes attrs{};
+            {
+                ScopedXErrorHandler errorHandler(display.get());
+                if (XGetWindowAttributes(display.get(), window, &attrs) == 0 || errorHandler.syncAndCheck())
+                {
+                    return conf::exp::unexpected(
+                        conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
+                }
+            }
+
+            Config const resolvedConfig = resolveExternalConfig(display.get(), window, config, attrs);
+            return Expected(RenderWindow(resolvedConfig, std::move(display), window));
+        });
+}
+
 auto RenderWindow::create(Display* const display, WindowHandle const window, Config const& config) -> Expected
 {
     if (display == nullptr)
@@ -182,26 +275,7 @@ auto RenderWindow::create(Display* const display, WindowHandle const window, Con
         }
     }
 
-    Config resolvedConfig = config;
-    auto const maxCoord = static_cast<int>(std::numeric_limits<std::uint16_t>::max());
-    resolvedConfig.startX = static_cast<std::uint16_t>(std::clamp(attrs.x, 0, maxCoord));
-    resolvedConfig.startY = static_cast<std::uint16_t>(std::clamp(attrs.y, 0, maxCoord));
-    if (attrs.width > 0 && attrs.height > 0)
-    {
-        resolvedConfig.width = static_cast<std::uint16_t>(std::clamp(attrs.width, 0, maxCoord));
-        resolvedConfig.height = static_cast<std::uint16_t>(std::clamp(attrs.height, 0, maxCoord));
-    }
-
-    char* rawTitle = nullptr;
-    if (XFetchName(display, window, &rawTitle) != 0)
-    {
-        XFreePtr<char> const fetchedTitle(rawTitle);
-        if (fetchedTitle && fetchedTitle.get()[0] != '\0')
-        {
-            resolvedConfig.windowName = fetchedTitle.get();
-        }
-    }
-
+    Config const resolvedConfig = resolveExternalConfig(display, window, config, attrs);
     return Expected(RenderWindow(resolvedConfig, display, window));
 }
 
@@ -266,7 +340,7 @@ void RenderWindow::resize()
 
 void RenderWindow::run()
 {
-    if (!hasValidNativeWindow())
+    if (!hasValidNativeWindow() || (static_cast<bool>(mOwnedDisplay) && !mOwnedWindow.allocated()))
     {
         return;
     }

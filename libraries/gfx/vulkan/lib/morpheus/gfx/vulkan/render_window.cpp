@@ -164,4 +164,22 @@ auto RenderWindow::create(vk::raii::Instance const& instance, Config const& conf
     return Expected(RenderWindow(std::move(window), std::move(surfaceResult).value()));
 }
 
+auto RenderWindow::create(vk::raii::Instance const& instance, WindowHandle const handle, Config const& config) -> Expected
+{
+    auto windowResult = gfx::os::RenderWindow::create(handle, config);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
+
+    gfx::os::RenderWindow window(std::move(windowResult).value());
+    auto surfaceResult = createPlatformSurface(instance, window);
+    if (!surfaceResult)
+    {
+        return conf::exp::unexpected(std::move(surfaceResult).error()); // LCOV_EXCL_LINE
+    }
+
+    return Expected(RenderWindow(std::move(window), std::move(surfaceResult).value()));
+}
+
 } // namespace morpheus::gfx::vulkan

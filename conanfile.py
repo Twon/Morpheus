@@ -152,6 +152,7 @@ class Morpheus(ConanFile):
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
             self.test_requires("catch2/3.16.0")
             self.test_requires("gtest/1.18.0")
+            self.test_requires("wxwidgets/3.2.12")
 
         if get_cmake_version() < Version("4.4.2"):
             self.tool_requires("cmake/4.4.2")
@@ -229,6 +230,28 @@ class Morpheus(ConanFile):
 
     def configure(self):
         self.options["boost"].without_cobalt = True
+
+        if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
+            self.options["wxwidgets"].aui = False
+            self.options["wxwidgets"].debugreport = False
+            self.options["wxwidgets"].fs_inet = False
+            self.options["wxwidgets"].help = False
+            self.options["wxwidgets"].html = False
+            self.options["wxwidgets"].html_help = False
+            self.options["wxwidgets"].mediactrl = False
+            self.options["wxwidgets"].opengl = False
+            self.options["wxwidgets"].propgrid = False
+            self.options["wxwidgets"].protocol = False
+            self.options["wxwidgets"].ribbon = False
+            self.options["wxwidgets"].richtext = False
+            self.options["wxwidgets"].sockets = False
+            self.options["wxwidgets"].stc = False
+            self.options["wxwidgets"].url = False
+            self.options["wxwidgets"].webview = False
+            self.options["wxwidgets"].xml = False
+            self.options["wxwidgets"].xrc = False
+            if self.settings.os in ["Linux", "Macos"]:
+                self.options["wxwidgets"].secretstore = False
 
         if self.settings.compiler.get_safe("cppstd"):
             check_min_cppstd(self, self._minimum_cpp_standard)

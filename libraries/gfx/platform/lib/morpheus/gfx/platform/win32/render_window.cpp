@@ -341,10 +341,11 @@ RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     , mWindowClass(std::move(rhs.mWindowClass))
     , mWindow(std::move(rhs.mWindow))
     , mResizeCallback(std::exchange(rhs.mResizeCallback, std::nullopt))
+    , mOwnsHandle(std::exchange(rhs.mOwnsHandle, false))
 {
-    if (mWindow)
+    if (mOwnsHandle && mWindow != nullptr)
     {
-        SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+        ::SetWindowLongPtr(mWindow, 0, reinterpret_cast<LONG_PTR>(this));
     }
 }
 
@@ -352,15 +353,17 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
 {
     if (this != &rhs)
     {
+        releaseHandle();
         gfx::RenderWindow::operator=(std::move(rhs));
         mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
         // Replace mWindow before mWindowClass so the old HWND is destroyed before its class is unregistered.
         mWindow = std::move(rhs.mWindow);
         mWindowClass = std::move(rhs.mWindowClass);
         mResizeCallback = std::exchange(rhs.mResizeCallback, std::nullopt);
-        if (mWindow)
+        mOwnsHandle = std::exchange(rhs.mOwnsHandle, false);
+        if (mOwnsHandle && mWindow != nullptr)
         {
-            SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
+            ::SetWindowLongPtr(mWindow, 0, reinterpret_cast<LONG_PTR>(this));
         }
     }
     return *this;
@@ -374,7 +377,25 @@ void RenderWindow::onNativeWindowDestroyed(HWND const hWnd) noexcept
     }
 }
 
-conf::exp::expected<RenderWindow, std::string> RenderWindow::create(Config const& config)
+void RenderWindow::releaseHandle() noexcept
+{
+    if (mOwnsHandle)
+    {
+        if (HWND const hWnd = std::exchange(mWindow, nullptr); hWnd != nullptr)
+        {
+            ::DestroyWindow(hWnd);
+        }
+        if (mHInstance && !mWindowName.empty())
+        {
+            ::UnregisterClass(mWindowName.c_str(), *mHInstance);
+        }
+    }
+    mWindow = nullptr;
+    mHInstance.reset();
+    mOwnsHandle = false;
+}
+
+auto RenderWindow::create(Config const& config) -> Expected
 {
     using RegisteredComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass>;
     using CreatedComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass, HWND>;
@@ -422,31 +443,107 @@ conf::exp::expected<RenderWindow, std::string> RenderWindow::create(Config const
     thisWindow.mHInstance = hInstance;
     thisWindow.mWindowClass = std::move(classAtom);
     thisWindow.mWindow.reset(hWnd);
-    return conf::exp::expected<RenderWindow, std::string>(std::move(thisWindow));
+    thisWindow.mOwnsHandle = true;
+    return Expected(std::move(thisWindow));
+}
+
+auto RenderWindow::create(WindowHandle const window, Config const& config) -> Expected
+{
+    if (window == nullptr || !::IsWindow(window))
+    {
+        return conf::exp::unexpected(std::string{"Failed to wrap Win32 window handle: handle is null or not a valid window"});
+    }
+
+    Config resolvedConfig = config;
+    auto const maxCoord = static_cast<LONG>(std::numeric_limits<std::uint16_t>::max());
+
+    RECT clientRect{};
+    if (::GetClientRect(window, &clientRect))
+    {
+        LONG const clientWidth = clientRect.right - clientRect.left;
+        LONG const clientHeight = clientRect.bottom - clientRect.top;
+        if (clientWidth > 0 && clientHeight > 0)
+        {
+            resolvedConfig.width = static_cast<std::uint16_t>(std::clamp<LONG>(clientWidth, 0, maxCoord));
+            resolvedConfig.height = static_cast<std::uint16_t>(std::clamp<LONG>(clientHeight, 0, maxCoord));
+        }
+    }
+
+    if (int const titleLength = ::GetWindowTextLengthA(window); titleLength > 0)
+    {
+        std::string title(static_cast<std::size_t>(titleLength) + 1u, '\0');
+        int const copied = ::GetWindowTextA(window, title.data(), static_cast<int>(title.size()));
+        if (copied > 0)
+        {
+            title.resize(static_cast<std::size_t>(copied));
+            resolvedConfig.windowName = std::move(title);
+        }
+    }
+
+    resolvedConfig.visible = (::IsWindowVisible(window) == TRUE);
+
+    std::optional<Monitor> resolvedMonitor;
+    RECT windowRect{};
+    if (::GetWindowRect(window, &windowRect))
+    {
+        LONG originX = 0;
+        LONG originY = 0;
+        if (HMONITOR const hMonitor = ::MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST))
+        {
+            MONITORINFOEXA info{};
+            info.cbSize = sizeof(info);
+            if (::GetMonitorInfoA(hMonitor, &info))
+            {
+                originX = info.rcMonitor.left;
+                originY = info.rcMonitor.top;
+                resolvedMonitor = Monitor{std::string(info.szDevice),
+                                          static_cast<Monitor::PixelDiff>(info.rcMonitor.left),
+                                          static_cast<Monitor::PixelDiff>(info.rcMonitor.top),
+                                          static_cast<Monitor::Pixels>(info.rcMonitor.right - info.rcMonitor.left),
+                                          static_cast<Monitor::Pixels>(info.rcMonitor.bottom - info.rcMonitor.top),
+                                          (info.dwFlags & MONITORINFOF_PRIMARY) != 0};
+            }
+        }
+        resolvedConfig.startX = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.left - originX, 0, maxCoord));
+        resolvedConfig.startY = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.top - originY, 0, maxCoord));
+    }
+
+    auto hInstance = reinterpret_cast<HINSTANCE>(::GetWindowLongPtr(window, GWLP_HINSTANCE));
+    if (hInstance == nullptr)
+    {
+        hInstance = ::GetModuleHandle(nullptr);
+    }
+
+    RenderWindow thisWindow(resolvedConfig);
+    thisWindow.mMonitor = std::move(resolvedMonitor);
+    thisWindow.mHInstance = hInstance;
+    thisWindow.mWindow = window;
+    thisWindow.mOwnsHandle = false;
+    return Expected(std::move(thisWindow));
 }
 
 bool RenderWindow::visible() const noexcept
 {
     // If only it where this simple, IsWindowVisible only queries the status flag, not if it is actually visible: https://stackoverflow.com/a/6269768/4764531
-    return mWindow && ::IsWindowVisible(mWindow.get()) == TRUE;
+    return mWindow != nullptr && ::IsWindowVisible(mWindow) == TRUE;
 }
 
 bool RenderWindow::hasFocus() const noexcept
 {
-    if (!mWindow)
+    if (mWindow == nullptr)
     {
         return false;
     }
-    return ::GetForegroundWindow() == mWindow.get() || ::GetFocus() == mWindow.get();
+    return ::GetForegroundWindow() == mWindow || ::GetFocus() == mWindow;
 }
 
 auto RenderWindow::backingScaleFactor() const noexcept -> double
 {
-    if (!mWindow)
+    if (mWindow == nullptr)
     {
         return 1.0;
     }
-    if (auto const hdc = wil::unique_hdc_window{::GetDC(mWindow.get())}; hdc != nullptr)
+    if (auto const hdc = wil::unique_hdc_window{::GetDC(mWindow)}; hdc != nullptr)
     {
         int const dpiX = ::GetDeviceCaps(hdc.get(), LOGPIXELSX);
         if (dpiX > 0)
@@ -459,22 +556,22 @@ auto RenderWindow::backingScaleFactor() const noexcept -> double
 
 auto RenderWindow::drawableWidth() const noexcept -> std::uint32_t
 {
-    return mWindow ? static_cast<std::uint32_t>(width()) : 0u;
+    return mWindow != nullptr ? static_cast<std::uint32_t>(width()) : 0u;
 }
 
 auto RenderWindow::drawableHeight() const noexcept -> std::uint32_t
 {
-    return mWindow ? static_cast<std::uint32_t>(height()) : 0u;
+    return mWindow != nullptr ? static_cast<std::uint32_t>(height()) : 0u;
 }
 
 void RenderWindow::show()
 {
-    if (!mWindow)
+    if (mWindow == nullptr)
     {
         return;
     }
-    ::ShowWindow(mWindow.get(), SW_SHOW);
-    ::SetForegroundWindow(mWindow.get());
+    ::ShowWindow(mWindow, SW_SHOW);
+    ::SetForegroundWindow(mWindow);
 }
 
 void RenderWindow::resize()
@@ -486,10 +583,10 @@ void RenderWindow::resize()
 
     RECT windowRect{};
     // Get the current starting X and Y positions of the window relative to its monitor
-    ::GetWindowRect(mWindow.get(), &windowRect);
+    ::GetWindowRect(mWindow, &windowRect);
     LONG originX = 0;
     LONG originY = 0;
-    if (HMONITOR const hMonitor = ::MonitorFromWindow(mWindow.get(), MONITOR_DEFAULTTONEAREST))
+    if (HMONITOR const hMonitor = ::MonitorFromWindow(mWindow, MONITOR_DEFAULTTONEAREST))
     {
         MONITORINFO info{};
         info.cbSize = sizeof(info);

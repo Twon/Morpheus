@@ -93,6 +93,7 @@ private:
     friend class RenderSystem;
 
     [[nodiscard]] static auto create(vk::raii::Instance const& instance, Config const& config) -> Expected;
+    [[nodiscard]] static auto create(vk::raii::Instance const& instance, WindowHandle handle, Config const& config = {}) -> Expected;
 
     explicit RenderWindow(gfx::os::RenderWindow&& window, vk::raii::SurfaceKHR&& surface) noexcept;
 

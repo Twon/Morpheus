@@ -160,6 +160,31 @@ auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAt
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
 }
 
+auto RenderWindow::create(WindowHandle const window, Config const& config, Context::Attributes const& contextAttributes) -> Expected
+{
+    auto const fbAttributes = detail::buildFBConfigAttributes(config);
+    auto windowResult = gfx::x11::RenderWindow::create(window, config);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
+
+    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
+}
+
+auto RenderWindow::create(WindowHandle const window,
+                          std::span<Context::PixelFormatAttribute const> const fbAttributes,
+                          Context::Attributes const& contextAttributes) -> Expected
+{
+    auto windowResult = gfx::x11::RenderWindow::create(window);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
+
+    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
+}
+
 auto RenderWindow::create(DisplayHandle display,
                           WindowHandle const window,
                           Config const& config,

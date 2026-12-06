@@ -23,6 +23,7 @@ class RenderWindow
 public:
     using WindowHandle = HWND;
     using Config = gfx::win32::RenderWindow::Config;
+    using Expected = conf::exp::expected<RenderWindow, std::string>;
 
     explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;
@@ -37,9 +38,17 @@ public:
     ///     The setting to configure the window with.
     /// \return
     ///     An expected of the newly created window, or an error if creation failed.
-    static auto create(Config const& config = Config{}) -> conf::exp::expected<RenderWindow, std::string>;
+    [[nodiscard]] static auto create(Config const& config = Config{}) -> Expected;
 
-    // static auto create(WindowHandle handle) -> conf::exp::expected<RenderWindow, std::string>;
+    /// Creates a render window attached to an externally owned Win32 HWND handle.
+    /// \note The caller retains ownership of the external Win32 handle.
+    /// \param[in] handle
+    ///     Existing Win32 HWND handle.
+    /// \param[in] config
+    ///     Optional configuration supplying pixel format parameters such as colour depth.
+    /// \return
+    ///     An expected containing the wrapped render window, or an error message if creation failed.
+    [[nodiscard]] static auto create(WindowHandle handle, Config const& config = Config{}) -> Expected;
 
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return mWindow.name(); }
@@ -94,6 +103,12 @@ public:
 
     /// Access the underlying Win32 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
+
+    /// Access the underlying WGL OpenGL context.
+    [[nodiscard]] auto context() noexcept -> Context& { return mContext; }
+
+    /// Access the underlying WGL OpenGL context (const).
+    [[nodiscard]] auto context() const noexcept -> Context const& { return mContext; }
 
 private:
     explicit RenderWindow(gfx::win32::RenderWindow&& window, Context&& context) noexcept;

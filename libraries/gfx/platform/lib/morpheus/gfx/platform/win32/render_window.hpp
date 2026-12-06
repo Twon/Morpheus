@@ -5,8 +5,6 @@
 #include <morpheus/core/functional/function_ref.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
-#include <wil/resource.h>
-
 #include <optional>
 #include <string>
 
@@ -35,6 +33,7 @@ class RenderWindow : protected gfx::RenderWindow
 public:
     using WindowHandle = HWND;
     using Config = gfx::RenderWindow::Config;
+    using Expected = conf::exp::expected<RenderWindow, std::string>;
     using ResizeCallback = conf::fr::function_ref<void()>;
 
     explicit RenderWindow() = default;
@@ -52,7 +51,16 @@ public:
     ///     The setting to configure the window with.
     /// \return
     ///     An expected of the newly created window, or an error if creation failed.
-    static conf::exp::expected<RenderWindow, std::string> create(Config const& config = Config{});
+    [[nodiscard]] static auto create(Config const& config = Config{}) -> Expected;
+
+    /// Wraps an existing Win32 HWND handle without taking ownership.
+    /// \param[in] window
+    ///     Existing Win32 HWND handle.
+    /// \param[in] config
+    ///     Optional configuration supplying defaults such as colour depth.
+    /// \return
+    ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
+    [[nodiscard]] static auto create(WindowHandle window, Config const& config = Config{}) -> Expected;
 
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
@@ -110,7 +118,7 @@ public:
     void run();
 
     /// Access the underlying OS Window handle.
-    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.get(); }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow; }
 
     /// Access the initiating Win32 module instance handle.
     [[nodiscard]] auto getInstance() const noexcept -> HINSTANCE { return mHInstance.value_or(nullptr); }
@@ -124,6 +132,7 @@ private:
     {}
 
     void onNativeWindowDestroyed(HWND hWnd) noexcept;
+    void releaseHandle() noexcept;
 
     friend LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -133,6 +142,7 @@ private:
     detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
     wil::unique_hwnd mWindow;                      ///< OS window handle.
     std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
+    bool mOwnsHandle = false;                      ///< True when this RenderWindow created and owns mWindow.
 };
 
 } // namespace morpheus::gfx::win32

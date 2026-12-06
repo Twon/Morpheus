@@ -30,6 +30,11 @@ RenderWindow::RenderWindow(gfx::win32::RenderWindow&& window, Context&& context)
     , mContext(std::move(context))
 {}
 
+RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
+    : mWindow(std::move(rhs.mWindow))
+    , mContext(std::move(rhs.mContext))
+{}
+
 auto RenderWindow::operator=(RenderWindow&& rhs) noexcept -> RenderWindow&
 {
     if (this != &rhs)
@@ -57,6 +62,40 @@ auto RenderWindow::create(Config const& config) -> conf::exp::expected<RenderWin
     }
 
     return conf::exp::expected<RenderWindow, std::string>{RenderWindow(std::move(windowResult).value(), std::move(contextResult).value())};
+}
+
+auto RenderWindow::create(Config const& config) -> Expected
+{
+    auto windowResult = gfx::win32::RenderWindow::create(config);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
+
+    auto contextResult = Context::create(windowResult->getHandle(), calculatePixelFormatDescriptor(config));
+    if (!contextResult)
+    {
+        return conf::exp::unexpected(std::move(contextResult).error());
+    }
+
+    return Expected(RenderWindow(std::move(windowResult).value(), std::move(contextResult).value()));
+}
+
+auto RenderWindow::create(WindowHandle const handle, Config const& config) -> Expected
+{
+    auto windowResult = gfx::win32::RenderWindow::create(handle, config);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
+
+    auto contextResult = Context::create(windowResult->getHandle(), calculatePixelFormatDescriptor(config));
+    if (!contextResult)
+    {
+        return conf::exp::unexpected(std::move(contextResult).error());
+    }
+
+    return Expected(RenderWindow(std::move(windowResult).value(), std::move(contextResult).value()));
 }
 
 } // namespace morpheus::gfx::gl4::wgl

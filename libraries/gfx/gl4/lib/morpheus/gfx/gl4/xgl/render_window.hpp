@@ -54,6 +54,31 @@ public:
     [[nodiscard]] static auto
     create(Config const& config, std::span<Context::PixelFormatAttribute const> fbAttributes, Context::Attributes const& contextAttributes = {}) -> Expected;
 
+    /// Creates a render window attached to an externally owned X11 window handle using an internal display connection.
+    /// \note The caller retains ownership of \p window and must keep it alive for the lifetime of this RenderWindow.
+    /// \param[in] window
+    ///     Existing X11 window handle (XID) to attach the OpenGL context to.
+    /// \param[in] config
+    ///     Optional configuration supplying framebuffer defaults such as colour depth.
+    /// \param[in] contextAttributes
+    ///     OpenGL version, profile, and creation flags passed to glXCreateContextAttribsARB.
+    /// \return
+    ///     An expected containing the newly created render window, or an error message if creation failed.
+    [[nodiscard]] static auto create(WindowHandle window, Config const& config = Config{}, Context::Attributes const& contextAttributes = {}) -> Expected;
+
+    /// Creates a render window attached to an externally owned X11 window handle using explicit GLX FBConfig attributes.
+    /// \note The caller retains ownership of \p window and must keep it alive for the lifetime of this RenderWindow.
+    /// \param[in] window
+    ///     Existing X11 window handle (XID) to attach the OpenGL context to.
+    /// \param[in] fbAttributes
+    ///     Explicit GLX framebuffer configuration key-value pairs (None termination is ensured automatically if omitted).
+    /// \param[in] contextAttributes
+    ///     OpenGL version, profile, and creation flags passed to glXCreateContextAttribsARB.
+    /// \return
+    ///     An expected containing the newly created render window, or an error message if creation failed.
+    [[nodiscard]] static auto
+    create(WindowHandle window, std::span<Context::PixelFormatAttribute const> fbAttributes, Context::Attributes const& contextAttributes = {}) -> Expected;
+
     /// Creates a render window attached to an existing X11 display connection and window handle.
     /// \note The caller retains ownership of both \p display and \p window and must keep them alive for the lifetime of this RenderWindow.
     /// \param[in] display

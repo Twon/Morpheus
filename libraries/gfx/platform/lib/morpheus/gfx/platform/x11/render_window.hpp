@@ -43,6 +43,16 @@ public:
     ///     An expected containing the newly created window, or an error message if creation failed.
     [[nodiscard]] static auto create(Config const& config = Config{}) -> Expected;
 
+    /// Wraps an existing X11 Window handle without taking ownership of the window.
+    /// Opens an internal X11 display connection owned by this RenderWindow to query and interact with the window.
+    /// \param[in] window
+    ///     Existing X11 Window handle (XID).
+    /// \param[in] config
+    ///     Optional configuration supplying defaults such as colour depth.
+    /// \return
+    ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
+    [[nodiscard]] static auto create(WindowHandle window, Config const& config = Config{}) -> Expected;
+
     /// Creates an X11 render window on an existing owned display connection using a specific X11 visual.
     /// \param[in] display
     ///     Owned X11 display connection to create the window on.
@@ -120,6 +130,7 @@ public:
     void resize();
 
     /// Runs the X11 event loop for interactive rendering.
+    /// \note No-op for externally owned windows wrapped by WindowHandle alone, whose event loop is managed by the host application.
     void run();
 
     /// Access the underlying X11 window handle.
@@ -137,6 +148,7 @@ public:
 private:
     explicit RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr&& window);
     explicit RenderWindow(Config const& config, DisplayPtr&& display, ColormapPtr&& colormap, WindowPtr&& window);
+    explicit RenderWindow(Config const& config, DisplayPtr&& display, WindowHandle window);
     explicit RenderWindow(Config const& config, Display* display, WindowHandle window);
 
     /// Queries whether this window currently refers to both a live X11 display connection and a valid window handle.

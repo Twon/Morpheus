@@ -179,6 +179,11 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
         auto badWindow = renderSystem->createWindow(badMonitorConfig);
         REQUIRE_FALSE(badWindow.has_value());
         REQUIRE_FALSE(badWindow.error().empty());
+
+        // Null external window handle fails cleanly across all platforms
+        auto nullExternalWindow = renderSystem->createWindow(RenderWindow::WindowHandle{});
+        REQUIRE_FALSE(nullExternalWindow.has_value());
+        REQUIRE_FALSE(nullExternalWindow.error().empty());
     }
 }
 

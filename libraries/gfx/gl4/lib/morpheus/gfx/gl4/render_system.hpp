@@ -47,6 +47,15 @@ public:
         return W::create(config);
     }
 
+    /// Creates an OpenGL 4 render window attached to an externally owned native OS window handle.
+    /// \note The caller retains ownership of the external OS window handle.
+    template <typename W = RenderWindow>
+    requires requires(typename W::WindowHandle handle, typename W::Config const& cfg) { W::create(handle, cfg); }
+    [[nodiscard]] auto createWindow(typename W::WindowHandle handle, typename W::Config const& config = {}) const
+    {
+        return W::create(handle, config);
+    }
+
 private:
     RenderSystem() = default;
 };

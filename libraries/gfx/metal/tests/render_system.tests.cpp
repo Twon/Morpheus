@@ -53,6 +53,7 @@ TEST_CASE("Metal RenderSystem creates an encapsulated RenderWindow backed by the
     RenderWindow::Config badMonitorConfig = config;
     badMonitorConfig.monitor = Monitor{"MissingMetalDisplay", 0, 0, 800, 600, false};
     REQUIRE_FALSE(renderSystem.createWindow(badMonitorConfig));
+    REQUIRE_FALSE(renderSystem.createWindow(static_cast<RenderWindow::WindowHandle>(nullptr)));
     REQUIRE_FALSE(RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nullptr)));
 }
 

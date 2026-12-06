@@ -298,6 +298,8 @@ jobs:
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
+          GDK_BACKEND: "x11"
+          NO_AT_BRIDGE: "1"
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
