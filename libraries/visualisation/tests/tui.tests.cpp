@@ -5,6 +5,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -190,25 +191,30 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::vulkan::RenderSystem>>);
         STATIC_REQUIRE_FALSE(ExposesWindow<Visualisation<gfx::vulkan::RenderSystem>>);
 
-    #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-        if (auto const adapters = gfx::vulkan::RenderSystem::enumerateAdapters(); !adapters.empty())
-        {
-            // LCOV_EXCL_START
-            auto renderSystem = gfx::vulkan::RenderSystem::create(adapters.front());
-            REQUIRE(renderSystem.has_value());
-
-            gfx::WindowConfig vulkanConfig;
-            vulkanConfig.windowName = "Visualisation Vulkan Window";
-            vulkanConfig.width = 240u;
-            vulkanConfig.height = 160u;
-            vulkanConfig.visible = false;
-            vulkanConfig.fullScreen = false;
-
-            auto vulkanVis = Visualisation<gfx::vulkan::RenderSystem>::create(std::move(renderSystem).value(), vulkanConfig);
-            REQUIRE(vulkanVis.has_value());
-            // LCOV_EXCL_STOP
-        }
+        bool const hasDisplay =
+    #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+            std::getenv("DISPLAY") != nullptr;
+    #else
+            true;
     #endif
+        if (hasDisplay)
+        {
+            if (auto const adapters = gfx::vulkan::RenderSystem::enumerateAdapters(); !adapters.empty())
+            {
+                auto renderSystem = gfx::vulkan::RenderSystem::create(adapters.front());
+                REQUIRE(renderSystem.has_value());
+
+                gfx::WindowConfig vulkanConfig;
+                vulkanConfig.windowName = "Visualisation Vulkan Window";
+                vulkanConfig.width = 240u;
+                vulkanConfig.height = 160u;
+                vulkanConfig.visible = false;
+                vulkanConfig.fullScreen = false;
+
+                auto vulkanVis = Visualisation<gfx::vulkan::RenderSystem>::create(std::move(renderSystem).value(), vulkanConfig);
+                REQUIRE(vulkanVis.has_value());
+            }
+        }
 #endif
 #if (MORPHEUS_RENDER_SYSTEM_OPENGL4)
         STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::gl4::RenderSystem<gfx::gl4::GL4Traits>>>);

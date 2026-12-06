@@ -54,6 +54,12 @@ jobs:
           sudo perl -MCPAN -e 'install Capture::Tiny'
           sudo apt-get install -y libdatetime-perl
 
+      - name: Install Virtual Display and Software GPU Drivers
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri
+
       - name: Setup Python
         uses: ./.github/actions/setup-python
 
@@ -103,13 +109,17 @@ jobs:
 
       - name: Test
         shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
           elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
             source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
           fi
-          ctest --preset ${{ env.CONAN_BUILD_PRESET }} --rerun-failed --output-on-failure
+          # Pass -noreset so Xvfb does not reset the X server whenever the last client disconnects
+          # between short-lived CTest processes, which otherwise causes intermittent XOpenDisplay failures.
+          xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" ctest --preset ${{ env.CONAN_BUILD_PRESET }} --rerun-failed --output-on-failure
 
       - name: Generate Coverage Reports
         shell: bash
