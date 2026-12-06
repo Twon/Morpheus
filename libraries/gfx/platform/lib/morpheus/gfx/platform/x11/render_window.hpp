@@ -12,6 +12,10 @@ namespace morpheus::gfx::x11
 
 /*! \class RenderWindow
         A specialisation of the render window for the x11 platform on Linux.
+    \par Moved-from state
+        A moved-from RenderWindow relinquishes ownership of its X11 display and window handles.
+        All member functions guard against a null display or zero window handle so that moved-from
+        instances safely no-op or return neutral defaults.
  */
 // LCOV_EXCL_START
 class RenderWindow : protected gfx::RenderWindow

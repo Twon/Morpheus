@@ -17,6 +17,9 @@ class RenderSystem;
 /// \class RenderWindow
 ///     A specialisation of the render window for the Vulkan graphics API,
 ///     combining the platform OS window with an internally managed Vulkan presentation surface.
+/// \par Moved-from state
+///     A moved-from RenderWindow transfers ownership of both its underlying OS window and internal Vulkan
+///     presentation surface, remaining in a safe empty state where member functions no-op or return neutral defaults.
 class RenderWindow
 {
 public:

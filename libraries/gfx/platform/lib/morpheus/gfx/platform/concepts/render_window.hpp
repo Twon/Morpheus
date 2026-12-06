@@ -13,6 +13,11 @@ namespace morpheus::gfx::concepts
 
 /// \concept RenderWindow
 ///     Constrains platform and graphics-API render windows to a consistent cross-platform interface.
+/// \par Moved-from state
+///     Implementations are move-only and must remain in a safe, well-defined empty state after being moved from:
+///     destroying, reassigning, or invoking query/control methods (`visible()`, `hasFocus()`, `drawableWidth()`,
+///     `drawableHeight()`, `show()`, `resize()`, `run()`, `getHandle()`) on a moved-from window must safely no-op
+///     or return neutral defaults without dereferencing a null OS handle.
 template <typename T>
 concept RenderWindow = requires(T t, T const ct) {
     typename T::WindowHandle;

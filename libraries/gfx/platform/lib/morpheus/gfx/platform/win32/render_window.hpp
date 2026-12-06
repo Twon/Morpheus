@@ -14,6 +14,11 @@ namespace morpheus::gfx::win32
 
 /// \class RenderWindow
 ///     A specialisation of the render window for the Windows platform based on the Win32 API.
+/// \par Moved-from state
+///     A moved-from (or default-constructed) RenderWindow releases ownership of its Win32 `HWND` (`mWindow == nullptr`).
+///     All member functions guard against a null `mWindow` so that moved-from instances—and synchronous `WM_SIZE`
+///     callbacks dispatched during `CreateWindow` before `mWindow` is assigned—safely no-op or return neutral defaults
+///     instead of invoking Win32 APIs with a null handle.
 class RenderWindow : protected gfx::RenderWindow
 {
 public:

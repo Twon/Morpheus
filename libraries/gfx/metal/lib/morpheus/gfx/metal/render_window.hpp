@@ -13,6 +13,9 @@ namespace morpheus::gfx::metal
 /// \class RenderWindow
 ///     A specialisation of the render window for the Apple Metal graphics API,
 ///     combining the common macOS platform Cocoa window with an internally managed CAMetalLayer.
+/// \par Moved-from state
+///     A moved-from RenderWindow transfers ownership of its underlying macOS platform window and remains
+///     in a safe empty state where member functions no-op or return neutral defaults.
 class RenderWindow
 {
 public:

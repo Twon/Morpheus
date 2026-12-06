@@ -15,6 +15,9 @@ namespace morpheus::gfx::gl4::wgl
 
 /// \class RenderWindow
 ///     A specialisation of the render window for the Windows platform based on the Win32 API.
+/// \par Moved-from state
+///     A moved-from RenderWindow transfers ownership of both its underlying Win32 platform window and WGL OpenGL
+///     context, remaining in a safe empty state where member functions no-op or return neutral defaults.
 class RenderWindow
 {
 public:

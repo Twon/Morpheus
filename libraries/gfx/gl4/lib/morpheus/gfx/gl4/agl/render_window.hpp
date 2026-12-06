@@ -14,6 +14,9 @@ namespace morpheus::gfx::gl4::agl
 
 /// \class RenderWindow
 ///     A specialisation of the render window for the Apple macOS platform combining a Cocoa window with an AGL OpenGL context.
+/// \par Moved-from state
+///     A moved-from RenderWindow transfers ownership of both its underlying macOS platform window and AGL OpenGL
+///     context, remaining in a safe empty state where member functions no-op or return neutral defaults.
 class RenderWindow
 {
 public:

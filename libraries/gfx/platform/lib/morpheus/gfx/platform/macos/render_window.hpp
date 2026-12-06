@@ -15,6 +15,10 @@ namespace morpheus::gfx::macos
         A specialisation of the render window for the MacOS platform based on the Cocoa API.
         Provides common Cocoa window/view lifecycle, HiDPI backing metrics, and optional
         CAMetalLayer backing shared across Metal, Vulkan (MoltenVK), and OpenGL (AGL).
+    \par Moved-from state
+        A moved-from RenderWindow relinquishes ownership of its Cocoa handle (`mHandle == nullptr`).
+        All member functions guard against a null handle so that moved-from instances safely no-op
+        or return neutral defaults (and `ensureMetalLayer()` returns an unexpected error).
  */
 class RenderWindow : protected gfx::RenderWindow
 {
