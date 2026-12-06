@@ -29,14 +29,14 @@ int main(int argc, char const* argv[])
 
     for (auto const& monitors : enumerateMonitors())
     {
-        conf::print::print("Monitor: {}\n", monitors);
+        conf::print::print("Monitor: {:h}\n", monitors);
         std::cout.flush(); // Ensure it's not buffered
     }
 
     conf::print::print("Setting up Visualisation with {} render system...\n", configured->renderSystemName);
     if (configured->windowConfig.monitor)
     {
-        conf::print::print("Target Monitor: {}\n", *configured->windowConfig.monitor);
+        conf::print::print("Target Monitor: {:h}\n", *configured->windowConfig.monitor);
     }
     conf::print::print("Configured Window: '{}' ({}x{}) @ ({}, {})\n",
                        configured->windowConfig.windowName,
