@@ -126,6 +126,8 @@ namespace
 
 } // namespace
 
+// LCOV_EXCL_START
+// Requires a live Vulkan loader/ICD and native display server to construct.
 RenderWindow::RenderWindow(gfx::os::RenderWindow&& window, vk::raii::SurfaceKHR&& surface) noexcept
     : mWindow(std::move(window))
     , mSurface(std::move(surface))
@@ -144,7 +146,6 @@ auto RenderWindow::operator=(RenderWindow&& rhs) noexcept -> RenderWindow&
     return *this;
 }
 
-// LCOV_EXCL_START
 auto RenderWindow::create(vk::raii::Instance const& instance, Config const& config) -> Expected
 {
     auto windowResult = gfx::os::RenderWindow::create(config);

@@ -149,8 +149,6 @@ TEST_CASE("Verify deserialisation of std::bitset", "[morpheus.serialisation.bits
             0xFEDCBA9876543210,
         };
 
-        auto const value = std::bitset<256>(toBitString(actualValues));
-
         THEN("Expect the following sequence of operations on the underlying reader")
         {
             InSequence const seq;
