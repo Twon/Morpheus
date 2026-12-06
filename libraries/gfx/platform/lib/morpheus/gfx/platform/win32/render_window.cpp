@@ -7,6 +7,8 @@
 
 #include <libassert/assert.hpp>
 
+#include <wil/resource.h>
+
 #include <algorithm>
 #include <limits>
 #include <tuple>
@@ -421,10 +423,9 @@ auto RenderWindow::backingScaleFactor() const noexcept -> double
     {
         return 1.0;
     }
-    if (HDC const hdc = ::GetDC(mWindow.get()); hdc != nullptr)
+    if (wil::unique_hdc_window const hdc = ::GetDC(mWindow.get()); hdc != nullptr)
     {
-        int const dpiX = ::GetDeviceCaps(hdc, LOGPIXELSX);
-        ::ReleaseDC(mWindow.get(), hdc);
+        int const dpiX = ::GetDeviceCaps(hdc.get(), LOGPIXELSX);
         if (dpiX > 0)
         {
             return static_cast<double>(dpiX) / 96.0;
