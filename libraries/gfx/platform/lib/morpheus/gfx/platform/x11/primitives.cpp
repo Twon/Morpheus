@@ -20,7 +20,7 @@ static_assert(std::is_same_v<ScreenResources, ::XRRScreenResources>);
 namespace detail
 {
 // LCOV_EXCL_START
-void XCloseDisplayDispatch::operator()(Display* display)
+void XCloseDisplayDispatch::operator()(Display* display) noexcept
 {
     if (display)
     {
@@ -32,7 +32,7 @@ XDestroyWindowDispatch::XDestroyWindowDispatch(Display* display) noexcept
     : mDisplay(display)
 {}
 
-void XDestroyWindowDispatch::operator()(typename XDestroyWindowDispatch::pointer window)
+void XDestroyWindowDispatch::operator()(typename XDestroyWindowDispatch::pointer window) noexcept
 {
     if (mDisplay && window)
     {
@@ -40,7 +40,7 @@ void XDestroyWindowDispatch::operator()(typename XDestroyWindowDispatch::pointer
     }
 }
 
-void XDestroyScreenResource::operator()(typename XDestroyScreenResource::pointer screenResource)
+void XDestroyScreenResource::operator()(typename XDestroyScreenResource::pointer screenResource) noexcept
 {
     if (screenResource)
     {
