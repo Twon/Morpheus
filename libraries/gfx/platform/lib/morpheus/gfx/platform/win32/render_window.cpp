@@ -403,7 +403,54 @@ conf::exp::expected<RenderWindow, std::string> RenderWindow::create(Config const
 bool RenderWindow::visible() const noexcept
 {
     // If only it where this simple, IsWindowVisible only queries the status flag, not if it is actually visible: https://stackoverflow.com/a/6269768/4764531
-    return IsWindowVisible(mWindow.get()) == TRUE;
+    return mWindow && ::IsWindowVisible(mWindow.get()) == TRUE;
+}
+
+bool RenderWindow::hasFocus() const noexcept
+{
+    if (!mWindow)
+    {
+        return false;
+    }
+    return ::GetForegroundWindow() == mWindow.get() || ::GetFocus() == mWindow.get();
+}
+
+auto RenderWindow::backingScaleFactor() const noexcept -> double
+{
+    if (!mWindow)
+    {
+        return 1.0;
+    }
+    if (HDC const hdc = ::GetDC(mWindow.get()); hdc != nullptr)
+    {
+        int const dpiX = ::GetDeviceCaps(hdc, LOGPIXELSX);
+        ::ReleaseDC(mWindow.get(), hdc);
+        if (dpiX > 0)
+        {
+            return static_cast<double>(dpiX) / 96.0;
+        }
+    }
+    return 1.0;
+}
+
+auto RenderWindow::drawableWidth() const noexcept -> std::uint32_t
+{
+    return mWindow ? static_cast<std::uint32_t>(width()) : 0u;
+}
+
+auto RenderWindow::drawableHeight() const noexcept -> std::uint32_t
+{
+    return mWindow ? static_cast<std::uint32_t>(height()) : 0u;
+}
+
+void RenderWindow::show()
+{
+    if (!mWindow)
+    {
+        return;
+    }
+    ::ShowWindow(mWindow.get(), SW_SHOW);
+    ::SetForegroundWindow(mWindow.get());
 }
 
 void RenderWindow::resize()
@@ -443,5 +490,17 @@ void RenderWindow::resize()
 
     debugPrint(conf::fmt::format("Window <{}> is at start <{}, {}> with dimensions <{}, {}>\n", mWindowName, mStartX, mStartY, mWidth, mHeight));
 }
+
+// LCOV_EXCL_START
+void RenderWindow::run()
+{
+    ::MSG msg{};
+    while (::GetMessage(&msg, nullptr, 0, 0) > 0)
+    {
+        ::TranslateMessage(&msg);
+        ::DispatchMessage(&msg);
+    }
+}
+// LCOV_EXCL_STOP
 
 } // namespace morpheus::gfx::win32

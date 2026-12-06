@@ -1,7 +1,7 @@
 #include <morpheus/application/po/options.hpp>
 #include <morpheus/core/conformance/print.hpp>
 #include <morpheus/gfx/metal/render_system.hpp>
-#include <morpheus/gfx/platform/macos/monitor.hpp>
+#include <morpheus/gfx/platform/monitor.hpp>
 #include <morpheus/vis/tui.hpp>
 #include <morpheus/vis/visualisation.hpp>
 
@@ -9,7 +9,6 @@
 
 using namespace morpheus;
 using namespace morpheus::application::po;
-using namespace morpheus::gfx::macos;
 
 int main(int argc, char const* argv[])
 {
@@ -27,16 +26,16 @@ int main(int argc, char const* argv[])
         return 0;
     }
 
-    for (auto const& monitors : enumerateMonitors())
+    for (auto const& monitor : gfx::enumerateMonitors())
     {
-        conf::print::print("Monitor: {:h}\n", monitors);
+        conf::print::print("Monitor: {}\n", monitor);
         std::cout.flush(); // Ensure it's not buffered
     }
 
     conf::print::print("Setting up Visualisation with {} render system...\n", configured->renderSystemName);
     if (configured->windowConfig.monitor)
     {
-        conf::print::print("Target Monitor: {:h}\n", *configured->windowConfig.monitor);
+        conf::print::print("Target Monitor: {}\n", *configured->windowConfig.monitor);
     }
     conf::print::print("Configured Window: '{}' ({}x{}) @ ({}, {})\n",
                        configured->windowConfig.windowName,
@@ -54,11 +53,5 @@ int main(int argc, char const* argv[])
         return 1;
     }
 
-    if (auto const layer = gfx::metal::RenderSystem::attachMetalLayer(visualisation->window()); !layer)
-    {
-        conf::print::print("Failed to initialize Metal layer: {}\n", layer.error());
-        return 1;
-    }
-
-    gfx::macos::RenderWindow::runEventLoop();
+    visualisation->run();
 }

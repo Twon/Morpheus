@@ -106,6 +106,9 @@ public:
 
     void resize();
 
+    /// Runs the macOS Cocoa application event loop for interactive rendering.
+    void run() { runEventLoop(); }
+
     /// Access the underlying OS Window handle (NSWindow* or wrapped NSView*).
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mHandle; }
 

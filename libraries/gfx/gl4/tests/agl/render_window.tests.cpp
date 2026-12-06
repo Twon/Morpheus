@@ -155,13 +155,9 @@ TEST_CASE("Create and operate an AGL RenderWindow", "[morpheus.gfx.gl4.agl.rende
         REQUIRE_FALSE(window.fullScreen());
         REQUIRE_FALSE(window.visible());
         REQUIRE(window.getHandle() != nullptr);
-        REQUIRE(window.getViewHandle() != nullptr);
         REQUIRE(window.backingScaleFactor() >= 1.0);
         REQUIRE(window.drawableWidth() >= window.width());
         REQUIRE(window.drawableHeight() >= window.height());
-        REQUIRE(window.platformWindow().getHandle() == window.getHandle());
-        REQUIRE(window.platformWindow().getViewHandle() == window.getViewHandle());
-        REQUIRE(window.platformWindow().getMetalLayer() == nullptr);
         REQUIRE(window.context().getGL() != nullptr);
         REQUIRE(window.context().getPixelFormat() != nullptr);
         REQUIRE(window.context().getNativeContext() != nullptr);

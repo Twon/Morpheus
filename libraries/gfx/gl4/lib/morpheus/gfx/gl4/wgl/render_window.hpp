@@ -38,6 +38,9 @@ public:
 
     // static auto create(WindowHandle handle) -> conf::exp::expected<RenderWindow, std::string>;
 
+    /// \copydoc gfx::RenderWindow::name()
+    [[nodiscard]] auto name() const noexcept -> std::string const& { return mWindow.name(); }
+
     /// \copydoc gfx::RenderTarget::width()
     [[nodiscard]] auto width() const noexcept -> std::uint16_t { return mWindow.width(); }
 
@@ -47,11 +50,47 @@ public:
     /// \copydoc gfx::RenderTarget::colourDepth()
     [[nodiscard]] auto colourDepth() const noexcept -> std::uint16_t { return mWindow.colourDepth(); }
 
+    /// \copydoc gfx::RenderWindow::startX()
+    [[nodiscard]] auto startX() const noexcept -> std::uint16_t { return mWindow.startX(); }
+
+    /// \copydoc gfx::RenderWindow::startY()
+    [[nodiscard]] auto startY() const noexcept -> std::uint16_t { return mWindow.startY(); }
+
     /// \copydoc gfx::RenderWindow::refreshRate()
     [[nodiscard]] auto refreshRate() const noexcept -> std::uint16_t { return mWindow.refreshRate(); }
 
+    /// \copydoc gfx::RenderWindow::fullScreen()
+    [[nodiscard]] auto fullScreen() const noexcept -> bool { return mWindow.fullScreen(); }
+
     /// \copydoc gfx::RenderWindow::monitor()
     [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return mWindow.monitor(); }
+
+    /// Queries whether the window is currently visible.
+    [[nodiscard]] auto visible() const noexcept -> bool { return mWindow.visible(); }
+
+    /// Queries whether the window currently has input focus.
+    [[nodiscard]] auto hasFocus() const noexcept -> bool { return mWindow.hasFocus(); }
+
+    /// Query the HiDPI backing scale factor for the window.
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double { return mWindow.backingScaleFactor(); }
+
+    /// Query the drawable pixel width of the window.
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t { return mWindow.drawableWidth(); }
+
+    /// Query the drawable pixel height of the window.
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t { return mWindow.drawableHeight(); }
+
+    /// Brings the window to the front and makes it visible.
+    auto show() -> void { mWindow.show(); }
+
+    /// Synchronises stored dimensions with the underlying Win32 window.
+    auto resize() -> void { mWindow.resize(); }
+
+    /// Runs the Win32 message loop for interactive rendering.
+    auto run() -> void { mWindow.run(); }
+
+    /// Access the underlying Win32 window handle.
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 
 private:
     RenderWindow() = default;

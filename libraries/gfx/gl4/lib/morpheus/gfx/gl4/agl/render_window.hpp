@@ -18,7 +18,6 @@ class RenderWindow
 {
 public:
     using WindowHandle = gfx::macos::RenderWindow::WindowHandle;
-    using ViewHandle = gfx::macos::RenderWindow::ViewHandle;
     using Config = gfx::macos::RenderWindow::Config;
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
@@ -124,6 +123,9 @@ public:
     /// Synchronises stored dimensions with the underlying Cocoa window/view and updates the OpenGL drawable.
     auto resize() -> void;
 
+    /// Runs the macOS Cocoa application event loop for interactive rendering.
+    auto run() -> void { mWindow.run(); }
+
     /// Swaps the front and back buffers of the attached OpenGL drawable.
     auto swapBuffers() -> void;
 
@@ -141,15 +143,6 @@ public:
 
     /// Access the underlying Cocoa window or view handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
-
-    /// Access the underlying Cocoa NSView* handle.
-    [[nodiscard]] auto getViewHandle() const noexcept -> ViewHandle { return mWindow.getViewHandle(); }
-
-    /// Access the underlying macOS platform render window.
-    [[nodiscard]] auto platformWindow() noexcept -> gfx::macos::RenderWindow& { return mWindow; }
-
-    /// Access the underlying macOS platform render window (const).
-    [[nodiscard]] auto platformWindow() const noexcept -> gfx::macos::RenderWindow const& { return mWindow; }
 
     /// Access the underlying AGL OpenGL context.
     [[nodiscard]] auto context() noexcept -> Context& { return mContext; }

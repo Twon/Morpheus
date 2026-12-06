@@ -13,37 +13,44 @@ TEST_CASE("Verify the Graphics API", "[morpheus.gfx.metal.render_system.api]")
     STATIC_REQUIRE(!RenderSystem::getGraphicsApiDescription().empty());
 }
 
-TEST_CASE("Metal RenderSystem uses the common macOS platform RenderWindow", "[morpheus.gfx.metal.render_system.window]")
+TEST_CASE("Metal RenderSystem creates an encapsulated RenderWindow backed by the common macOS window", "[morpheus.gfx.metal.render_system.window]")
 {
-    RenderSystem::Window::Config config;
+    RenderSystem const renderSystem;
+
+    RenderWindow::Config config;
     config.windowName = "Metal Platform Window";
     config.width = 320u;
     config.height = 200u;
+    config.colourDepth = 32u;
     config.visible = false;
     config.fullScreen = false;
 
-    auto windowResult = RenderSystem::Window::create(config);
+    auto windowResult = renderSystem.createWindow(config);
     REQUIRE(windowResult);
 
     auto window = std::move(windowResult).value();
-    REQUIRE(window.getHandle() != nullptr);
-    REQUIRE(window.getViewHandle() != nullptr);
-    REQUIRE(window.getMetalLayer() == nullptr);
+    auto const originalHandle = window.getHandle();
+    REQUIRE(originalHandle != nullptr);
+    REQUIRE(window.name() == "Metal Platform Window");
+    REQUIRE(window.width() == 320u);
+    REQUIRE(window.height() == 200u);
+    REQUIRE(window.colourDepth() == 32u);
+    REQUIRE_FALSE(window.fullScreen());
+    REQUIRE_FALSE(window.visible());
+    REQUIRE(window.backingScaleFactor() >= 1.0);
+    REQUIRE(window.drawableWidth() >= window.width());
+    REQUIRE(window.drawableHeight() >= window.height());
 
-    auto layerResult = RenderSystem::attachMetalLayer(window);
-    REQUIRE(layerResult);
-    REQUIRE(layerResult.value() != nullptr);
-    REQUIRE(window.getMetalLayer() == layerResult.value());
+    window.resize();
 
-    // Subsequent attach calls reuse the same CAMetalLayer
-    auto layerAgain = RenderSystem::attachMetalLayer(window);
-    REQUIRE(layerAgain);
-    REQUIRE(layerAgain.value() == layerResult.value());
+    RenderWindow moved{std::move(window)};
+    REQUIRE(moved.getHandle() == originalHandle);
+    REQUIRE(window.getHandle() == nullptr);
 
-    // Moved-from window fails cleanly
-    RenderSystem::Window moved{std::move(window)};
-    REQUIRE(moved.getMetalLayer() == layerResult.value());
-    REQUIRE_FALSE(RenderSystem::attachMetalLayer(window));
+    RenderWindow::Config badMonitorConfig = config;
+    badMonitorConfig.monitor = Monitor{"MissingMetalDisplay", 0, 0, 800, 600, false};
+    REQUIRE_FALSE(renderSystem.createWindow(badMonitorConfig));
+    REQUIRE_FALSE(RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nullptr)));
 }
 
 } // namespace morpheus::gfx::metal

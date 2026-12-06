@@ -37,6 +37,9 @@ public:
     ///     An expected of the newly created window, or an error if creation failed.
     static conf::exp::expected<RenderWindow, std::string> create(Config const& config = Config{});
 
+    /// \copydoc gfx::RenderWindow::name()
+    [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
+
     /// \copydoc gfx::RenderTarget::width()
     [[nodiscard]] std::uint16_t width() const noexcept { return gfx::RenderWindow::width(); }
 
@@ -45,6 +48,12 @@ public:
 
     /// \copydoc gfx::RenderTarget::colourDepth()
     [[nodiscard]] std::uint16_t colourDepth() const noexcept { return gfx::RenderWindow::colourDepth(); }
+
+    /// \copydoc gfx::RenderWindow::startX()
+    [[nodiscard]] std::uint16_t startX() const noexcept { return gfx::RenderWindow::startX(); }
+
+    /// \copydoc gfx::RenderWindow::startY()
+    [[nodiscard]] std::uint16_t startY() const noexcept { return gfx::RenderWindow::startY(); }
 
     /// \copydoc gfx::RenderWindow::refreshRate()
     [[nodiscard]] std::uint16_t refreshRate() const noexcept { return gfx::RenderWindow::refreshRate(); }
@@ -60,14 +69,34 @@ public:
 
     [[nodiscard]] bool visible() const noexcept;
 
+    /// Does the window currently have input focus?
+    [[nodiscard]] bool hasFocus() const noexcept;
+
+    /// Query the HiDPI backing scale factor for the window (defaults to 1.0).
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double;
+
+    /// Query the drawable pixel width of the window.
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t;
+
+    /// Query the drawable pixel height of the window.
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t;
+
     //    void isHidden(bool const hidden) const noexcept
     //    void isFocus(bool const focus) const noexcept
     //    void isVisible(bool const visible) const noexcept
 
+    void show();
+
     void resize();
 
+    /// Runs the Win32 message loop for interactive rendering.
+    void run();
+
     /// Access the underlying OS Window handle.
-    auto getHandle() const noexcept { return mWindow.get(); }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.get(); }
+
+    /// Access the initiating Win32 module instance handle.
+    [[nodiscard]] auto getInstance() const noexcept -> HINSTANCE { return mHInstance.value_or(nullptr); }
 
 private:
     explicit RenderWindow(Config const& config)

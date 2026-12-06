@@ -87,9 +87,19 @@ auto createInstance(vk::raii::Context const& context, std::string_view const app
             extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
         }
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-        else if (ext.extensionName.data() == std::string_view(VK_EXT_METAL_SURFACE_EXTENSION_NAME))
+        else if (ext.extensionName.data() == std::string_view("VK_EXT_metal_surface"))
         {
-            extensions.push_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
+            extensions.push_back("VK_EXT_metal_surface");
+        }
+#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
+        else if (ext.extensionName.data() == std::string_view("VK_KHR_win32_surface"))
+        {
+            extensions.push_back("VK_KHR_win32_surface");
+        }
+#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+        else if (ext.extensionName.data() == std::string_view("VK_KHR_xlib_surface"))
+        {
+            extensions.push_back("VK_KHR_xlib_surface");
         }
 #endif
     }
@@ -175,28 +185,9 @@ auto RenderSystem::create(Adapter const& adapter, std::string_view const appName
     }
 }
 
-auto RenderSystem::createSurface(Window& window) const -> conf::exp::expected<vk::raii::SurfaceKHR, std::string>
+auto RenderSystem::createWindow(Window::Config const& config) const -> Window::Expected
 {
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-    auto layerResult = window.ensureMetalLayer();
-    if (!layerResult)
-    {
-        return conf::exp::unexpected(std::move(layerResult).error());
-    }
-
-    try
-    {
-        vk::MetalSurfaceCreateInfoEXT const createInfo{{}, static_cast<CAMetalLayer const*>(layerResult.value())};
-        return vk::raii::SurfaceKHR(mInstance, createInfo);
-    }
-    catch (std::exception const& ex)
-    {
-        return conf::exp::unexpected(std::string(ex.what()));
-    }
-#else
-    (void)window;
-    return conf::exp::unexpected(std::string{"Vulkan surface creation is not implemented for this platform."});
-#endif
+    return Window::create(mInstance, config);
 }
 // LCOV_EXCL_STOP
 //---------------------------------------------------------------------------------------------------------------------
