@@ -250,6 +250,8 @@ class Morpheus(ConanFile):
             self.options["wxwidgets"].webview = False
             self.options["wxwidgets"].xml = False
             self.options["wxwidgets"].xrc = False
+            # Disable wxWebRequest alongside sockets so wxnet (and webrequest_curl.cpp, which calls wxCloseSocket) is skipped.
+            self.options["wxwidgets"].custom_disables = "wxUSE_WEBREQUEST"
             if self.settings.os in ["Linux", "Macos"]:
                 self.options["wxwidgets"].secretstore = False
             if self.settings.os == "Linux":
