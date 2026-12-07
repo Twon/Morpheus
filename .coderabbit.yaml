@@ -1,0 +1,77 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: "en-GB"
+early_access: false
+
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  collapse_walkthrough: false
+  changed_files_summary: true
+  sequence_diagrams: true
+  assess_linked_issues: true
+  related_issues: true
+  related_prs: true
+  suggested_labels: true
+  auto_apply_labels: false
+  suggested_reviewers: false
+  auto_assign_reviewers: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "main"
+
+  path_filters:
+    - "!build*/**"
+    - "!.conan2/**"
+    - "!.venv/**"
+    - "!**/*.log"
+
+  path_instructions:
+    - path: "libraries/**/*.{hpp,cpp,h,c,mm,m}"
+      instructions: |
+        - This is a high-performance, cross-platform C++23 game engine targeting GCC, Clang, AppleClang, and MSVC across Linux, macOS, and Windows.
+        - Focus on correctness, undefined behaviour, object lifetimes/RAII, resource leaks (especially in graphics and platform backends such as Vulkan, OpenGL, Metal, DirectX 12, X11, Win32, and macOS), thread safety, and performance regressions.
+        - Flag platform-specific assumptions or non-portable standard library usage (e.g. libstdc++ vs libc++ vs MSVC STL differences).
+        - Do not comment on code formatting or spelling unless it affects correctness; clang-format and codespell are enforced via pre-commit.
+
+    - path: "examples/**/*.{hpp,cpp}"
+      instructions: |
+        - Ensure examples remain concise, idiomatic C++23, and properly handle errors and resource cleanup.
+
+    - path: "**/CMakeLists.txt"
+      instructions: |
+        - Use modern target-based CMake (4.0+) with explicit PUBLIC/PRIVATE/INTERFACE visibility and Conan 2 integration.
+        - Check for cross-platform generator expression issues across single-config and multi-config generators.
+
+    - path: "cmake/**/*.cmake"
+      instructions: |
+        - Check CMake module/function portability across Linux, macOS, and Windows and across GCC, Clang, AppleClang, and MSVC.
+
+    - path: ".github/**/*.{yml,yaml}"
+      instructions: |
+        - Check GitHub Actions permissions (least privilege), caching correctness, pinned action versions, and cross-platform shell behaviour.
+
+    - path: "conanfile.py"
+      instructions: |
+        - Follow Conan 2 idioms and check option/requirement handling across Linux, macOS, and Windows profiles.
+
+  tools:
+    clang:
+      enabled: true
+    cppcheck:
+      enabled: true
+    actionlint:
+      enabled: true
+    yamllint:
+      enabled: true
+    ruff:
+      enabled: true
+    gitleaks:
+      enabled: true
+
+chat:
+  auto_reply: true
