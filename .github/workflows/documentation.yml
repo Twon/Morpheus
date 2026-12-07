@@ -71,7 +71,7 @@ jobs:
       - name: Conan Install
         shell: bash
         run: |
-          conan install "${{ github.workspace }}" --build missing -o build_docs=True
+          conan install "${{ github.workspace }}" --build missing -o build_docs=True -c tools.build:skip_test=True
 
       - name: Configure CMake
         shell: bash
@@ -79,7 +79,7 @@ jobs:
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
           fi
-          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} -DMORPHEUS_BUILD_DOCUMENTATION:BOOL=ON
+          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} -DBUILD_TESTING=OFF -DMORPHEUS_BUILD_DOCUMENTATION:BOOL=ON
 
       - name: Build Documentation
         shell: bash

@@ -77,9 +77,7 @@ struct ExampleOptions
         return {};
     }
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-    return static_cast<HWND>(window->GetHandle());
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS) || (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
     return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(window->GetHandle());
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
     if (wxWindow* const topLevel = wxGetTopLevelParent(window); topLevel != nullptr && topLevel != window)
@@ -182,7 +180,8 @@ public:
                                       {
                                           return;
                                       }
-                                      constexpr auto api = decltype(+boost::hana::first(pair))::type::value;
+                                      using ApiConstant = typename decltype(+boost::hana::first(pair))::type;
+                                      constexpr auto api = ApiConstant::value;
                                       if (matchPreferredOnly != (api == preferredApi))
                                       {
                                           return;

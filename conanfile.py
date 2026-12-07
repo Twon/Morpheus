@@ -252,6 +252,10 @@ class Morpheus(ConanFile):
             self.options["wxwidgets"].xrc = False
             if self.settings.os in ["Linux", "Macos"]:
                 self.options["wxwidgets"].secretstore = False
+            if self.settings.os == "Linux":
+                # GTK3 renders via PangoCairo (not legacy Xft) and Morpheus Linux windowing targets X11.
+                self.options["pango"].with_xft = False
+                self.options["xkbcommon"].with_wayland = False
 
         if self.settings.compiler.get_safe("cppstd"):
             check_min_cppstd(self, self._minimum_cpp_standard)
