@@ -57,9 +57,11 @@ public:
     /// Expected result type for the Context creation function.
     using Expected = conf::exp::expected<Context, std::string>;
 
-    /// Creates a new OpenGL context using the global default device context.
+    /// Creates a new OpenGL context for the given window.
     /// \param window The window to create the OpenGL context for.
-    /// \param pfd The pixel format descriptor to use for the OpenGL context.
+    /// \param pfd The pixel format descriptor to choose and set when the window has no configured pixel format yet.
+    /// \note Win32 permits setting a window's pixel format only once. If the window already has a configured pixel
+    ///     format, \p pfd is ignored and the existing pixel format is reused as-is.
     /// \return Returns an expected containing the new OpenGL context or an error message.
     static auto create(HWND const window, PIXELFORMATDESCRIPTOR const& pfd) -> Expected;
 
