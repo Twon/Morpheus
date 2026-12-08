@@ -504,6 +504,43 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         REQUIRE(attrs1.height == 180);
         REQUIRE(attrs2.width == 96);
         REQUIRE(attrs2.height == 64);
+
+        // Wrap external X11 windows by WindowHandle alone (opens an internal owned X11 display connection).
+        {
+            auto handleOnlyResult = RenderWindow::create(rawWindow1);
+            INFO("External handle-only create error: " << (handleOnlyResult.has_value() ? std::string_view{} : std::string_view{handleOnlyResult.error()}));
+            REQUIRE(handleOnlyResult);
+
+            auto& handleOnly = handleOnlyResult.value();
+            REQUIRE(handleOnly.getDisplay() != nullptr);
+            REQUIRE(handleOnly.getDisplay() != rawDisplay);
+            REQUIRE(handleOnly.getHandle() == rawWindow1);
+            REQUIRE(handleOnly.name() == "External X11 Window");
+            REQUIRE(handleOnly.width() == 320u);
+            REQUIRE(handleOnly.height() == 180u);
+            REQUIRE(handleOnly.context().getGL() != nullptr);
+
+            auto prev = handleOnly.makeCurrent();
+            REQUIRE(prev);
+            REQUIRE(glXGetCurrentContext() == handleOnly.context().getGL());
+            handleOnly.swapBuffers();
+            handleOnly.clearCurrent();
+            handleOnly.run();
+
+            auto const explicitAttrs = defaultWindowAttributes();
+            auto handleOnlyExplicitResult = RenderWindow::create(rawWindow2, explicitAttrs);
+            INFO("External handle-only explicit create error: " << (handleOnlyExplicitResult.has_value() ? std::string_view{}
+                                                                                                         : std::string_view{handleOnlyExplicitResult.error()}));
+            REQUIRE(handleOnlyExplicitResult);
+            REQUIRE(handleOnlyExplicitResult.value().getDisplay() != nullptr);
+            REQUIRE(handleOnlyExplicitResult.value().getDisplay() != rawDisplay);
+            REQUIRE(handleOnlyExplicitResult.value().getHandle() == rawWindow2);
+            REQUIRE(handleOnlyExplicitResult.value().context().getGL() != nullptr);
+        }
+
+        // External windows must still be alive after single-handle RenderWindow teardown.
+        REQUIRE(XGetWindowAttributes(rawDisplay, rawWindow1, &attrs1) != 0);
+        REQUIRE(XGetWindowAttributes(rawDisplay, rawWindow2, &attrs2) != 0);
     }
 
     SECTION("Move construction and move assignment transfer window and context ownership cleanly")
@@ -626,6 +663,22 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         auto const bogusHandleExplicit = RenderWindow::create(display, RenderWindow::WindowHandle{0x7FFFFFFFul}, attrs);
         REQUIRE_FALSE(bogusHandleExplicit);
         REQUIRE_FALSE(bogusHandleExplicit.error().empty());
+
+        auto const handleOnlyZeroDefault = RenderWindow::create(RenderWindow::WindowHandle{});
+        REQUIRE_FALSE(handleOnlyZeroDefault);
+        REQUIRE_FALSE(handleOnlyZeroDefault.error().empty());
+
+        auto const handleOnlyZeroExplicit = RenderWindow::create(RenderWindow::WindowHandle{}, attrs);
+        REQUIRE_FALSE(handleOnlyZeroExplicit);
+        REQUIRE_FALSE(handleOnlyZeroExplicit.error().empty());
+
+        auto const handleOnlyBogusDefault = RenderWindow::create(RenderWindow::WindowHandle{0x7FFFFFFFul});
+        REQUIRE_FALSE(handleOnlyBogusDefault);
+        REQUIRE_FALSE(handleOnlyBogusDefault.error().empty());
+
+        auto const handleOnlyBogusExplicit = RenderWindow::create(RenderWindow::WindowHandle{0x7FFFFFFFul}, attrs);
+        REQUIRE_FALSE(handleOnlyBogusExplicit);
+        REQUIRE_FALSE(handleOnlyBogusExplicit.error().empty());
     }
 }
 

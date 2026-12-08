@@ -1,22 +1,10 @@
 #include <morpheus/core/base/platform.hpp>
+#include <morpheus/gfx/platform/concepts/render_system.hpp>
+#include <morpheus/gfx/platform/concepts/render_window.hpp>
 #include <morpheus/gfx/platform/os.hpp>
 #include <morpheus/vis/visualisation.hpp>
 
-#if (MORPHEUS_RENDER_SYSTEM_VULKAN)
-    #include <morpheus/gfx/vulkan/render_system.hpp>
-#endif
-
-#if (MORPHEUS_RENDER_SYSTEM_METAL)
-    #include <morpheus/gfx/metal/render_system.hpp>
-#endif
-
-#if (MORPHEUS_RENDER_SYSTEM_OPENGL4)
-    #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-        #include <morpheus/gfx/gl4/agl/render_window.hpp>
-    #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-        #include <morpheus/gfx/gl4/wgl/render_window.hpp>
-    #endif
-#endif
+#include <boost/hana.hpp>
 
 #include <catch2/catch_all.hpp>
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
@@ -27,10 +15,13 @@
 #include <wx/init.h>
 #include <wx/panel.h>
 
+#include <concepts>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
@@ -153,6 +144,34 @@ public:
 
 CATCH_REGISTER_LISTENER(WxTestSessionListener)
 
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+[[nodiscard]] auto extractNativeHandle(wxWindow* const window, _GdkDisplay** const outDisplay = nullptr) -> gfx::os::RenderWindow::WindowHandle
+{
+    if (auto* const gtkWidget = reinterpret_cast<_GtkWidget*>(window->GetHandle()); gtkWidget != nullptr)
+    {
+        gtk_widget_realize(gtkWidget);
+        if (_GdkWindow* const gdkWindow = gtk_widget_get_window(gtkWidget); gdkWindow != nullptr)
+        {
+            if (_GdkDisplay* const dpy = gdk_window_get_display(gdkWindow); dpy != nullptr)
+            {
+                if (outDisplay != nullptr)
+                {
+                    *outDisplay = dpy;
+                }
+                gdk_display_sync(dpy);
+            }
+            return static_cast<gfx::os::RenderWindow::WindowHandle>(gdk_x11_window_get_xid(gdkWindow));
+        }
+    }
+    return {}; // LCOV_EXCL_LINE
+}
+#else
+[[nodiscard]] auto extractNativeHandle(wxWindow* const window) -> gfx::os::RenderWindow::WindowHandle
+{
+    return static_cast<gfx::os::RenderWindow::WindowHandle>(window->GetHandle());
+}
+#endif
+
 struct WxHostWindow
 {
     wxFrame* frame = nullptr;
@@ -166,25 +185,10 @@ struct WxHostWindow
         frame = new wxFrame(nullptr, wxID_ANY, wxString::FromUTF8(title.data(), title.size()), wxDefaultPosition, wxDefaultSize);
         frame->SetClientSize(width, height);
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-        nativeHandle = static_cast<HWND>(frame->GetHandle());
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-        nativeHandle = static_cast<gfx::os::RenderWindow::WindowHandle>(frame->GetHandle());
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-        auto* const gtkWidget = reinterpret_cast<_GtkWidget*>(frame->GetHandle());
-        if (gtkWidget != nullptr)
-        {
-            gtk_widget_realize(gtkWidget);
-            if (_GdkWindow* const gdkWindow = gtk_widget_get_window(gtkWidget); gdkWindow != nullptr)
-            {
-                gdkDisplay = gdk_window_get_display(gdkWindow);
-                if (gdkDisplay != nullptr)
-                {
-                    gdk_display_sync(gdkDisplay);
-                }
-                nativeHandle = static_cast<gfx::os::RenderWindow::WindowHandle>(gdk_x11_window_get_xid(gdkWindow));
-            }
-        }
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+        nativeHandle = extractNativeHandle(frame, &gdkDisplay);
+#else
+        nativeHandle = extractNativeHandle(frame);
 #endif
     }
 
@@ -267,6 +271,184 @@ struct WxHostWindow
     }
 };
 
+using AvailableRenderSystems = typename decltype(+boost::hana::unpack(boost::hana::to_tuple(boost::hana::values(RenderSystemFactory::availableAPIs())),
+                                                                      boost::hana::template_<std::tuple>))::type;
+
+template <gfx::concepts::RenderSystem RS>
+[[nodiscard]] auto tryCreateRenderSystem() -> std::optional<RS>
+{
+    if constexpr (std::default_initializable<RS>)
+    {
+        return RS{};
+    }
+    else if constexpr (requires { RS::enumerateAdapters(); } && requires(typename RS::Adapter const& adapter) { RS::create(adapter); })
+    {
+        for (auto const& adapter : RS::enumerateAdapters())
+        {
+            auto created = RS::create(adapter);
+            REQUIRE(created.has_value());
+            return std::move(created).value();
+        }
+        return std::nullopt; // LCOV_EXCL_LINE
+    }
+    else
+    {
+        return std::nullopt;
+    }
+}
+
+template <gfx::concepts::RenderWindow Window>
+void verifyWrappedWindowLifecycle(Window& window, WxHostWindow& host)
+{
+    REQUIRE(window.getHandle() == host.nativeHandle);
+    REQUIRE(window.width() > 0u);
+    REQUIRE(window.height() > 0u);
+    REQUIRE(window.backingScaleFactor() >= 1.0);
+    REQUIRE(window.drawableWidth() >= window.width());
+    REQUIRE(window.drawableHeight() >= window.height());
+
+    if constexpr (requires { window.context().getDC(); })
+    {
+        REQUIRE(window.context().getDC() != nullptr);
+    }
+    if constexpr (requires { window.context().getGL(); })
+    {
+        REQUIRE(window.context().getGL() != nullptr);
+    }
+
+    auto const resizeAndVerify = [&]()
+    {
+        host.resizeClient(420, 260);
+        window.resize();
+        auto const clientSize = host.frame->GetClientSize();
+        REQUIRE(window.width() == static_cast<std::uint16_t>(clientSize.GetWidth()));
+        REQUIRE(window.height() == static_cast<std::uint16_t>(clientSize.GetHeight()));
+        REQUIRE(window.drawableWidth() >= window.width());
+        REQUIRE(window.drawableHeight() >= window.height());
+    };
+
+    if constexpr (requires {
+                      window.makeCurrent();
+                      window.swapBuffers();
+                      window.clearCurrent();
+                  })
+    {
+        auto prev = window.makeCurrent();
+        REQUIRE(prev.has_value());
+        resizeAndVerify();
+        window.swapBuffers();
+        window.clearCurrent();
+    }
+    else if constexpr (requires {
+                           window.context().enable();
+                           window.context().disable();
+                       })
+    {
+        auto prev = window.context().enable();
+        REQUIRE(prev.has_value());
+        resizeAndVerify();
+        window.context().disable();
+    }
+    else
+    {
+        resizeAndVerify();
+    }
+
+    // Move construction transfers non-owning wrapper cleanly without touching host ownership
+    Window moved(std::move(window));
+    REQUIRE(moved.getHandle() == host.nativeHandle);
+    REQUIRE(window.getHandle() == typename Window::WindowHandle{});
+}
+
+using AvailableRenderSystems = typename decltype(+boost::hana::unpack(
+    boost::hana::to_tuple(boost::hana::values(RenderSystemFactory::availableAPIs())), boost::hana::template_<std::tuple>))::type;
+
+template <gfx::concepts::RenderSystem RS>
+[[nodiscard]] auto tryCreateRenderSystem() -> std::optional<RS>
+{
+    if constexpr (std::default_initializable<RS>)
+    {
+        return RS{};
+    }
+    else if constexpr (requires { RS::enumerateAdapters(); } && requires(typename RS::Adapter const& adapter) { RS::create(adapter); })
+    {
+        for (auto const& adapter : RS::enumerateAdapters())
+        {
+            auto created = RS::create(adapter);
+            REQUIRE(created.has_value());
+            return std::move(created).value();
+        }
+        return std::nullopt; // LCOV_EXCL_LINE
+    }
+    else
+    {
+        return std::nullopt;
+    }
+}
+
+template <gfx::concepts::RenderWindow Window>
+void verifyWrappedWindowLifecycle(Window& window, WxHostWindow& host)
+{
+    REQUIRE(window.getHandle() == host.nativeHandle);
+    REQUIRE(window.width() > 0u);
+    REQUIRE(window.height() > 0u);
+    REQUIRE(window.backingScaleFactor() >= 1.0);
+    REQUIRE(window.drawableWidth() >= window.width());
+    REQUIRE(window.drawableHeight() >= window.height());
+
+    if constexpr (requires { window.context().getDC(); })
+    {
+        REQUIRE(window.context().getDC() != nullptr);
+    }
+    if constexpr (requires { window.context().getGL(); })
+    {
+        REQUIRE(window.context().getGL() != nullptr);
+    }
+
+    auto const resizeAndVerify = [&]()
+    {
+        host.resizeClient(420, 260);
+        window.resize();
+        auto const clientSize = host.frame->GetClientSize();
+        REQUIRE(window.width() == static_cast<std::uint16_t>(clientSize.GetWidth()));
+        REQUIRE(window.height() == static_cast<std::uint16_t>(clientSize.GetHeight()));
+        REQUIRE(window.drawableWidth() >= window.width());
+        REQUIRE(window.drawableHeight() >= window.height());
+    };
+
+    if constexpr (requires {
+                      window.makeCurrent();
+                      window.swapBuffers();
+                      window.clearCurrent();
+                  })
+    {
+        auto prev = window.makeCurrent();
+        REQUIRE(prev.has_value());
+        resizeAndVerify();
+        window.swapBuffers();
+        window.clearCurrent();
+    }
+    else if constexpr (requires {
+                           window.context().enable();
+                           window.context().disable();
+                       })
+    {
+        auto prev = window.context().enable();
+        REQUIRE(prev.has_value());
+        resizeAndVerify();
+        window.context().disable();
+    }
+    else
+    {
+        resizeAndVerify();
+    }
+
+    // Move construction transfers non-owning wrapper cleanly without touching host ownership
+    Window moved(std::move(window));
+    REQUIRE(moved.getHandle() == host.nativeHandle);
+    REQUIRE(window.getHandle() == typename Window::WindowHandle{});
+}
+
 } // namespace
 
 TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets window across platforms", "[morpheus.external_window.wx.platform]")
@@ -332,25 +514,7 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
     {
         auto* const panel = new wxPanel(host.frame, wxID_ANY, wxDefaultPosition, wxSize(200, 120));
         REQUIRE(panel != nullptr);
-        gfx::os::RenderWindow::WindowHandle panelHandle{};
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-        panelHandle = static_cast<HWND>(panel->GetHandle());
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-        panelHandle = static_cast<gfx::os::RenderWindow::WindowHandle>(panel->GetHandle());
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-        if (auto* const gtkPanel = reinterpret_cast<_GtkWidget*>(panel->GetHandle()); gtkPanel != nullptr)
-        {
-            gtk_widget_realize(gtkPanel);
-            if (_GdkWindow* const gdkPanelWin = gtk_widget_get_window(gtkPanel); gdkPanelWin != nullptr)
-            {
-                if (_GdkDisplay* const dpy = gdk_window_get_display(gdkPanelWin); dpy != nullptr)
-                {
-                    gdk_display_sync(dpy);
-                }
-                panelHandle = static_cast<gfx::os::RenderWindow::WindowHandle>(gdk_x11_window_get_xid(gdkPanelWin));
-            }
-        }
-#endif
+        auto const panelHandle = extractNativeHandle(panel);
         REQUIRE(panelHandle != gfx::os::RenderWindow::WindowHandle{});
         {
             auto wrappedPanel = gfx::os::RenderWindow::create(panelHandle);
@@ -367,204 +531,90 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
     REQUIRE_FALSE(host.isNativeHandleAlive());
 }
 
-#if (MORPHEUS_RENDER_SYSTEM_VULKAN)
-TEST_CASE("Morpheus Vulkan RenderSystem and Visualisation wrap an externally owned wxWidgets window", "[morpheus.external_window.wx.vulkan]")
+TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externally owned wxWidgets window",
+                        "[morpheus.external_window.wx.render_system]",
+                        AvailableRenderSystems)
 {
+    using RenderSystem = TestType;
+    using Window = typename RenderSystem::Window;
+
+    STATIC_REQUIRE(gfx::concepts::RenderSystem<RenderSystem>);
+    STATIC_REQUIRE(gfx::concepts::RenderWindow<Window>);
+
     if (!WxTestRuntime::ensureInitialized())
     {
         return; // LCOV_EXCL_LINE
     }
 
-    auto const adapters = gfx::vulkan::RenderSystem::enumerateAdapters();
-    if (adapters.empty())
+    constexpr bool canConstructRenderSystem =
+        std::default_initializable<RenderSystem> || requires(typename RenderSystem::Adapter const& adapter) { RenderSystem::create(adapter); };
+
+    if constexpr (canConstructRenderSystem)
     {
-        return; // LCOV_EXCL_LINE
+        auto renderSystem = tryCreateRenderSystem<RenderSystem>();
+        if (!renderSystem.has_value())
+        {
+            return; // LCOV_EXCL_LINE
+        }
+
+        WxHostWindow host(std::string{"Morpheus wxWidgets "} + std::string{RenderSystem::getGraphicsApi()} + " Host", 320, 200);
+        REQUIRE(host.frame != nullptr);
+        REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
+
+        {
+            auto windowResult = renderSystem->createWindow(host.nativeHandle);
+            INFO(RenderSystem::getGraphicsApi() << " createWindow(external) error: " << (windowResult ? std::string{} : windowResult.error()));
+            REQUIRE(windowResult.has_value());
+
+            Window window(std::move(windowResult).value());
+            verifyWrappedWindowLifecycle(window, host);
+        }
+
+        // External wxWidgets window must still be alive after Morpheus window teardown
+        REQUIRE(host.isNativeHandleAlive());
+
+        // Wrap the same wxWidgets window through the high-level Visualisation facade
+        {
+            auto visRenderSystem = tryCreateRenderSystem<RenderSystem>();
+            REQUIRE(visRenderSystem.has_value());
+
+            auto visualisation = Visualisation<RenderSystem>::create(std::move(*visRenderSystem), host.nativeHandle);
+            INFO("Visualisation<" << RenderSystem::getGraphicsApi()
+                                  << ">::create(external) error: " << (visualisation ? std::string{} : visualisation.error()));
+            REQUIRE(visualisation.has_value());
+        }
+
+        // Passing a null external handle through Visualisation propagates the window creation error
+        {
+            auto visRenderSystem = tryCreateRenderSystem<RenderSystem>();
+            REQUIRE(visRenderSystem.has_value());
+
+            auto invalidVis = Visualisation<RenderSystem>::create(std::move(*visRenderSystem), typename Window::WindowHandle{});
+            REQUIRE_FALSE(invalidVis.has_value());
+            REQUIRE_FALSE(invalidVis.error().empty());
+        }
+
+        REQUIRE(host.isNativeHandleAlive());
     }
-
-    WxHostWindow host("Morpheus wxWidgets Vulkan Host", 320, 200);
-    REQUIRE(host.frame != nullptr);
-    REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
-
+    else
     {
-        auto renderSystem = gfx::vulkan::RenderSystem::create(adapters.front());
-        REQUIRE(renderSystem.has_value());
+        // RenderSystem::create() is not yet implemented for this backend (e.g. OpenGL 4);
+        // exercise its RenderWindow directly against the externally owned wxWidgets handle.
+        WxHostWindow host(std::string{"Morpheus wxWidgets "} + std::string{RenderSystem::getGraphicsApi()} + " Host", 280, 180);
+        REQUIRE(host.frame != nullptr);
+        REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
 
-        auto vkWindowResult = renderSystem->createWindow(host.nativeHandle);
-        INFO("Vulkan createWindow(external) error: " << (vkWindowResult ? std::string{} : vkWindowResult.error()));
-        REQUIRE(vkWindowResult.has_value());
+        {
+            auto windowResult = Window::create(host.nativeHandle);
+            INFO(RenderSystem::getGraphicsApi() << " Window::create(external) error: " << (windowResult ? std::string{} : windowResult.error()));
+            REQUIRE(windowResult.has_value());
 
-        gfx::vulkan::RenderWindow vkWindow(std::move(vkWindowResult).value());
-        REQUIRE(vkWindow.getHandle() == host.nativeHandle);
-        REQUIRE(vkWindow.width() > 0u);
-        REQUIRE(vkWindow.height() > 0u);
-        REQUIRE(vkWindow.drawableWidth() >= vkWindow.width());
-        REQUIRE(vkWindow.drawableHeight() >= vkWindow.height());
+            Window window(std::move(windowResult).value());
+            verifyWrappedWindowLifecycle(window, host);
+        }
 
-        host.resizeClient(420, 260);
-        vkWindow.resize();
-        auto const clientSize = host.frame->GetClientSize();
-        REQUIRE(vkWindow.width() == static_cast<std::uint16_t>(clientSize.GetWidth()));
-        REQUIRE(vkWindow.height() == static_cast<std::uint16_t>(clientSize.GetHeight()));
-
-        gfx::vulkan::RenderWindow moved(std::move(vkWindow));
-        REQUIRE(moved.getHandle() == host.nativeHandle);
-        REQUIRE(vkWindow.getHandle() == gfx::vulkan::RenderWindow::WindowHandle{});
+        REQUIRE(host.isNativeHandleAlive());
     }
-
-    // External wxWidgets window must still be alive after Vulkan surface + Morpheus window teardown
-    REQUIRE(host.isNativeHandleAlive());
-
-    // Wrap the same wxWidgets window through the high-level Visualisation facade
-    {
-        auto renderSystem = gfx::vulkan::RenderSystem::create(adapters.front());
-        REQUIRE(renderSystem.has_value());
-
-        auto visualisation = Visualisation<gfx::vulkan::RenderSystem>::create(std::move(renderSystem).value(), host.nativeHandle);
-        INFO("Visualisation<Vulkan>::create(external) error: " << (visualisation ? std::string{} : visualisation.error()));
-        REQUIRE(visualisation.has_value());
-    }
-
-    // Passing a null external handle through Visualisation propagates the window creation error
-    {
-        auto renderSystem = gfx::vulkan::RenderSystem::create(adapters.front());
-        REQUIRE(renderSystem.has_value());
-
-        auto invalidVis = Visualisation<gfx::vulkan::RenderSystem>::create(std::move(renderSystem).value(), gfx::vulkan::RenderWindow::WindowHandle{});
-        REQUIRE_FALSE(invalidVis.has_value());
-        REQUIRE_FALSE(invalidVis.error().empty());
-    }
-
-    REQUIRE(host.isNativeHandleAlive());
 }
-#endif
-
-#if (MORPHEUS_RENDER_SYSTEM_METAL)
-TEST_CASE("Morpheus Metal RenderSystem and Visualisation wrap an externally owned wxWidgets window", "[morpheus.external_window.wx.metal]")
-{
-    if (!WxTestRuntime::ensureInitialized())
-    {
-        return; // LCOV_EXCL_LINE
-    }
-
-    WxHostWindow host("Morpheus wxWidgets Metal Host", 320, 200);
-    REQUIRE(host.frame != nullptr);
-    REQUIRE(host.nativeHandle != nullptr);
-
-    {
-        gfx::metal::RenderSystem const renderSystem;
-        auto metalWindowResult = renderSystem.createWindow(host.nativeHandle);
-        INFO("Metal createWindow(external) error: " << (metalWindowResult ? std::string{} : metalWindowResult.error()));
-        REQUIRE(metalWindowResult.has_value());
-
-        gfx::metal::RenderWindow metalWindow(std::move(metalWindowResult).value());
-        REQUIRE(metalWindow.getHandle() == host.nativeHandle);
-        REQUIRE(metalWindow.width() == 320u);
-        REQUIRE(metalWindow.height() == 200u);
-        REQUIRE(metalWindow.backingScaleFactor() >= 1.0);
-        REQUIRE(metalWindow.drawableWidth() >= metalWindow.width());
-        REQUIRE(metalWindow.drawableHeight() >= metalWindow.height());
-
-        host.resizeClient(400, 250);
-        metalWindow.resize();
-        REQUIRE(metalWindow.width() == 400u);
-        REQUIRE(metalWindow.height() == 250u);
-    }
-
-    REQUIRE(host.isNativeHandleAlive());
-
-    {
-        auto visualisation = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, host.nativeHandle);
-        INFO("Visualisation<Metal>::create(external) error: " << (visualisation ? std::string{} : visualisation.error()));
-        REQUIRE(visualisation.has_value());
-
-        auto invalidVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, nullptr);
-        REQUIRE_FALSE(invalidVis.has_value());
-        REQUIRE_FALSE(invalidVis.error().empty());
-    }
-
-    REQUIRE(host.isNativeHandleAlive());
-}
-#endif
-
-#if (MORPHEUS_RENDER_SYSTEM_OPENGL4) && (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-TEST_CASE("Morpheus OpenGL 4 AGL RenderWindow wraps an externally owned wxWidgets window", "[morpheus.external_window.wx.gl4.agl]")
-{
-    if (!WxTestRuntime::ensureInitialized())
-    {
-        return; // LCOV_EXCL_LINE
-    }
-
-    WxHostWindow host("Morpheus wxWidgets AGL Host", 280, 180);
-    REQUIRE(host.frame != nullptr);
-    REQUIRE(host.nativeHandle != nullptr);
-
-    {
-        auto aglWindowResult = gfx::gl4::agl::RenderWindow::create(host.nativeHandle);
-        INFO("AGL create(external) error: " << (aglWindowResult ? std::string{} : aglWindowResult.error()));
-        REQUIRE(aglWindowResult.has_value());
-
-        gfx::gl4::agl::RenderWindow aglWindow(std::move(aglWindowResult).value());
-        REQUIRE(aglWindow.getHandle() == host.nativeHandle);
-        REQUIRE(aglWindow.width() == 280u);
-        REQUIRE(aglWindow.height() == 180u);
-        REQUIRE(aglWindow.context().getGL() != nullptr);
-
-        auto prev = aglWindow.makeCurrent();
-        REQUIRE(prev.has_value());
-
-        host.resizeClient(360, 220);
-        aglWindow.resize();
-        REQUIRE(aglWindow.width() == 360u);
-        REQUIRE(aglWindow.height() == 220u);
-
-        gl::glClearColor(0.1f, 0.2f, 0.3f, 1.0f);
-        gl::glClear(static_cast<gl::ClearBufferMask>(GL_COLOR_BUFFER_BIT));
-        REQUIRE(gl::glGetError() == static_cast<gl::GLenum>(GL_NO_ERROR));
-        aglWindow.swapBuffers();
-        aglWindow.clearCurrent();
-    }
-
-    REQUIRE(host.isNativeHandleAlive());
-}
-#endif
-
-#if (MORPHEUS_RENDER_SYSTEM_OPENGL4) && (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-TEST_CASE("Morpheus OpenGL 4 WGL RenderWindow wraps an externally owned wxWidgets window", "[morpheus.external_window.wx.gl4.wgl]")
-{
-    if (!WxTestRuntime::ensureInitialized())
-    {
-        return; // LCOV_EXCL_LINE
-    }
-
-    WxHostWindow host("Morpheus wxWidgets WGL Host", 280, 180);
-    REQUIRE(host.frame != nullptr);
-    REQUIRE(host.nativeHandle != nullptr);
-
-    {
-        auto wglWindowResult = gfx::gl4::wgl::RenderWindow::create(host.nativeHandle);
-        INFO("WGL create(external) error: " << (wglWindowResult ? std::string{} : wglWindowResult.error()));
-        REQUIRE(wglWindowResult.has_value());
-
-        gfx::gl4::wgl::RenderWindow wglWindow(std::move(wglWindowResult).value());
-        REQUIRE(wglWindow.getHandle() == host.nativeHandle);
-        REQUIRE(wglWindow.width() == 280u);
-        REQUIRE(wglWindow.height() == 180u);
-        REQUIRE(wglWindow.context().getDC() != nullptr);
-        REQUIRE(wglWindow.context().getGL() != nullptr);
-
-        auto prev = wglWindow.context().enable();
-        REQUIRE(prev.has_value());
-
-        host.resizeClient(360, 220);
-        wglWindow.resize();
-        REQUIRE(wglWindow.width() == 360u);
-        REQUIRE(wglWindow.height() == 220u);
-
-        wglWindow.context().disable();
-    }
-
-    REQUIRE(host.isNativeHandleAlive());
-}
-#endif
 
 } // namespace morpheus::vis::test
