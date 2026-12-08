@@ -94,14 +94,14 @@ private:
         }
         if (mAttempted)
         {
-            return false;
+            return false; // LCOV_EXCL_LINE
         }
         mAttempted = true;
 
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
         if (std::getenv("DISPLAY") == nullptr)
         {
-            return false;
+            return false; // LCOV_EXCL_LINE
         }
         ::setenv("GDK_BACKEND", "x11", 0);
         ::setenv("NO_AT_BRIDGE", "1", 0);
@@ -111,12 +111,14 @@ private:
         wxApp::SetInstance(app);
         if (!wxInitialize())
         {
+            // LCOV_EXCL_START
             if (wxTheApp == app)
             {
                 wxApp::SetInstance(nullptr);
                 delete app;
             }
             return false;
+            // LCOV_EXCL_STOP
         }
         if (wxTheApp != nullptr)
         {
@@ -130,7 +132,7 @@ private:
     {
         if (!mInitialized)
         {
-            return;
+            return; // LCOV_EXCL_LINE
         }
         flushPending();
         wxUninitialize();
@@ -195,7 +197,7 @@ struct WxHostWindow
     {
         if (frame == nullptr)
         {
-            return;
+            return; // LCOV_EXCL_LINE
         }
         frame->SetClientSize(width, height);
         if (wxTheApp != nullptr)
@@ -271,7 +273,7 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
 {
     if (!WxTestRuntime::ensureInitialized())
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     WxHostWindow host("Morpheus wxWidgets Host", 320, 200);
@@ -360,6 +362,9 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
         // Destroying Morpheus wrapper leaves both the wxPanel and its parent wxFrame intact
         REQUIRE(host.isNativeHandleAlive());
     }
+
+    host.destroy();
+    REQUIRE_FALSE(host.isNativeHandleAlive());
 }
 
 #if (MORPHEUS_RENDER_SYSTEM_VULKAN)
@@ -367,13 +372,13 @@ TEST_CASE("Morpheus Vulkan RenderSystem and Visualisation wrap an externally own
 {
     if (!WxTestRuntime::ensureInitialized())
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     auto const adapters = gfx::vulkan::RenderSystem::enumerateAdapters();
     if (adapters.empty())
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     WxHostWindow host("Morpheus wxWidgets Vulkan Host", 320, 200);
@@ -419,6 +424,16 @@ TEST_CASE("Morpheus Vulkan RenderSystem and Visualisation wrap an externally own
         REQUIRE(visualisation.has_value());
     }
 
+    // Passing a null external handle through Visualisation propagates the window creation error
+    {
+        auto renderSystem = gfx::vulkan::RenderSystem::create(adapters.front());
+        REQUIRE(renderSystem.has_value());
+
+        auto invalidVis = Visualisation<gfx::vulkan::RenderSystem>::create(std::move(renderSystem).value(), gfx::vulkan::RenderWindow::WindowHandle{});
+        REQUIRE_FALSE(invalidVis.has_value());
+        REQUIRE_FALSE(invalidVis.error().empty());
+    }
+
     REQUIRE(host.isNativeHandleAlive());
 }
 #endif
@@ -428,7 +443,7 @@ TEST_CASE("Morpheus Metal RenderSystem and Visualisation wrap an externally owne
 {
     if (!WxTestRuntime::ensureInitialized())
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     WxHostWindow host("Morpheus wxWidgets Metal Host", 320, 200);
@@ -461,6 +476,10 @@ TEST_CASE("Morpheus Metal RenderSystem and Visualisation wrap an externally owne
         auto visualisation = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, host.nativeHandle);
         INFO("Visualisation<Metal>::create(external) error: " << (visualisation ? std::string{} : visualisation.error()));
         REQUIRE(visualisation.has_value());
+
+        auto invalidVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, nullptr);
+        REQUIRE_FALSE(invalidVis.has_value());
+        REQUIRE_FALSE(invalidVis.error().empty());
     }
 
     REQUIRE(host.isNativeHandleAlive());
@@ -472,7 +491,7 @@ TEST_CASE("Morpheus OpenGL 4 AGL RenderWindow wraps an externally owned wxWidget
 {
     if (!WxTestRuntime::ensureInitialized())
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     WxHostWindow host("Morpheus wxWidgets AGL Host", 280, 180);
@@ -514,7 +533,7 @@ TEST_CASE("Morpheus OpenGL 4 WGL RenderWindow wraps an externally owned wxWidget
 {
     if (!WxTestRuntime::ensureInitialized())
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     WxHostWindow host("Morpheus wxWidgets WGL Host", 280, 180);

@@ -51,6 +51,7 @@ auto gdk_x11_window_get_xid(_GdkWindow* window) -> unsigned long;
 }
 #endif
 
+// LCOV_EXCL_START
 namespace
 {
 
@@ -513,3 +514,4 @@ int main(int argc, char* argv[])
     char* wxArgv[] = {argv[0], nullptr};
     return wxEntry(wxArgc, wxArgv);
 }
+// LCOV_EXCL_STOP
