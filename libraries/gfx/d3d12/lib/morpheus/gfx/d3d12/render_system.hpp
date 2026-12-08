@@ -6,6 +6,7 @@
 #include <morpheus/gfx/d3d12/render_window.hpp>
 #include <morpheus/gfx/d3d12/types.hpp>
 #include <morpheus/gfx/platform/render_system.hpp>
+#include <morpheus/gfx/platform/win32/render_window.hpp>
 
 #include <string>
 #include <string_view>

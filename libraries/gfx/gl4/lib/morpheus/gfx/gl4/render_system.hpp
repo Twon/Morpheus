@@ -40,20 +40,13 @@ public:
     [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
 
     /// Creates an OpenGL 4 render window backed by the platform OS window and OpenGL context.
-    template <typename W = RenderWindow>
-    requires requires(typename W::Config const& cfg) { W::create(cfg); }
-    [[nodiscard]] auto createWindow(typename W::Config const& config = {}) const
-    {
-        return W::create(config);
-    }
+    [[nodiscard]] auto createWindow(typename Window::Config const& config = {}) const -> typename Window::Expected { return Window::create(config); }
 
     /// Creates an OpenGL 4 render window attached to an externally owned native OS window handle.
     /// \note The caller retains ownership of the external OS window handle.
-    template <typename W = RenderWindow>
-    requires requires(typename W::WindowHandle handle, typename W::Config const& cfg) { W::create(handle, cfg); }
-    [[nodiscard]] auto createWindow(typename W::WindowHandle handle, typename W::Config const& config = {}) const
+    [[nodiscard]] auto createWindow(typename Window::WindowHandle handle, typename Window::Config const& config = {}) const -> typename Window::Expected
     {
-        return W::create(handle, config);
+        return Window::create(handle, config);
     }
 
 private:

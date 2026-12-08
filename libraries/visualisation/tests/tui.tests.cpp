@@ -161,32 +161,53 @@ concept ExposesRenderSystem = requires(T v) { v.renderSystem(); };
 template <typename T>
 concept ExposesWindow = requires(T v) { v.window(); };
 
+struct StubWindow : gfx::RenderWindow
+{
+    using WindowHandle = void*;
+    using Config = gfx::WindowConfig;
+
+    explicit StubWindow() = default;
+    explicit StubWindow(StubWindow const&) = delete;
+    auto operator=(StubWindow const&) -> StubWindow& = delete;
+    explicit StubWindow(StubWindow&&) noexcept = default;
+    auto operator=(StubWindow&&) noexcept -> StubWindow& = default;
+    ~StubWindow() = default;
+
+    [[nodiscard]] auto visible() const noexcept -> bool { return false; }
+    [[nodiscard]] auto hasFocus() const noexcept -> bool { return false; }
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double { return 1.0; }
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t { return width(); }
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t { return height(); }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return nullptr; }
+    auto show() -> void {}
+    auto resize() -> void {}
+    auto run() -> void { ++runCount; }
+
+    int runCount = 0;
+};
+
 struct StubRenderSystem
 {
-    struct Window
-    {
-        using Config = gfx::WindowConfig;
-        int runCount = 0;
-
-        auto run() -> void { ++runCount; }
-    };
-
+    using Window = StubWindow;
     using Adapter = gfx::Adapter<std::string>;
 
     [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Stub"; }
     [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view { return "Stub test backend"; }
     [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
     [[nodiscard]] static auto create() -> conf::exp::expected<StubRenderSystem, std::string> { return StubRenderSystem{}; }
-    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string> { return Window{}; }
+    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    {
+        return conf::exp::expected<Window, std::string>(Window{});
+    }
+    [[nodiscard]] static auto createWindow(Window::WindowHandle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    {
+        return conf::exp::expected<Window, std::string>(Window{});
+    }
 };
 
 struct FailingRenderSystem
 {
-    struct Window
-    {
-        using Config = gfx::WindowConfig;
-    };
-
+    using Window = StubWindow;
     using Adapter = gfx::Adapter<std::string>;
 
     [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Failing"; }
@@ -197,6 +218,10 @@ struct FailingRenderSystem
         return conf::exp::unexpected(std::string("simulated render system failure"));
     }
     [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    {
+        return conf::exp::unexpected(std::string("simulated window failure"));
+    }
+    [[nodiscard]] static auto createWindow(Window::WindowHandle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
     {
         return conf::exp::unexpected(std::string("simulated window failure"));
     }

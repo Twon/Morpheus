@@ -15,7 +15,7 @@
 #include <morpheus/core/base/platform.hpp>
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/core/conformance/print.hpp>
-#include <morpheus/gfx/platform/concepts/render_window.hpp>
+#include <morpheus/gfx/platform/concepts/render_system.hpp>
 #include <morpheus/gfx/platform/os.hpp>
 #include <morpheus/vis/render_system_factory.hpp>
 
@@ -109,11 +109,8 @@ struct ExampleOptions
 }
 
 template <typename RS>
-concept SupportsExternalWindow = requires(morpheus::gfx::os::RenderWindow::WindowHandle handle, morpheus::gfx::WindowConfig const& config) {
-    typename RS::Window;
-    requires morpheus::gfx::concepts::RenderWindow<typename RS::Window>;
-    requires requires(RS const& rs) { rs.createWindow(handle, config); } || requires { RS::Window::create(handle, config); };
-};
+concept SupportsExternalWindow =
+    morpheus::gfx::concepts::RenderSystem<RS> && std::same_as<typename RS::Window::WindowHandle, morpheus::gfx::os::RenderWindow::WindowHandle>;
 
 template <typename RS>
 struct OwnedSystemWindow
