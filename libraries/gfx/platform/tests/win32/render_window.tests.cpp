@@ -79,6 +79,7 @@ TEST_CASE("Wrap an externally owned Win32 HWND without taking ownership", "[morp
         constexpr char const* className = "MorpheusExternalWin32TestClass";
         ::WNDCLASSA wc{};
         wc.lpfnWndProc = ::DefWindowProcA;
+        wc.cbWndExtra = sizeof(LONG_PTR);
         wc.hInstance = hInstance;
         wc.lpszClassName = className;
         ::RegisterClassA(&wc);
@@ -101,12 +102,17 @@ TEST_CASE("Wrap an externally owned Win32 HWND without taking ownership", "[morp
         REQUIRE(externalHwnd != nullptr);
         REQUIRE(::IsWindow(externalHwnd) != 0);
 
+        constexpr auto sentinel = static_cast<LONG_PTR>(0x12345678);
+        ::SetWindowLongPtr(externalHwnd, 0, sentinel);
+        REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
+
         {
             auto wrappedResult = RenderWindow::create(externalHwnd);
             REQUIRE(wrappedResult.has_value());
 
             RenderWindow wrapped(std::move(wrappedResult).value());
             REQUIRE(wrapped.getHandle() == externalHwnd);
+            REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
             REQUIRE(wrapped.getInstance() != nullptr);
             REQUIRE(wrapped.name() == "External Win32 Window");
             REQUIRE(wrapped.width() == 220u);
@@ -117,6 +123,7 @@ TEST_CASE("Wrap an externally owned Win32 HWND without taking ownership", "[morp
             // Moving an externally wrapped window must not overwrite the external HWND's extra window data
             RenderWindow moved(std::move(wrapped));
             REQUIRE(moved.getHandle() == externalHwnd);
+            REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
             REQUIRE(wrapped.getHandle() == nullptr);
             REQUIRE(wrapped.drawableWidth() == 0u);
             REQUIRE(wrapped.drawableHeight() == 0u);
@@ -135,8 +142,9 @@ TEST_CASE("Wrap an externally owned Win32 HWND without taking ownership", "[morp
             REQUIRE(moved.height() == 240u);
         }
 
-        // Caller still owns the external HWND after Morpheus RenderWindow is destroyed
+        // Caller still owns the external HWND and its extra window data after Morpheus RenderWindow is destroyed
         REQUIRE(::IsWindow(externalHwnd) != 0);
+        REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
         ::DestroyWindow(externalHwnd);
         ::UnregisterClassA(className, hInstance);
     }

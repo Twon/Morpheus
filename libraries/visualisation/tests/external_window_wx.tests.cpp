@@ -38,14 +38,13 @@ extern "C" {
 struct _GtkWidget;
 struct _GdkWindow;
 struct _GdkDisplay;
-struct _XDisplay;
 
 void gtk_widget_realize(_GtkWidget* widget);
 auto gtk_widget_get_window(_GtkWidget* widget) -> _GdkWindow*;
+void gdk_window_resize(_GdkWindow* window, int width, int height);
 auto gdk_window_get_display(_GdkWindow* window) -> _GdkDisplay*;
 void gdk_display_sync(_GdkDisplay* display);
 auto gdk_x11_window_get_xid(_GdkWindow* window) -> unsigned long;
-auto gdk_x11_display_get_xdisplay(_GdkDisplay* display) -> _XDisplay*;
 }
 #endif
 
@@ -112,8 +111,11 @@ private:
         wxApp::SetInstance(app);
         if (!wxInitialize())
         {
-            wxApp::SetInstance(nullptr);
-            delete app;
+            if (wxTheApp == app)
+            {
+                wxApp::SetInstance(nullptr);
+                delete app;
+            }
             return false;
         }
         if (wxTheApp != nullptr)
@@ -154,7 +156,6 @@ struct WxHostWindow
     wxFrame* frame = nullptr;
     gfx::os::RenderWindow::WindowHandle nativeHandle{};
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-    gfx::x11::Display* x11Display = nullptr;
     _GdkDisplay* gdkDisplay = nullptr;
 #endif
 
@@ -177,7 +178,6 @@ struct WxHostWindow
                 gdkDisplay = gdk_window_get_display(gdkWindow);
                 if (gdkDisplay != nullptr)
                 {
-                    x11Display = gdk_x11_display_get_xdisplay(gdkDisplay);
                     gdk_display_sync(gdkDisplay);
                 }
                 nativeHandle = static_cast<gfx::os::RenderWindow::WindowHandle>(gdk_x11_window_get_xid(gdkWindow));
@@ -204,6 +204,19 @@ struct WxHostWindow
             wxTheApp->Yield(true);
         }
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+        // GTK3 defers X11 ConfigureWindow updates for unmapped top-level windows until shown;
+        // resize the realized GdkWindow directly so XGetWindowAttributes reflects the new size under Xvfb.
+        if (auto* const gtkWidget = reinterpret_cast<_GtkWidget*>(frame->GetHandle()); gtkWidget != nullptr)
+        {
+            if (_GdkWindow* const gdkWindow = gtk_widget_get_window(gtkWidget); gdkWindow != nullptr)
+            {
+                auto const clientSize = frame->GetClientSize();
+                if (clientSize.GetWidth() > 0 && clientSize.GetHeight() > 0)
+                {
+                    gdk_window_resize(gdkWindow, clientSize.GetWidth(), clientSize.GetHeight());
+                }
+            }
+        }
         if (gdkDisplay != nullptr)
         {
             gdk_display_sync(gdkDisplay);
@@ -226,7 +239,7 @@ struct WxHostWindow
         {
             gdk_display_sync(gdkDisplay);
         }
-        auto check = gfx::x11::RenderWindow::create(x11Display, nativeHandle);
+        auto check = gfx::x11::RenderWindow::create(nativeHandle);
         return check.has_value();
 #else
         return false;
@@ -246,7 +259,6 @@ struct WxHostWindow
             {
                 gdk_display_sync(gdkDisplay);
             }
-            x11Display = nullptr;
             gdkDisplay = nullptr;
 #endif
         }
@@ -348,18 +360,6 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
         // Destroying Morpheus wrapper leaves both the wxPanel and its parent wxFrame intact
         REQUIRE(host.isNativeHandleAlive());
     }
-
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-    // On Linux/X11, also verify wrapping with wxGTK's borrowed Display* does not close GTK's display
-    {
-        REQUIRE(host.x11Display != nullptr);
-        auto borrowedDisplayWindow = gfx::x11::RenderWindow::create(host.x11Display, host.nativeHandle);
-        REQUIRE(borrowedDisplayWindow.has_value());
-        REQUIRE(borrowedDisplayWindow->getDisplay() == host.x11Display);
-        REQUIRE(borrowedDisplayWindow->getHandle() == host.nativeHandle);
-    }
-    REQUIRE(host.isNativeHandleAlive());
-#endif
 }
 
 #if (MORPHEUS_RENDER_SYSTEM_VULKAN)

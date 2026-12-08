@@ -462,11 +462,8 @@ auto RenderWindow::create(WindowHandle const window, Config const& config) -> Ex
     {
         LONG const clientWidth = clientRect.right - clientRect.left;
         LONG const clientHeight = clientRect.bottom - clientRect.top;
-        if (clientWidth > 0 && clientHeight > 0)
-        {
-            resolvedConfig.width = static_cast<std::uint16_t>(std::clamp<LONG>(clientWidth, 0, maxCoord));
-            resolvedConfig.height = static_cast<std::uint16_t>(std::clamp<LONG>(clientHeight, 0, maxCoord));
-        }
+        resolvedConfig.width = static_cast<std::uint16_t>(std::clamp<LONG>(clientWidth, 0, maxCoord));
+        resolvedConfig.height = static_cast<std::uint16_t>(std::clamp<LONG>(clientHeight, 0, maxCoord));
     }
 
     if (int const titleLength = ::GetWindowTextLengthA(window); titleLength > 0)

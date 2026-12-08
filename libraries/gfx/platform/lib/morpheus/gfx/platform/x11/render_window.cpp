@@ -332,8 +332,22 @@ void RenderWindow::resize()
     }
 
     auto const maxCoord = static_cast<int>(std::numeric_limits<std::uint16_t>::max());
-    mStartX = static_cast<std::uint16_t>(std::clamp(attrs.x, 0, maxCoord));
-    mStartY = static_cast<std::uint16_t>(std::clamp(attrs.y, 0, maxCoord));
+    int startX = attrs.x;
+    int startY = attrs.y;
+    if (monitor().has_value())
+    {
+        ::Window const rootWindow = (attrs.root != static_cast<::Window>(None)) ? attrs.root : DefaultRootWindow(mDisplay);
+        int rootX = attrs.x;
+        int rootY = attrs.y;
+        ::Window child = None;
+        if (XTranslateCoordinates(mDisplay, mWindowHandle, rootWindow, 0, 0, &rootX, &rootY, &child) != 0)
+        {
+            startX = rootX - static_cast<int>(monitor()->startX());
+            startY = rootY - static_cast<int>(monitor()->startY());
+        }
+    }
+    mStartX = static_cast<std::uint16_t>(std::clamp(startX, 0, maxCoord));
+    mStartY = static_cast<std::uint16_t>(std::clamp(startY, 0, maxCoord));
     mWidth = static_cast<std::uint16_t>(std::clamp(attrs.width, 0, maxCoord));
     mHeight = static_cast<std::uint16_t>(std::clamp(attrs.height, 0, maxCoord));
 }
