@@ -11,6 +11,44 @@
 namespace morpheus::gfx::gl4::wgl
 {
 
+namespace detail
+{
+
+/// \struct ReleaseResources
+///     Allows std::unique_ptr handles to override the expect pointer type and to define a lambda to execute
+///     clean-up.
+template <typename T>
+struct ReleaseResources
+{
+    using pointer = T;
+    std::function<void(pointer)> releaser;
+    void operator()(pointer const handle) const
+    {
+        if (releaser)
+        {
+            releaser(handle);
+        }
+    }
+};
+
+/// \typedef ResourceWrapper
+///     Defines a type for wrapping a resource and calling clean up.
+/// \note
+///     Depending on the resource definition operator*() and operator->() may not make sense for the type and fail
+///     to compile. In such cases default to using the get() method instead.
+template <typename T>
+using ResourceWrapper = std::unique_ptr<T, ReleaseResources<T>>;
+
+/// \typedef DeviceContext
+///     Rule of zero managed device context.
+using DeviceContext = ResourceWrapper<HDC>;
+
+/// \typedef GLContext
+///     Rule of zero managed OpenGL context.
+using GLContext = ResourceWrapper<HGLRC>;
+
+} // namespace detail
+
 /// \class Context
 ///     The Context type stores all of the required Windows resources for the OpenGL context via rule of zero types.
 class Context
@@ -44,40 +82,10 @@ public:
     auto getGL() const noexcept { return mGLContext.get(); }
 
 private:
-    explicit Context(HWND const window, HDC const hdc, HGLRC const hglrc);
+    using DeviceContext = detail::DeviceContext;
+    using GLContext = detail::GLContext;
 
-    /// \struct ReleaseResources
-    ///     Allows std::unique_ptr handles to override the expect pointer type and to define a lambda to execute
-    ///     clean-up.
-    template <typename T>
-    struct ReleaseResources
-    {
-        using pointer = T;
-        std::function<void(pointer)> releaser;
-        void operator()(pointer const handle) const
-        {
-            if (releaser)
-            {
-                releaser(handle);
-            }
-        }
-    };
-
-    /// \typedef ResourceWrapper
-    ///     Defines a type for wrapping a resource an calling clean up.
-    /// \note
-    ///     Depending on the resource definition operator*() and operator->() may not make sense for the type and fail
-    ///     to compile. In such cases default to using the get() method instead.
-    template <typename T>
-    using ResourceWrapper = std::unique_ptr<T, ReleaseResources<T>>;
-
-    /// \typedef DeviceContext
-    ///     Rule of zero managed device context.
-    using DeviceContext = ResourceWrapper<HDC>;
-
-    /// \typedef DeviceContext
-    ///     Rule of zero managed OpenGL context.
-    using GLContext = ResourceWrapper<HGLRC>;
+    explicit Context(HWND const window, DeviceContext&& hdc, GLContext&& hglrc) noexcept;
 
     std::optional<HWND> mOwningWindow; /// Window owning the context.
     DeviceContext mDeviceContext;      /// The windows device context handle.

@@ -7,6 +7,7 @@
 #include <libassert/assert.hpp>
 
 #include <cstdint>
+#include <utility>
 
 namespace morpheus::gfx::gl4::wgl
 {
@@ -17,13 +18,13 @@ namespace
 template <typename T>
 using WGLExpected = conf::exp::expected<T, std::string>;
 
-auto createDC(HWND const window) -> WGLExpected<HDC>
+auto createDC(HWND const window) -> WGLExpected<detail::DeviceContext>
 {
     DEBUG_ASSERT(window);
     auto const hDC = GetDC(window);
     if (!hDC)
         return conf::exp::unexpected(getLastErrorMessage());
-    return hDC;
+    return detail::DeviceContext(hDC, {[window](HDC const dc) { ReleaseDC(window, dc); }});
 }
 
 auto choosePixelFormat(HDC const hdc, PIXELFORMATDESCRIPTOR const& pfd) -> WGLExpected<int>
@@ -45,57 +46,82 @@ auto setPixelFormat(HDC hdc, int format) -> WGLExpected<void>
     return {};
 }
 
-auto createGLContext(HDC hdc) -> WGLExpected<HGLRC>
+auto createGLContext(HDC hdc) -> WGLExpected<detail::GLContext>
 {
     if (auto const hglrc = wglCreateContext(hdc); !hglrc)
         return conf::exp::unexpected(conf::fmt::format("Failed to create OpenGL context: {}", getLastErrorMessage()));
     else
-        return hglrc;
+        return detail::GLContext(hglrc, {[](HGLRC const rc) { wglDeleteContext(rc); }});
 }
 
 } // namespace
 
 auto Context::create(HWND const window, PIXELFORMATDESCRIPTOR const& pfd) -> Expected
 {
-    auto const setupPixelFormat = [&pfd](HDC const hdc)
-    { return choosePixelFormat(hdc, pfd).and_then([hdc, &pfd](int format) { return setPixelFormat(hdc, format).transform([hdc]() { return hdc; }); }); };
-
-    auto const createContext = [&](HDC const hdc)
+    auto dcResult = createDC(window);
+    if (!dcResult)
     {
-        return createGLContext(hdc).transform(
-            [window, hdc](HGLRC const hglrc)
-            {
-                auto const resolveProcAddress = [](char const* const name) -> glbinding::ProcAddress
-                {
-                    if (auto const proc = wglGetProcAddress(name); proc != nullptr)
-                    {
-                        auto const addr = reinterpret_cast<std::uintptr_t>(proc);
-                        if (addr > 3u && addr != static_cast<std::uintptr_t>(-1))
-                        {
-                            return conf::bit::bit_cast<glbinding::ProcAddress>(proc);
-                        }
-                    }
-                    static HMODULE const opengl32 = GetModuleHandleA("opengl32.dll");
-                    return opengl32 ? conf::bit::bit_cast<glbinding::ProcAddress>(GetProcAddress(opengl32, name)) : nullptr;
-                };
-                glbinding::initialize(resolveProcAddress, false);
-                return Context(window, hdc, hglrc);
-            });
-    };
+        return conf::exp::unexpected(std::move(dcResult).error());
+    }
 
-    return createDC(window).and_then(setupPixelFormat).and_then(createContext);
+    if (::GetPixelFormat(dcResult.value().get()) == 0)
+    {
+        auto pixelFormatResult =
+            choosePixelFormat(dcResult.value().get(), pfd).and_then([hdc = dcResult.value().get()](int const format) { return setPixelFormat(hdc, format); });
+        if (!pixelFormatResult)
+        {
+            return conf::exp::unexpected(std::move(pixelFormatResult).error());
+        }
+    }
+
+    auto glResult = createGLContext(dcResult.value().get());
+    if (!glResult)
+    {
+        return conf::exp::unexpected(std::move(glResult).error());
+    }
+
+    auto const resolveProcAddress = [](char const* const name) -> glbinding::ProcAddress
+    {
+        if (auto const proc = wglGetProcAddress(name); proc != nullptr)
+        {
+            auto const addr = reinterpret_cast<std::uintptr_t>(proc);
+            if (addr > 3u && addr != static_cast<std::uintptr_t>(-1))
+            {
+                return conf::bit::bit_cast<glbinding::ProcAddress>(proc);
+            }
+        }
+        static HMODULE const opengl32 = GetModuleHandleA("opengl32.dll");
+        return opengl32 ? conf::bit::bit_cast<glbinding::ProcAddress>(GetProcAddress(opengl32, name)) : nullptr;
+    };
+    glbinding::initialize(resolveProcAddress, false);
+
+    return Context(window, std::move(dcResult).value(), std::move(glResult).value());
 }
 
-Context::Context(HWND const window, HDC const hdc, HGLRC const hglrc)
+Context::Context(HWND const window, DeviceContext&& hdc, GLContext&& hglrc) noexcept
     : mOwningWindow(window)
-    , mDeviceContext(hdc, {[window](HDC const dc) { ReleaseDC(window, dc); }})
-    , mGLContext(hglrc, {[](HGLRC const rc) { wglDeleteContext(rc); }})
+    , mDeviceContext(std::move(hdc))
+    , mGLContext(std::move(hglrc))
 {}
 
 Context::Context()
     : mDeviceContext(wglGetCurrentDC(), {[](HDC) {}})
     , mGLContext(wglGetCurrentContext(), {[](HGLRC) {}})
 {}
+
+Context& Context::operator=(Context&& rhs) noexcept
+{
+    if (this != &rhs)
+    {
+        // Delete the old OpenGL context before releasing its device context.
+        mGLContext.reset();
+        mDeviceContext.reset();
+        mOwningWindow = std::exchange(rhs.mOwningWindow, std::nullopt);
+        mDeviceContext = std::move(rhs.mDeviceContext);
+        mGLContext = std::move(rhs.mGLContext);
+    }
+    return *this;
+}
 
 Context::Expected Context::enable()
 {
