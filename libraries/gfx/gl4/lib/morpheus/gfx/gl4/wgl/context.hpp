@@ -69,8 +69,10 @@ public:
     Context(Context const&) = delete;
     Context& operator=(Context const&) = delete;
 
-    Context(Context&&) = default;
-    Context& operator=(Context&&) = default;
+    Context(Context&&) noexcept = default;
+    Context& operator=(Context&&) noexcept;
+
+    ~Context() = default;
 
     auto enable() -> Expected;
     auto disable() -> void;
@@ -82,6 +84,8 @@ public:
     auto getGL() const noexcept { return mGLContext.get(); }
 
 private:
+    friend class ContextTestFixture;
+
     using DeviceContext = detail::DeviceContext;
     using GLContext = detail::GLContext;
 

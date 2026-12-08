@@ -56,6 +56,16 @@ auto createGLContext(HDC hdc) -> WGLExpected<detail::GLContext>
 
 } // namespace
 
+namespace detail
+{
+
+auto makeContext(HWND const window, DeviceContext&& hdc, GLContext&& hglrc) noexcept -> Context
+{
+    return Context(window, std::move(hdc), std::move(hglrc));
+}
+
+} // namespace detail
+
 auto Context::create(HWND const window, PIXELFORMATDESCRIPTOR const& pfd) -> Expected
 {
     auto dcResult = createDC(window);
