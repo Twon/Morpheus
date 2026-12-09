@@ -4,6 +4,8 @@
 #include <morpheus/gfx/gl4/xgl/context.hpp>
 #include <morpheus/gfx/gl4/xgl/verify.hpp>
 
+#include <boost/scope/scope_exit.hpp>
+
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -189,24 +191,8 @@ public:
     explicit ScopedXErrorHandler(::Display* const display) noexcept
         : mLock(sMutex)
         , mDisplay(display)
-        , mPreviousHandler(installHandler(display))
+        , mRestore(RestoreHandler{display, installHandler(display)})
     {}
-
-    ScopedXErrorHandler(ScopedXErrorHandler const&) = delete;
-    auto operator=(ScopedXErrorHandler const&) -> ScopedXErrorHandler& = delete;
-    ScopedXErrorHandler(ScopedXErrorHandler&&) = delete;
-    auto operator=(ScopedXErrorHandler&&) -> ScopedXErrorHandler& = delete;
-
-    ~ScopedXErrorHandler() noexcept
-    {
-        if (mDisplay != nullptr)
-        {
-            XSync(mDisplay, False);
-        }
-        XSetErrorHandler(mPreviousHandler);
-        sTargetDisplay.store(nullptr, std::memory_order_release);
-        sPreviousHandler.store(nullptr, std::memory_order_release);
-    }
 
     auto syncAndCheck() noexcept -> bool
     {
@@ -243,6 +229,23 @@ private:
     static constexpr std::uint32_t kErrorCodeShift = 16u;
     static constexpr std::uint32_t kRequestCodeShift = 8u;
     static constexpr std::uint32_t kByteMask = 0xFFu;
+
+    struct RestoreHandler
+    {
+        ::Display* display = nullptr;
+        XErrorHandler previous = nullptr;
+
+        void operator()() const noexcept
+        {
+            if (display != nullptr)
+            {
+                XSync(display, False);
+            }
+            XSetErrorHandler(previous);
+            sTargetDisplay.store(nullptr, std::memory_order_release);
+            sPreviousHandler.store(nullptr, std::memory_order_release);
+        }
+    };
 
     static auto installHandler(::Display* const display) noexcept -> XErrorHandler
     {
@@ -283,74 +286,59 @@ private:
     inline static std::atomic<XErrorHandler> sPreviousHandler{nullptr};
     inline static std::atomic<std::uint32_t> sCapturedError{0u};
 
-    std::unique_lock<std::mutex> mLock;
+    std::scoped_lock<std::mutex> mLock;
     ::Display* mDisplay = nullptr;
-    XErrorHandler mPreviousHandler = nullptr;
+    boost::scope::scope_exit<RestoreHandler> mRestore;
 };
 
-/// Temporarily activates a Context (and its drawable) for GLX extensions that act on the calling thread's
-/// current context/drawable, restoring the previous context on scope exit without throwing.
-class ScopedCurrentContext
+struct RestoreCurrentContext
 {
-public:
-    ScopedCurrentContext() = default;
+    ::Display* activeDisplay = nullptr;
+    ::Display* previousDisplay = nullptr;
+    ::GLXDrawable previousDrawDrawable = None;
+    ::GLXDrawable previousReadDrawable = None;
+    ::GLXContext previousContext = nullptr;
 
-    ScopedCurrentContext(ScopedCurrentContext const&) = delete;
-    auto operator=(ScopedCurrentContext const&) -> ScopedCurrentContext& = delete;
-    ScopedCurrentContext(ScopedCurrentContext&&) = delete;
-    auto operator=(ScopedCurrentContext&&) -> ScopedCurrentContext& = delete;
-
-    [[nodiscard]] auto activate(Context& context) -> XGLExpected<void>
+    void operator()() const noexcept
     {
-        if (glXGetCurrentContext() == context.getGL() && glXGetCurrentDrawable() == context.getDrawable())
+        if (previousContext != nullptr && previousDisplay != nullptr)
         {
-            return {};
-        }
-
-        mPreviousDisplay = glXGetCurrentDisplay();
-        mPreviousDrawDrawable = glXGetCurrentDrawable();
-        mPreviousReadDrawable = glXGetCurrentReadDrawable();
-        mPreviousContext = glXGetCurrentContext();
-
-        auto previous = context.enable();
-        if (!previous)
-        {
-            return conf::exp::unexpected(std::move(previous).error());
-        }
-
-        mActiveDisplay = context.getDisplay();
-        mShouldRestore = true;
-        return {};
-    }
-
-    ~ScopedCurrentContext() noexcept
-    {
-        if (!mShouldRestore)
-        {
-            return;
-        }
-
-        if (mPreviousContext != nullptr && mPreviousDisplay != nullptr)
-        {
-            if (glXMakeContextCurrent(mPreviousDisplay, mPreviousDrawDrawable, mPreviousReadDrawable, mPreviousContext) == True)
+            if (glXMakeContextCurrent(previousDisplay, previousDrawDrawable, previousReadDrawable, previousContext) == True)
             {
-                GlBindingContextRegistry::useContext(mPreviousContext);
+                GlBindingContextRegistry::useContext(previousContext);
             }
         }
-        else if (::Display* const targetDisplay = glXGetCurrentDisplay() != nullptr ? glXGetCurrentDisplay() : mActiveDisplay; targetDisplay != nullptr)
+        else if (::Display* const targetDisplay = glXGetCurrentDisplay() != nullptr ? glXGetCurrentDisplay() : activeDisplay; targetDisplay != nullptr)
         {
             glXMakeContextCurrent(targetDisplay, None, None, nullptr);
         }
     }
-
-private:
-    ::Display* mActiveDisplay = nullptr;
-    ::Display* mPreviousDisplay = nullptr;
-    ::GLXDrawable mPreviousDrawDrawable = None;
-    ::GLXDrawable mPreviousReadDrawable = None;
-    ::GLXContext mPreviousContext = nullptr;
-    bool mShouldRestore = false;
 };
+
+/// Temporarily activates a Context (and its drawable) for GLX extensions that act on the calling thread's
+/// current context/drawable, returning a boost::scope::scope_exit guard that restores the prior state.
+[[nodiscard]] auto makeScopedCurrentContext(Context& context) -> XGLExpected<boost::scope::scope_exit<RestoreCurrentContext>>
+{
+    if (glXGetCurrentContext() == context.getGL() && glXGetCurrentDrawable() == context.getDrawable())
+    {
+        return boost::scope::make_scope_exit(RestoreCurrentContext{}, false);
+    }
+
+    RestoreCurrentContext const restore{
+        .activeDisplay = context.getDisplay(),
+        .previousDisplay = glXGetCurrentDisplay(),
+        .previousDrawDrawable = glXGetCurrentDrawable(),
+        .previousReadDrawable = glXGetCurrentReadDrawable(),
+        .previousContext = glXGetCurrentContext(),
+    };
+
+    if (auto previous = context.enable(); !previous)
+    {
+        return conf::exp::unexpected(std::move(previous).error());
+    }
+
+    return boost::scope::make_scope_exit(restore, true);
+}
 
 template <typename Fn>
 [[nodiscard]] auto resolveGlxExtension(char const* const name) noexcept -> Fn
@@ -654,10 +642,10 @@ createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbCon
         return std::nullopt;
     }
 
-    ScopedCurrentContext guard;
-    if (auto activated = guard.activate(context); !activated)
+    auto guard = makeScopedCurrentContext(context);
+    if (!guard)
     {
-        return XGLExpected<void>{conf::exp::unexpected(std::move(activated).error())};
+        return XGLExpected<void>{conf::exp::unexpected(std::move(guard).error())};
     }
 
     if (int const status = swapIntervalMesa(static_cast<unsigned int>(interval)); status != 0)
@@ -685,10 +673,10 @@ createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbCon
         return std::nullopt;
     }
 
-    ScopedCurrentContext guard;
-    if (auto activated = guard.activate(context); !activated)
+    auto guard = makeScopedCurrentContext(context);
+    if (!guard)
     {
-        return XGLExpected<void>{conf::exp::unexpected(std::move(activated).error())};
+        return XGLExpected<void>{conf::exp::unexpected(std::move(guard).error())};
     }
 
     if (int const status = swapIntervalSgi(interval); status != 0)
