@@ -58,10 +58,18 @@ static_assert(detail::kSwapIntervalExt == static_cast<unsigned int>(GLX_SWAP_INT
 namespace
 {
 
+constexpr std::size_t kErrorTextBufferSize = 256u;
+constexpr int kMinGlxMajorVersion = 1;
+constexpr int kMinGlxMinorVersion = 3;
+constexpr int kDefaultColorChannelBits = 8;
+constexpr int kDefaultDepthBits = 24;
+constexpr int kDefaultStencilBits = 8;
+constexpr int kDefaultPbufferExtent = 1;
+
 template <typename T>
 using XGLExpected = conf::exp::expected<T, std::string>;
 
-using CreateContextAttribsArbFn = ::GLXContext (*)(::Display*, ::GLXFBConfig, ::GLXContext, ::Bool, int const*);
+using CreateContextAttribsArbFn = ::GLXContext (*)(::Display*, ::GLXFBConfig, ::GLXContext, Bool, int const*);
 using SwapIntervalExtFn = void (*)(::Display*, ::GLXDrawable, int);
 using SwapIntervalMesaFn = int (*)(unsigned int);
 using GetSwapIntervalMesaFn = int (*)();
@@ -89,16 +97,13 @@ public:
     explicit ScopedXErrorHandler(::Display* const display) noexcept
         : mLock(sMutex)
         , mDisplay(display)
-    {
-        sErrorOccurred = false;
-        sErrorCode = 0u;
-        sRequestCode = 0u;
-        sMinorCode = 0u;
-        mPreviousHandler = XSetErrorHandler(&ScopedXErrorHandler::handleError);
-    }
+        , mPreviousHandler(installHandler())
+    {}
 
     ScopedXErrorHandler(ScopedXErrorHandler const&) = delete;
     auto operator=(ScopedXErrorHandler const&) -> ScopedXErrorHandler& = delete;
+    ScopedXErrorHandler(ScopedXErrorHandler&&) = delete;
+    auto operator=(ScopedXErrorHandler&&) -> ScopedXErrorHandler& = delete;
 
     ~ScopedXErrorHandler() noexcept
     {
@@ -125,7 +130,7 @@ public:
             return std::string{fallback};
         }
 
-        std::array<char, 256> buffer{};
+        std::array<char, kErrorTextBufferSize> buffer{};
         if (mDisplay != nullptr)
         {
             XGetErrorText(mDisplay, static_cast<int>(sErrorCode), buffer.data(), static_cast<int>(buffer.size()));
@@ -134,10 +139,19 @@ public:
                                  static_cast<unsigned int>(sErrorCode),
                                  static_cast<unsigned int>(sRequestCode),
                                  static_cast<unsigned int>(sMinorCode),
-                                 buffer[0] != '\0' ? buffer.data() : "Unknown X11 error");
+                                 buffer.front() != '\0' ? buffer.data() : "Unknown X11 error");
     }
 
 private:
+    static auto installHandler() noexcept -> int (*)(::Display*, ::XErrorEvent*)
+    {
+        sErrorOccurred = false;
+        sErrorCode = 0u;
+        sRequestCode = 0u;
+        sMinorCode = 0u;
+        return XSetErrorHandler(&ScopedXErrorHandler::handleError);
+    }
+
     static auto handleError(::Display* /*display*/, ::XErrorEvent* const event) noexcept -> int
     {
         sErrorOccurred = true;
@@ -162,7 +176,7 @@ private:
 };
 
 /// Temporarily activates a Context for GLX extensions that act on the calling thread's current context,
-/// restoring the previous context on scope exit.
+/// restoring the previous context on scope exit without throwing.
 class ScopedCurrentContext
 {
 public:
@@ -170,6 +184,8 @@ public:
 
     ScopedCurrentContext(ScopedCurrentContext const&) = delete;
     auto operator=(ScopedCurrentContext const&) -> ScopedCurrentContext& = delete;
+    ScopedCurrentContext(ScopedCurrentContext&&) = delete;
+    auto operator=(ScopedCurrentContext&&) -> ScopedCurrentContext& = delete;
 
     [[nodiscard]] auto activate(Context& context) -> XGLExpected<void>
     {
@@ -178,26 +194,46 @@ public:
             return {};
         }
 
+        mPreviousDisplay = glXGetCurrentDisplay();
+        mPreviousDrawDrawable = glXGetCurrentDrawable();
+        mPreviousReadDrawable = glXGetCurrentReadDrawable();
+        mPreviousContext = glXGetCurrentContext();
+
         auto previous = context.enable();
         if (!previous)
         {
             return conf::exp::unexpected(std::move(previous).error());
         }
 
-        mPrevious.emplace(std::move(previous).value());
+        mActiveDisplay = context.getDisplay();
+        mShouldRestore = true;
         return {};
     }
 
     ~ScopedCurrentContext() noexcept
     {
-        if (mPrevious.has_value())
+        if (!mShouldRestore)
         {
-            [[maybe_unused]] auto const restored = mPrevious->enable();
+            return;
+        }
+
+        if (mPreviousContext != nullptr && mPreviousDisplay != nullptr)
+        {
+            glXMakeContextCurrent(mPreviousDisplay, mPreviousDrawDrawable, mPreviousReadDrawable, mPreviousContext);
+        }
+        else if (::Display* const targetDisplay = glXGetCurrentDisplay() != nullptr ? glXGetCurrentDisplay() : mActiveDisplay; targetDisplay != nullptr)
+        {
+            glXMakeContextCurrent(targetDisplay, None, None, nullptr);
         }
     }
 
 private:
-    std::optional<Context> mPrevious;
+    ::Display* mActiveDisplay = nullptr;
+    ::Display* mPreviousDisplay = nullptr;
+    ::GLXDrawable mPreviousDrawDrawable = None;
+    ::GLXDrawable mPreviousReadDrawable = None;
+    ::GLXContext mPreviousContext = nullptr;
+    bool mShouldRestore = false;
 };
 
 template <typename Fn>
@@ -205,12 +241,13 @@ template <typename Fn>
 {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
     auto const proc = glXGetProcAddressARB(reinterpret_cast<GLubyte const*>(name));
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
     return proc != nullptr ? conf::bit::bit_cast<Fn>(proc) : nullptr;
 }
 
-[[nodiscard]] auto defaultWindowFBConfigAttributes() noexcept -> std::array<Context::PixelFormatAttribute, 21>
+[[nodiscard]] auto defaultWindowFBConfigAttributes() noexcept
 {
-    return {
+    return std::to_array<Context::PixelFormatAttribute>({
         GLX_X_RENDERABLE,
         True,
         GLX_DRAWABLE_TYPE,
@@ -220,40 +257,40 @@ template <typename Fn>
         GLX_X_VISUAL_TYPE,
         GLX_TRUE_COLOR,
         GLX_RED_SIZE,
-        8,
+        kDefaultColorChannelBits,
         GLX_GREEN_SIZE,
-        8,
+        kDefaultColorChannelBits,
         GLX_BLUE_SIZE,
-        8,
+        kDefaultColorChannelBits,
         GLX_DEPTH_SIZE,
-        24,
+        kDefaultDepthBits,
         GLX_STENCIL_SIZE,
-        8,
+        kDefaultStencilBits,
         GLX_DOUBLEBUFFER,
         True,
         None,
-    };
+    });
 }
 
-[[nodiscard]] auto defaultPbufferFBConfigAttributes() noexcept -> std::array<Context::PixelFormatAttribute, 15>
+[[nodiscard]] auto defaultPbufferFBConfigAttributes() noexcept
 {
-    return {
+    return std::to_array<Context::PixelFormatAttribute>({
         GLX_DRAWABLE_TYPE,
         GLX_PBUFFER_BIT,
         GLX_RENDER_TYPE,
         GLX_RGBA_BIT,
         GLX_RED_SIZE,
-        8,
+        kDefaultColorChannelBits,
         GLX_GREEN_SIZE,
-        8,
+        kDefaultColorChannelBits,
         GLX_BLUE_SIZE,
-        8,
+        kDefaultColorChannelBits,
         GLX_DEPTH_SIZE,
-        24,
+        kDefaultDepthBits,
         GLX_STENCIL_SIZE,
-        8,
+        kDefaultStencilBits,
         None,
-    };
+    });
 }
 
 [[nodiscard]] auto queryGlxExtensions(::Display* const display, int const screen) noexcept -> std::string_view
@@ -270,17 +307,21 @@ template <typename Fn>
     {
         return conf::exp::unexpected(std::string{"Failed to query GLX version: GLX extension is unavailable on this X11 display"}); // LCOV_EXCL_LINE
     }
-    if (major < 1 || (major == 1 && minor < 3))
+    if (major < kMinGlxMajorVersion || (major == kMinGlxMajorVersion && minor < kMinGlxMinorVersion))
     {
         return conf::exp::unexpected(conf::fmt::format("GLX 1.3 or higher is required (found {}.{})", major, minor)); // LCOV_EXCL_LINE
     }
     return {};
 }
 
-[[nodiscard]] auto chooseWindowFBConfig(::Display* const display,
-                                        int const screen,
-                                        ::VisualID const windowVisualId,
-                                        std::span<Context::PixelFormatAttribute const> const attributes) -> XGLExpected<::GLXFBConfig>
+struct WindowTarget
+{
+    int screen = 0;
+    ::VisualID visualId = 0u;
+};
+
+[[nodiscard]] auto chooseWindowFBConfig(::Display* const display, WindowTarget const target, std::span<Context::PixelFormatAttribute const> const attributes)
+    -> XGLExpected<::GLXFBConfig>
 {
     auto normalised = detail::normaliseFBConfigAttributes(attributes);
     if (!normalised)
@@ -289,7 +330,7 @@ template <typename Fn>
     }
 
     int numConfigs = 0;
-    FBConfigListPtr const configs(glXChooseFBConfig(display, screen, normalised.value().data(), &numConfigs));
+    FBConfigListPtr const configs(glXChooseFBConfig(display, target.screen, normalised.value().data(), &numConfigs));
     if (!configs || numConfigs <= 0)
     {
         return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no matching FBConfig found"});
@@ -297,22 +338,23 @@ template <typename Fn>
 
     for (int index = 0; index < numConfigs; ++index)
     {
-        ::GLXFBConfig const candidate = configs.get()[static_cast<std::size_t>(index)];
+        ::GLXFBConfig candidate = configs.get()[static_cast<std::size_t>(index)];
         int drawableType = 0;
-        if (glXGetFBConfigAttrib(display, candidate, GLX_DRAWABLE_TYPE, &drawableType) != Success || (drawableType & GLX_WINDOW_BIT) == 0)
+        if (glXGetFBConfigAttrib(display, candidate, GLX_DRAWABLE_TYPE, &drawableType) != Success ||
+            (static_cast<unsigned int>(drawableType) & static_cast<unsigned int>(GLX_WINDOW_BIT)) == 0u)
         {
             continue;
         }
 
         VisualInfoPtr const visualInfo(glXGetVisualFromFBConfig(display, candidate));
-        if (visualInfo && visualInfo->visualid == windowVisualId)
+        if (visualInfo && visualInfo->visualid == target.visualId)
         {
             return candidate;
         }
     }
 
     return conf::exp::unexpected(conf::fmt::format("Failed to choose GLX framebuffer configuration: no matching FBConfig found for X11 window visual 0x{:x}",
-                                                   static_cast<unsigned long>(windowVisualId)));
+                                                   static_cast<unsigned long>(target.visualId)));
 }
 
 [[nodiscard]] auto choosePbufferFBConfig(::Display* const display, int const screen, std::span<Context::PixelFormatAttribute const> const attributes)
@@ -333,9 +375,10 @@ template <typename Fn>
 
     for (int index = 0; index < numConfigs; ++index)
     {
-        ::GLXFBConfig const candidate = configs.get()[static_cast<std::size_t>(index)];
+        ::GLXFBConfig candidate = configs.get()[static_cast<std::size_t>(index)];
         int drawableType = 0;
-        if (glXGetFBConfigAttrib(display, candidate, GLX_DRAWABLE_TYPE, &drawableType) == Success && (drawableType & GLX_PBUFFER_BIT) != 0)
+        if (glXGetFBConfigAttrib(display, candidate, GLX_DRAWABLE_TYPE, &drawableType) == Success &&
+            (static_cast<unsigned int>(drawableType) & static_cast<unsigned int>(GLX_PBUFFER_BIT)) != 0u)
         {
             return candidate;
         }
@@ -344,15 +387,15 @@ template <typename Fn>
     return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no pbuffer-capable FBConfig found"});
 }
 
-[[nodiscard]] auto createPbuffer(::Display* const display, ::GLXFBConfig const fbConfig) -> XGLExpected<detail::PbufferResource>
+[[nodiscard]] auto createPbuffer(::Display* const display, ::GLXFBConfig fbConfig) -> XGLExpected<detail::PbufferResource>
 {
-    static constexpr std::array<int, 5> kPbufferAttribs{
+    static constexpr auto kPbufferAttribs = std::to_array<int>({
         GLX_PBUFFER_WIDTH,
-        1,
+        kDefaultPbufferExtent,
         GLX_PBUFFER_HEIGHT,
-        1,
+        kDefaultPbufferExtent,
         None,
-    };
+    });
 
     ScopedXErrorHandler errorHandler(display);
     ::GLXPbuffer const pbuffer = glXCreatePbuffer(display, fbConfig, kPbufferAttribs.data());
@@ -375,11 +418,9 @@ template <typename Fn>
                                    });
 }
 
-[[nodiscard]] auto createGLXContext(::Display* const display,
-                                    int const screen,
-                                    ::GLXFBConfig const fbConfig,
-                                    Context::Attributes const& contextAttributes,
-                                    ::GLXContext const shareContext) -> XGLExpected<detail::GLContextResource>
+[[nodiscard]] auto
+createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbConfig, Context::Attributes const& contextAttributes, ::GLXContext shareContext)
+    -> XGLExpected<detail::GLContextResource>
 {
     auto const extensions = queryGlxExtensions(display, screen);
     bool const supportsCreateContextArb = detail::hasExtension(extensions, "GLX_ARB_create_context");
@@ -424,7 +465,7 @@ template <typename Fn>
     }
 
     return detail::GLContextResource(glxContext,
-                                     [display](Context::GLContextHandle const ctx) noexcept
+                                     [display](Context::GLContextHandle ctx) noexcept
                                      {
                                          if (ctx == nullptr || display == nullptr)
                                          {
@@ -449,16 +490,111 @@ auto initializeGlBinding() -> void
         }
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
         auto const proc = glXGetProcAddressARB(reinterpret_cast<GLubyte const*>(name));
+        // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
         return proc != nullptr ? conf::bit::bit_cast<glbinding::ProcAddress>(proc) : nullptr;
     };
     glbinding::initialize(resolveProcAddress, false);
 }
 
-[[nodiscard]] auto createHeadlessContext(::Display* const display,
-                                         detail::DisplayResource&& ownedDisplay,
-                                         std::span<Context::PixelFormatAttribute const> const fbAttributes,
-                                         Context::Attributes const& contextAttributes,
-                                         ::GLXContext const shareContext) -> Context::Expected
+[[nodiscard]] auto setSwapIntervalExt(::Display* const display, ::GLXDrawable const drawable, std::string_view const extensions, std::int32_t const interval)
+    -> std::optional<XGLExpected<void>>
+{
+    if (!detail::hasExtension(extensions, "GLX_EXT_swap_control"))
+    {
+        return std::nullopt;
+    }
+
+    if (interval < 0 && !detail::hasExtension(extensions, "GLX_EXT_swap_control_tear"))
+    {
+        return XGLExpected<void>{conf::exp::unexpected(std::string{"Failed to set swap interval: negative swap interval requires GLX_EXT_swap_control_tear"})};
+    }
+
+    auto const swapIntervalExt = resolveGlxExtension<SwapIntervalExtFn>("glXSwapIntervalEXT");
+    if (swapIntervalExt == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    ScopedXErrorHandler errorHandler(display);
+    swapIntervalExt(display, drawable, interval);
+    if (errorHandler.syncAndCheck())
+    {
+        return XGLExpected<void>{
+            conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", errorHandler.describeOrDefault("glXSwapIntervalEXT failed")))};
+    }
+    return XGLExpected<void>{};
+}
+
+[[nodiscard]] auto setSwapIntervalMesa(Context& context, std::string_view const extensions, std::int32_t const interval) -> std::optional<XGLExpected<void>>
+{
+    if (!detail::hasExtension(extensions, "GLX_MESA_swap_control"))
+    {
+        return std::nullopt;
+    }
+
+    if (interval < 0)
+    {
+        return XGLExpected<void>{
+            conf::exp::unexpected(std::string{"Failed to set swap interval: GLX_MESA_swap_control does not support negative swap intervals"})};
+    }
+
+    auto const swapIntervalMesa = resolveGlxExtension<SwapIntervalMesaFn>("glXSwapIntervalMESA");
+    if (swapIntervalMesa == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    ScopedCurrentContext guard;
+    if (auto activated = guard.activate(context); !activated)
+    {
+        return XGLExpected<void>{conf::exp::unexpected(std::move(activated).error())};
+    }
+
+    if (int const status = swapIntervalMesa(static_cast<unsigned int>(interval)); status != 0)
+    {
+        return XGLExpected<void>{conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", getErrorMessage(status)))};
+    }
+    return XGLExpected<void>{};
+}
+
+[[nodiscard]] auto setSwapIntervalSgi(Context& context, std::string_view const extensions, std::int32_t const interval) -> std::optional<XGLExpected<void>>
+{
+    if (!detail::hasExtension(extensions, "GLX_SGI_swap_control"))
+    {
+        return std::nullopt;
+    }
+
+    if (interval <= 0)
+    {
+        return XGLExpected<void>{conf::exp::unexpected(std::string{"Failed to set swap interval: GLX_SGI_swap_control requires a positive swap interval"})};
+    }
+
+    auto const swapIntervalSgi = resolveGlxExtension<SwapIntervalSgiFn>("glXSwapIntervalSGI");
+    if (swapIntervalSgi == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    ScopedCurrentContext guard;
+    if (auto activated = guard.activate(context); !activated)
+    {
+        return XGLExpected<void>{conf::exp::unexpected(std::move(activated).error())};
+    }
+
+    if (int const status = swapIntervalSgi(interval); status != 0)
+    {
+        return XGLExpected<void>{conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", getErrorMessage(status)))};
+    }
+    return XGLExpected<void>{};
+}
+
+} // namespace
+
+auto Context::createHeadless(DisplayHandle display,
+                             detail::DisplayResource&& ownedDisplay,
+                             std::span<PixelFormatAttribute const> const fbAttributes,
+                             Attributes const& contextAttributes,
+                             GLContextHandle shareContext) -> Expected
 {
     if (auto versionResult = verifyGlxVersion(display); !versionResult)
     {
@@ -496,8 +632,6 @@ auto initializeGlBinding() -> void
                    std::move(glContextResult).value());
 }
 
-} // namespace
-
 auto getErrorMessage(int const errorCode) -> std::string
 {
     switch (errorCode)
@@ -521,11 +655,11 @@ auto getErrorMessage(int const errorCode) -> std::string
     }
 }
 
-auto Context::create(DisplayHandle const display,
+auto Context::create(DisplayHandle display,
                      WindowHandle const window,
                      std::span<PixelFormatAttribute const> const fbAttributes,
                      Attributes const& contextAttributes,
-                     GLContextHandle const shareContext) -> Expected
+                     GLContextHandle shareContext) -> Expected
 {
     if (display == nullptr)
     {
@@ -556,47 +690,54 @@ auto Context::create(DisplayHandle const display,
         return conf::exp::unexpected(std::move(versionResult).error());
     }
 
-    int const screen = XScreenNumberOfScreen(windowAttrs.screen);
-    ::VisualID const windowVisualId = XVisualIDFromVisual(windowAttrs.visual);
+    WindowTarget const target{
+        .screen = XScreenNumberOfScreen(windowAttrs.screen),
+        .visualId = XVisualIDFromVisual(windowAttrs.visual),
+    };
 
-    auto fbConfigResult = chooseWindowFBConfig(display, screen, windowVisualId, fbAttributes);
+    auto fbConfigResult = chooseWindowFBConfig(display, target, fbAttributes);
     if (!fbConfigResult)
     {
         return conf::exp::unexpected(std::move(fbConfigResult).error());
     }
 
-    auto glContextResult = createGLXContext(display, screen, fbConfigResult.value(), contextAttributes, shareContext);
+    auto glContextResult = createGLXContext(display, target.screen, fbConfigResult.value(), contextAttributes, shareContext);
     if (!glContextResult)
     {
         return conf::exp::unexpected(std::move(glContextResult).error());
     }
 
     initializeGlBinding();
-    return Context(
-        window, display, window, fbConfigResult.value(), screen, detail::DisplayResource{}, detail::PbufferResource{}, std::move(glContextResult).value());
+    return Context(window,
+                   display,
+                   window,
+                   fbConfigResult.value(),
+                   target.screen,
+                   detail::DisplayResource{},
+                   detail::PbufferResource{},
+                   std::move(glContextResult).value());
 }
 
-auto Context::create(DisplayHandle const display, WindowHandle const window, Attributes const& contextAttributes, GLContextHandle const shareContext)
-    -> Expected
+auto Context::create(DisplayHandle display, WindowHandle const window, Attributes const& contextAttributes, GLContextHandle shareContext) -> Expected
 {
     auto const attributes = defaultWindowFBConfigAttributes();
     return create(display, window, attributes, contextAttributes, shareContext);
 }
 
-auto Context::create(DisplayHandle const display,
+auto Context::create(DisplayHandle display,
                      std::span<PixelFormatAttribute const> const fbAttributes,
                      Attributes const& contextAttributes,
-                     GLContextHandle const shareContext) -> Expected
+                     GLContextHandle shareContext) -> Expected
 {
     if (display == nullptr)
     {
         return conf::exp::unexpected(std::string{"Failed to create headless OpenGL context: X11 display is null"});
     }
 
-    return createHeadlessContext(display, detail::DisplayResource{}, fbAttributes, contextAttributes, shareContext);
+    return createHeadless(display, detail::DisplayResource{}, fbAttributes, contextAttributes, shareContext);
 }
 
-auto Context::create(DisplayHandle const display, Attributes const& contextAttributes, GLContextHandle const shareContext) -> Expected
+auto Context::create(DisplayHandle display, Attributes const& contextAttributes, GLContextHandle shareContext) -> Expected
 {
     auto const attributes = defaultPbufferFBConfigAttributes();
     return create(display, attributes, contextAttributes, shareContext);
@@ -610,9 +751,9 @@ auto Context::create(std::span<PixelFormatAttribute const> const fbAttributes, A
         return conf::exp::unexpected("Failed to open X11 display for OpenGL context: " + std::move(displayResult).error());
     }
 
-    DisplayHandle const rawDisplay = displayResult.value().release();
+    DisplayHandle rawDisplay = displayResult.value().release();
     detail::DisplayResource ownedDisplay(rawDisplay,
-                                         [](DisplayHandle const dpy) noexcept
+                                         [](DisplayHandle dpy) noexcept
                                          {
                                              if (dpy != nullptr)
                                              {
@@ -620,7 +761,7 @@ auto Context::create(std::span<PixelFormatAttribute const> const fbAttributes, A
                                              }
                                          });
 
-    return createHeadlessContext(rawDisplay, std::move(ownedDisplay), fbAttributes, contextAttributes, nullptr);
+    return createHeadless(rawDisplay, std::move(ownedDisplay), fbAttributes, contextAttributes, nullptr);
 }
 
 auto Context::create(Attributes const& contextAttributes) -> Expected
@@ -630,9 +771,9 @@ auto Context::create(Attributes const& contextAttributes) -> Expected
 }
 
 Context::Context(std::optional<WindowHandle> const window,
-                 DisplayHandle const display,
+                 DisplayHandle display,
                  DrawableHandle const drawable,
-                 FBConfigHandle const fbConfig,
+                 FBConfigHandle fbConfig,
                  int const screen,
                  detail::DisplayResource&& ownedDisplay,
                  detail::PbufferResource&& ownedPbuffer,
@@ -729,6 +870,7 @@ auto Context::enable() -> Expected
     return previousContext;
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 auto Context::disable() -> void
 {
     if (::Display* const currentDisplay = glXGetCurrentDisplay(); currentDisplay != nullptr)
@@ -754,69 +896,19 @@ auto Context::setSwapInterval(std::int32_t const interval) -> conf::exp::expecte
 
     auto const extensions = queryGlxExtensions(mDisplay, mScreen);
 
-    if (detail::hasExtension(extensions, "GLX_EXT_swap_control"))
+    if (auto result = setSwapIntervalExt(mDisplay, mDrawable, extensions, interval); result.has_value())
     {
-        if (interval < 0 && !detail::hasExtension(extensions, "GLX_EXT_swap_control_tear"))
-        {
-            return conf::exp::unexpected(std::string{"Failed to set swap interval: negative swap interval requires GLX_EXT_swap_control_tear"});
-        }
-
-        if (auto const swapIntervalExt = resolveGlxExtension<SwapIntervalExtFn>("glXSwapIntervalEXT"); swapIntervalExt != nullptr)
-        {
-            ScopedXErrorHandler errorHandler(mDisplay);
-            swapIntervalExt(mDisplay, mDrawable, interval);
-            if (errorHandler.syncAndCheck())
-            {
-                return conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", errorHandler.describeOrDefault("glXSwapIntervalEXT failed")));
-            }
-            return {};
-        }
+        return std::move(result).value();
     }
 
-    if (detail::hasExtension(extensions, "GLX_MESA_swap_control"))
+    if (auto result = setSwapIntervalMesa(*this, extensions, interval); result.has_value())
     {
-        if (interval < 0)
-        {
-            return conf::exp::unexpected(std::string{"Failed to set swap interval: GLX_MESA_swap_control does not support negative swap intervals"});
-        }
-
-        if (auto const swapIntervalMesa = resolveGlxExtension<SwapIntervalMesaFn>("glXSwapIntervalMESA"); swapIntervalMesa != nullptr)
-        {
-            ScopedCurrentContext guard;
-            if (auto activated = guard.activate(*this); !activated)
-            {
-                return conf::exp::unexpected(std::move(activated).error());
-            }
-
-            if (int const status = swapIntervalMesa(static_cast<unsigned int>(interval)); status != 0)
-            {
-                return conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", getErrorMessage(status)));
-            }
-            return {};
-        }
+        return std::move(result).value();
     }
 
-    if (detail::hasExtension(extensions, "GLX_SGI_swap_control"))
+    if (auto result = setSwapIntervalSgi(*this, extensions, interval); result.has_value())
     {
-        if (interval <= 0)
-        {
-            return conf::exp::unexpected(std::string{"Failed to set swap interval: GLX_SGI_swap_control requires a positive swap interval"});
-        }
-
-        if (auto const swapIntervalSgi = resolveGlxExtension<SwapIntervalSgiFn>("glXSwapIntervalSGI"); swapIntervalSgi != nullptr)
-        {
-            ScopedCurrentContext guard;
-            if (auto activated = guard.activate(*this); !activated)
-            {
-                return conf::exp::unexpected(std::move(activated).error());
-            }
-
-            if (int const status = swapIntervalSgi(interval); status != 0)
-            {
-                return conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", getErrorMessage(status)));
-            }
-            return {};
-        }
+        return std::move(result).value();
     }
 
     return conf::exp::unexpected(std::string{"Failed to set swap interval: no supported GLX swap control extension is available"});

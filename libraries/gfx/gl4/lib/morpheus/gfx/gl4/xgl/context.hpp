@@ -231,6 +231,12 @@ public:
 private:
     friend class ContextTestFixture;
 
+    [[nodiscard]] static auto createHeadless(DisplayHandle display,
+                                             detail::DisplayResource&& ownedDisplay,
+                                             std::span<PixelFormatAttribute const> fbAttributes,
+                                             Attributes const& contextAttributes,
+                                             GLContextHandle shareContext) -> Expected;
+
     explicit Context(std::optional<WindowHandle> window,
                      DisplayHandle display,
                      DrawableHandle drawable,
