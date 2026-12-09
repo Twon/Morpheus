@@ -80,10 +80,24 @@ inline constexpr unsigned int kSwapIntervalExt = 0x20F1u;
     return false;
 }
 
+/// Checks whether an X11 request serial falls at or after \p startSerial using modular unsigned wrap-around arithmetic.
+[[nodiscard]] constexpr auto isSerialAtOrAfter(unsigned long const eventSerial, unsigned long const startSerial) noexcept -> bool
+{
+    return static_cast<long>(eventSerial - startSerial) >= 0;
+}
+
+/// Checks whether legacy glXCreateNewContext (without GLX_ARB_create_context) can honour the requested attributes.
+[[nodiscard]] constexpr auto canUseLegacyContextCreation(ContextAttributes const& attributes) noexcept -> bool
+{
+    return attributes.majorVersion < 3 && !attributes.forwardCompatible && !attributes.debug;
+}
+
 /// Validates and normalises a GLX FBConfig key-value attribute list so that it is terminated by None (0).
 /// \details
 ///     Every GLX FBConfig attribute is a (key, value) pair, so a terminated list has odd length ending in 0 and
 ///     an unterminated list has even length (whose last value may itself be 0, e.g. GLX_ALPHA_SIZE, 0).
+///     An early None (0) in any key position before the final terminator is rejected so trailing attributes
+///     are never silently ignored by GLX.
 [[nodiscard]] inline auto normaliseFBConfigAttributes(std::span<int const> const attributes) -> conf::exp::expected<std::vector<int>, std::string>
 {
     if (attributes.empty() || (attributes.size() == 1u && attributes.front() == 0))
@@ -91,13 +105,24 @@ inline constexpr unsigned int kSwapIntervalExt = 0x20F1u;
         return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: attribute list is empty"});
     }
 
-    if ((attributes.size() % 2u) == 1u)
+    if ((attributes.size() % 2u) == 1u && attributes.back() != 0)
     {
-        if (attributes.back() != 0)
+        return conf::exp::unexpected(
+            std::string{"Failed to choose GLX framebuffer configuration: attribute list has an odd number of elements without a trailing None terminator"});
+    }
+
+    std::size_t const pairCount = attributes.size() / 2u;
+    for (std::size_t pairIndex = 0u; pairIndex < pairCount; ++pairIndex)
+    {
+        if (attributes[pairIndex * 2u] == 0)
         {
             return conf::exp::unexpected(
-                std::string{"Failed to choose GLX framebuffer configuration: attribute list has an odd number of elements without a trailing None terminator"});
+                std::string{"Failed to choose GLX framebuffer configuration: attribute list contains an early None terminator before the end of the list"});
         }
+    }
+
+    if ((attributes.size() % 2u) == 1u)
+    {
         return std::vector<int>(attributes.begin(), attributes.end());
     }
 

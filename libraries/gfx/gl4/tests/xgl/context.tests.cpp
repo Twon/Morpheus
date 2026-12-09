@@ -155,6 +155,32 @@ TEST_CASE("XGL helper utilities validate extensions, attributes, and error messa
         auto const trailingZeroResult = detail::normaliseFBConfigAttributes(trailingZeroValue);
         REQUIRE(trailingZeroResult);
         REQUIRE(trailingZeroResult.value() == std::vector<int>{GLX_RED_SIZE, 8, GLX_ALPHA_SIZE, 0, None});
+
+        // Early None in a key position before the end of the list must be rejected so trailing attributes are not silently ignored.
+        std::array<int, 6> const earlyNoneEven{GLX_RED_SIZE, 8, None, 0, GLX_GREEN_SIZE, 8};
+        REQUIRE_FALSE(detail::normaliseFBConfigAttributes(earlyNoneEven));
+
+        std::array<int, 5> const earlyNoneOdd{GLX_RED_SIZE, 8, None, 0, None};
+        REQUIRE_FALSE(detail::normaliseFBConfigAttributes(earlyNoneOdd));
+
+        std::array<int, 3> const leadingNone{None, 8, None};
+        REQUIRE_FALSE(detail::normaliseFBConfigAttributes(leadingNone));
+    }
+
+    SECTION("Request serial comparison and legacy context eligibility work as expected")
+    {
+        STATIC_REQUIRE(detail::isSerialAtOrAfter(10ul, 10ul));
+        STATIC_REQUIRE(detail::isSerialAtOrAfter(11ul, 10ul));
+        STATIC_REQUIRE_FALSE(detail::isSerialAtOrAfter(9ul, 10ul));
+        // Unsigned wrap-around: 0 is immediately after ULONG_MAX.
+        STATIC_REQUIRE(detail::isSerialAtOrAfter(0ul, ~0ul));
+        STATIC_REQUIRE_FALSE(detail::isSerialAtOrAfter(~0ul, 0ul));
+
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 3, .minorVersion = 0}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1, .debug = true}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1, .forwardCompatible = true}));
+        STATIC_REQUIRE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1}));
     }
 
     SECTION("Context attribute builder emits expected GLX_ARB_create_context tokens and rejects invalid versions")
@@ -325,6 +351,45 @@ TEST_CASE_METHOD(ContextTestFixture, "XGL Context move semantics release resourc
         REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first", "gl:second", "pbuffer:second", "display:second"});
     }
 
+    SECTION("Move assignment preserves an owned display when the incoming context borrows the same connection")
+    {
+        {
+            auto target = makeTrackedContext(display1, pbuffer1, fbConfig1, gl1, "first");
+            {
+                // Source borrows display1 (non-owning DisplayResource) while owning its own pbuffer and GL context.
+                detail::PbufferResource pbufferResource(pbuffer2,
+                                                        [&releaseOrder](Context::PbufferHandle const released)
+                                                        {
+                                                            REQUIRE(released == pbuffer2);
+                                                            releaseOrder.push_back("pbuffer:second");
+                                                        });
+                detail::GLContextResource glResource(gl2,
+                                                     [&releaseOrder, gl2](Context::GLContextHandle const released)
+                                                     {
+                                                         REQUIRE(released == gl2);
+                                                         releaseOrder.push_back("gl:second");
+                                                     });
+                auto source =
+                    createContext(std::nullopt, display1, pbuffer2, fbConfig2, 0, detail::DisplayResource{}, std::move(pbufferResource), std::move(glResource));
+
+                target = std::move(source);
+
+                // First GL context and pbuffer must be destroyed, but display1 MUST remain open!
+                REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first"});
+                REQUIRE(target.getDisplay() == display1);
+                REQUIRE(target.getPbuffer() == pbuffer2);
+                REQUIRE(target.getGL() == gl2);
+                REQUIRE(source.getDisplay() == nullptr);
+                REQUIRE(source.getGL() == nullptr);
+            }
+
+            REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first"});
+        }
+
+        // Destroying target releases the incoming GL context and pbuffer first, then closes display1 last.
+        REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "gl:second", "pbuffer:second", "display:first"});
+    }
+
     SECTION("Self-move assignment is a safe no-op")
     {
         {
@@ -466,7 +531,17 @@ TEST_CASE("Create a windowed XGL Context", "[morpheus.gfx.gl4.xgl.context]")
         auto prev = context.value().enable();
         REQUIRE(prev);
         REQUIRE(glXGetCurrentContext() == context.value().getGL());
-        REQUIRE(gl::glGetString(static_cast<gl::GLenum>(GL_VERSION)) != nullptr);
+
+        gl::GLint majorVersion = 0;
+        gl::GLint minorVersion = 0;
+        gl::GLint profileMask = 0;
+        gl::glGetIntegerv(gl::GL_MAJOR_VERSION, &majorVersion);
+        gl::glGetIntegerv(gl::GL_MINOR_VERSION, &minorVersion);
+        gl::glGetIntegerv(gl::GL_CONTEXT_PROFILE_MASK, &profileMask);
+        REQUIRE(majorVersion >= 4);
+        REQUIRE(minorVersion >= 0);
+        REQUIRE((static_cast<unsigned int>(profileMask) & static_cast<unsigned int>(gl::GL_CONTEXT_CORE_PROFILE_BIT)) != 0u);
+
         context.value().disable();
     }
 }
@@ -706,32 +781,74 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         REQUIRE(glXGetCurrentContext() == nullptr);
     }
 
+    SECTION("Move assignment from a borrowed-display shared context preserves the live display connection")
+    {
+        auto owner = Context::create(pbufferAttribs);
+        REQUIRE(owner);
+        auto* const sharedDisplay = owner.value().getDisplay();
+
+        auto borrower = Context::create(sharedDisplay, pbufferAttribs, {}, owner.value().getGL());
+        REQUIRE(borrower);
+        auto const borrowerGL = borrower.value().getGL();
+
+        owner.value() = std::move(borrower.value());
+        REQUIRE(owner.value().getDisplay() == sharedDisplay);
+        REQUIRE(owner.value().getGL() == borrowerGL);
+
+        auto prev = owner.value().enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentDisplay() == sharedDisplay);
+        REQUIRE(glXGetCurrentContext() == borrowerGL);
+        owner.value().disable();
+    }
+
     SECTION("Swap interval queries and updates behave cleanly")
     {
         auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Swap Interval Window"));
         REQUIRE(window);
-        auto context = Context::create(window.value().getDisplay(), window.value().getHandle(), windowAttribs);
+        auto* const display = window.value().getDisplay();
+        auto context = Context::create(display, window.value().getHandle(), windowAttribs);
         REQUIRE(context);
 
         auto prev = context.value().enable();
         REQUIRE(prev);
 
-        auto const setResult = context.value().setSwapInterval(0);
-        if (setResult)
+        char const* const extensionsStr = glXQueryExtensionsString(display, DefaultScreen(display));
+        std::string_view const extensions = extensionsStr != nullptr ? std::string_view{extensionsStr} : std::string_view{};
+        bool const hasExt = detail::hasExtension(extensions, "GLX_EXT_swap_control");
+        bool const hasMesa = detail::hasExtension(extensions, "GLX_MESA_swap_control");
+        bool const hasSgi = detail::hasExtension(extensions, "GLX_SGI_swap_control");
+        bool const isDirect = glXIsDirect(display, context.value().getGL()) == True;
+
+        if (hasExt || (isDirect && hasMesa))
         {
+            auto const setResult = context.value().setSwapInterval(0);
+            INFO("setSwapInterval(0) error: " << (setResult.has_value() ? std::string_view{} : std::string_view{setResult.error()}));
+            REQUIRE(setResult);
+
             auto const queryResult = context.value().swapInterval();
-            if (queryResult)
-            {
-                REQUIRE(queryResult.value() == 0);
-            }
-            else
-            {
-                REQUIRE_FALSE(queryResult.error().empty());
-            }
+            INFO("swapInterval() error: " << (queryResult.has_value() ? std::string_view{} : std::string_view{queryResult.error()}));
+            REQUIRE(queryResult);
+            REQUIRE(queryResult.value() == 0);
+        }
+        else if (hasSgi)
+        {
+            auto const setResult = context.value().setSwapInterval(1);
+            INFO("setSwapInterval(1) error: " << (setResult.has_value() ? std::string_view{} : std::string_view{setResult.error()}));
+            REQUIRE(setResult);
+
+            REQUIRE_FALSE(context.value().setSwapInterval(0));
+            REQUIRE_FALSE(context.value().swapInterval());
         }
         else
         {
+            auto const setResult = context.value().setSwapInterval(0);
+            REQUIRE_FALSE(setResult);
             REQUIRE_FALSE(setResult.error().empty());
+
+            auto const queryResult = context.value().swapInterval();
+            REQUIRE_FALSE(queryResult);
+            REQUIRE_FALSE(queryResult.error().empty());
         }
 
         context.value().disable();
