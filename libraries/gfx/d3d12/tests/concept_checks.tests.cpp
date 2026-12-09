@@ -1,6 +1,7 @@
 #include <morpheus/gfx/d3d12/render_system.hpp>
 #include <morpheus/gfx/d3d12/render_window.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
+#include <morpheus/gfx/platform/concepts/render_window.hpp>
 
 #include <catch2/catch_all.hpp>
 

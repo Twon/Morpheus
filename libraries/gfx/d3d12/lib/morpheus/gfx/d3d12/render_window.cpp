@@ -295,27 +295,6 @@ auto RenderWindow::create(IDXGIFactory4* const factory,
     return attachSwapChain(factory, device, commandQueue, std::move(windowResult).value(), config, swapChainOptions);
 }
 
-auto RenderWindow::create(IDXGIFactory4* const factory,
-                          ID3D12Device* const device,
-                          ID3D12CommandQueue* const commandQueue,
-                          WindowHandle const handle,
-                          Config const& config,
-                          SwapChainOptions const& swapChainOptions) -> Expected
-{
-    if (auto valid = validateCreationInputs(factory, device, commandQueue); !valid)
-    {
-        return conf::exp::unexpected(std::move(valid).error());
-    }
-
-    auto windowResult = gfx::win32::RenderWindow::create(handle, config);
-    if (!windowResult)
-    {
-        return conf::exp::unexpected(std::move(windowResult).error());
-    }
-
-    return attachSwapChain(factory, device, commandQueue, std::move(windowResult).value(), config, swapChainOptions);
-}
-
 auto RenderWindow::resize() -> void
 {
     mWindow.resize();

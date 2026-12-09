@@ -162,15 +162,4 @@ auto RenderSystem::createWindow(Window::Config const& config, Window::SwapChainO
     return Window::create(mFactory.get(), mDevice.get(), mCommandQueue.get(), config, swapChainOptions);
 }
 
-auto RenderSystem::createWindow(Window::WindowHandle const handle, Window::Config const& config) const -> Window::Expected
-{
-    return createWindow(handle, config, Window::SwapChainOptions{});
-}
-
-auto RenderSystem::createWindow(Window::WindowHandle const handle, Window::Config const& config, Window::SwapChainOptions const& swapChainOptions) const
-    -> Window::Expected
-{
-    return Window::create(mFactory.get(), mDevice.get(), mCommandQueue.get(), handle, config, swapChainOptions);
-}
-
 } // namespace morpheus::gfx::d3d12

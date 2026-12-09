@@ -59,29 +59,6 @@ public:
                                      Config const& config = Config{},
                                      SwapChainOptions const& swapChainOptions = SwapChainOptions{}) -> Expected;
 
-    /// Creates a DirectX 12 render window attached to an externally owned Win32 HWND handle.
-    /// \note The caller retains ownership of the external Win32 HWND and must keep it alive for the lifetime of this RenderWindow.
-    /// \param[in] factory
-    ///     Active DXGI factory used to create the swap chain and query tearing support.
-    /// \param[in] device
-    ///     Active DirectX 12 device used to create the GPU synchronisation fence.
-    /// \param[in] commandQueue
-    ///     Direct DirectX 12 command queue bound to the swap chain for presentation.
-    /// \param[in] handle
-    ///     Existing Win32 HWND handle.
-    /// \param[in] config
-    ///     Optional configuration supplying defaults such as colour depth.
-    /// \param[in] swapChainOptions
-    ///     Options controlling swap chain buffer count, format, scaling, vsync, and tearing support.
-    /// \return
-    ///     An expected containing the wrapped DirectX 12 render window, or an error message if creation failed.
-    [[nodiscard]] static auto create(IDXGIFactory4* factory,
-                                     ID3D12Device* device,
-                                     ID3D12CommandQueue* commandQueue,
-                                     WindowHandle handle,
-                                     Config const& config = Config{},
-                                     SwapChainOptions const& swapChainOptions = SwapChainOptions{}) -> Expected;
-
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return mWindow.name(); }
 

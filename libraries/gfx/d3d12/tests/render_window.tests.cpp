@@ -148,12 +148,6 @@ TEST_CASE("D3D12 RenderWindow validates creation inputs", "[morpheus.gfx.d3d12.r
     REQUIRE_FALSE(RenderWindow::create(nullptr, renderSystem.device(), renderSystem.commandQueue(), config).has_value());
     REQUIRE_FALSE(RenderWindow::create(renderSystem.factory(), nullptr, renderSystem.commandQueue(), config).has_value());
     REQUIRE_FALSE(RenderWindow::create(renderSystem.factory(), renderSystem.device(), nullptr, config).has_value());
-    REQUIRE_FALSE(RenderWindow::create(nullptr, renderSystem.device(), renderSystem.commandQueue(), static_cast<HWND>(nullptr), config).has_value());
-
-    // Null and invalid external window handles fail cleanly
-    REQUIRE_FALSE(renderSystem.createWindow(static_cast<RenderWindow::WindowHandle>(nullptr), config).has_value());
-    auto const invalidHandle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(0xDEADBEEFu));
-    REQUIRE_FALSE(renderSystem.createWindow(invalidHandle, config).has_value());
 
     // Invalid swap chain options fail cleanly
     RenderWindow::SwapChainOptions invalidOptions;
@@ -253,14 +247,30 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(window.currentBackBuffer()->GetDesc().Width == 480u);
     REQUIRE(window.currentBackBuffer()->GetDesc().Height == 270u);
 
+    // Resizing the underlying Win32 HWND is picked up by window.resize() and resizes swap chain back buffers
+    RECT resizedClient{0, 0, 384, 216};
+    REQUIRE(::AdjustWindowRect(&resizedClient, WS_OVERLAPPEDWINDOW, FALSE) != 0);
+    REQUIRE(::SetWindowPos(
+                originalHandle, nullptr, 0, 0, resizedClient.right - resizedClient.left, resizedClient.bottom - resizedClient.top, SWP_NOMOVE | SWP_NOZORDER) !=
+            0);
+    window.resize();
+    REQUIRE(window.width() == 384u);
+    REQUIRE(window.height() == 216u);
+    REQUIRE(window.swapChainWidth() == 384u);
+    REQUIRE(window.swapChainHeight() == 216u);
+    REQUIRE(window.currentBackBuffer() != nullptr);
+    REQUIRE(window.currentBackBuffer()->GetDesc().Width == 384u);
+    REQUIRE(window.currentBackBuffer()->GetDesc().Height == 216u);
+    REQUIRE(window.present().has_value());
+
     // Move construction transfers ownership and leaves moved-from window in a safe empty state
     RenderWindow moved(std::move(window));
     REQUIRE(moved.getHandle() == originalHandle);
     REQUIRE(moved.swapChain() != nullptr);
     REQUIRE(moved.commandQueue() == renderSystem.commandQueue());
     REQUIRE(moved.bufferCount() == 2u);
-    REQUIRE(moved.swapChainWidth() == 480u);
-    REQUIRE(moved.swapChainHeight() == 270u);
+    REQUIRE(moved.swapChainWidth() == 384u);
+    REQUIRE(moved.swapChainHeight() == 216u);
 
     REQUIRE(window.getHandle() == nullptr);
     REQUIRE(window.swapChain() == nullptr);
@@ -310,103 +320,6 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(moved.swapChainWidth() == 256u);
     REQUIRE(moved.swapChainHeight() == 192u);
     REQUIRE(moved.present().has_value());
-}
-
-TEST_CASE("D3D12 RenderWindow wraps an externally owned Win32 HWND without taking ownership", "[morpheus.gfx.d3d12.render_window.external]")
-{
-    auto renderSystemResult = RenderSystem::create();
-    INFO("RenderSystem::create() error: " << (renderSystemResult ? std::string{} : renderSystemResult.error()));
-    REQUIRE(renderSystemResult.has_value());
-    RenderSystem const renderSystem(std::move(renderSystemResult).value());
-
-    HINSTANCE const hInstance = ::GetModuleHandle(nullptr);
-    constexpr char const* className = "MorpheusExternalD3D12TestClass";
-    ::WNDCLASSA wc{};
-    wc.lpfnWndProc = ::DefWindowProcA;
-    wc.cbWndExtra = sizeof(LONG_PTR);
-    wc.hInstance = hInstance;
-    wc.lpszClassName = className;
-    ::RegisterClassA(&wc);
-
-    RECT desiredClient{0, 0, 240, 160};
-    DWORD const style = WS_OVERLAPPEDWINDOW;
-    REQUIRE(::AdjustWindowRect(&desiredClient, style, FALSE) != 0);
-
-    HWND const externalHwnd = ::CreateWindowA(className,
-                                              "External D3D12 Host Window",
-                                              style,
-                                              CW_USEDEFAULT,
-                                              CW_USEDEFAULT,
-                                              desiredClient.right - desiredClient.left,
-                                              desiredClient.bottom - desiredClient.top,
-                                              nullptr,
-                                              nullptr,
-                                              hInstance,
-                                              nullptr);
-    REQUIRE(externalHwnd != nullptr);
-    REQUIRE(::IsWindow(externalHwnd) != 0);
-
-    constexpr auto sentinel = static_cast<LONG_PTR>(0x13572468);
-    ::SetWindowLongPtr(externalHwnd, 0, sentinel);
-    REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
-
-    {
-        auto wrappedResult = renderSystem.createWindow(externalHwnd);
-        INFO("RenderSystem::createWindow(external) error: " << (wrappedResult ? std::string{} : wrappedResult.error()));
-        REQUIRE(wrappedResult.has_value());
-
-        RenderWindow wrapped(std::move(wrappedResult).value());
-        REQUIRE(wrapped.getHandle() == externalHwnd);
-        REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
-        REQUIRE(wrapped.name() == "External D3D12 Host Window");
-        REQUIRE(wrapped.width() == 240u);
-        REQUIRE(wrapped.height() == 160u);
-        REQUIRE(wrapped.swapChain() != nullptr);
-        REQUIRE(wrapped.swapChainWidth() == 240u);
-        REQUIRE(wrapped.swapChainHeight() == 160u);
-        REQUIRE(wrapped.present().has_value());
-
-        // Resizing the host HWND updates both window dimensions and D3D12 swap chain back buffers
-        RECT resizedClient{0, 0, 384, 216};
-        REQUIRE(::AdjustWindowRect(&resizedClient, style, FALSE) != 0);
-        REQUIRE(
-            ::SetWindowPos(
-                externalHwnd, nullptr, 0, 0, resizedClient.right - resizedClient.left, resizedClient.bottom - resizedClient.top, SWP_NOMOVE | SWP_NOZORDER) !=
-            0);
-        wrapped.resize();
-        REQUIRE(wrapped.width() == 384u);
-        REQUIRE(wrapped.height() == 216u);
-        REQUIRE(wrapped.swapChainWidth() == 384u);
-        REQUIRE(wrapped.swapChainHeight() == 216u);
-        REQUIRE(wrapped.currentBackBuffer() != nullptr);
-        REQUIRE(wrapped.currentBackBuffer()->GetDesc().Width == 384u);
-        REQUIRE(wrapped.currentBackBuffer()->GetDesc().Height == 216u);
-        REQUIRE(wrapped.present().has_value());
-
-        // Move construction preserves external HWND without modifying caller's extra window data
-        RenderWindow moved(std::move(wrapped));
-        REQUIRE(moved.getHandle() == externalHwnd);
-        REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
-        REQUIRE(wrapped.getHandle() == nullptr);
-        REQUIRE(wrapped.swapChain() == nullptr);
-    }
-
-    // External HWND and caller metadata remain intact after D3D12 RenderWindow teardown
-    REQUIRE(::IsWindow(externalHwnd) != 0);
-    REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
-
-    // Re-attaching a fresh D3D12 swap chain to the same external HWND succeeds cleanly
-    {
-        auto rewrappedResult = renderSystem.createWindow(externalHwnd);
-        INFO("Re-wrap RenderSystem::createWindow(external) error: " << (rewrappedResult ? std::string{} : rewrappedResult.error()));
-        REQUIRE(rewrappedResult.has_value());
-        REQUIRE(rewrappedResult->getHandle() == externalHwnd);
-        REQUIRE(rewrappedResult->swapChain() != nullptr);
-    }
-    REQUIRE(::IsWindow(externalHwnd) != 0);
-
-    ::DestroyWindow(externalHwnd);
-    ::UnregisterClassA(className, hInstance);
 }
 
 } // namespace morpheus::gfx::d3d12::test
