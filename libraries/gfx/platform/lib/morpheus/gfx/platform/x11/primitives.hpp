@@ -33,6 +33,7 @@ struct XCloseDisplayDispatch
 ///     A functor to destroy an X11 window.
 struct XDestroyWindowDispatch
 {
+    XDestroyWindowDispatch() noexcept = default;
     explicit XDestroyWindowDispatch(Display* display) noexcept;
 
     using pointer = Window;

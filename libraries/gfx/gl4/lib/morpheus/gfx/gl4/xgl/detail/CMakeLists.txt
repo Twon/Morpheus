@@ -3,4 +3,5 @@ target_sources(MorpheusGfxGL4
         FILE_SET HEADERS
         FILES
             context.hpp
+            render_window.hpp
 )
