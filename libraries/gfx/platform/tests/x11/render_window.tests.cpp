@@ -1,12 +1,16 @@
 #include "morpheus/gfx/platform/concepts/render_window.hpp"
+#include "morpheus/gfx/platform/x11/primitives.hpp"
 #include "morpheus/gfx/platform/x11/render_window.hpp"
 
+#include <boost/scope/scope_exit.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdlib>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+
+#include <X11/Xlib.h>
 
 namespace morpheus::gfx::x11
 {
@@ -83,6 +87,181 @@ TEST_CASE("Ensure move construction of a x11 render window", "[morpheus.gfx.x11.
         REQUIRE(newWindow.getHandle() == secondHandle);
         REQUIRE(newWindow.getDisplay() != nullptr);
     }
+}
+
+TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morpheus.gfx.x11.render_window.external]")
+{
+    auto const nullDisplayResult = RenderWindow::create(nullptr, RenderWindow::WindowHandle{1ul});
+    REQUIRE_FALSE(nullDisplayResult.has_value());
+    REQUIRE_FALSE(nullDisplayResult.error().empty());
+
+    if (std::getenv("DISPLAY") == nullptr)
+    {
+        return; // LCOV_EXCL_LINE
+    }
+
+    RenderWindow::Config ownerConfig;
+    ownerConfig.windowName = "Owned X11 Host Window";
+    ownerConfig.width = 320u;
+    ownerConfig.height = 240u;
+    ownerConfig.visible = false;
+
+    auto ownerResult = RenderWindow::create(ownerConfig);
+    INFO("Owner RenderWindow::create error: " << (ownerResult.has_value() ? std::string_view{} : std::string_view{ownerResult.error()}));
+    REQUIRE(ownerResult.has_value());
+    auto& owner = ownerResult.value();
+
+    auto const zeroHandleResult = RenderWindow::create(owner.getDisplay(), RenderWindow::WindowHandle{});
+    REQUIRE_FALSE(zeroHandleResult.has_value());
+    REQUIRE_FALSE(zeroHandleResult.error().empty());
+
+    auto const bogusHandleResult = RenderWindow::create(owner.getDisplay(), RenderWindow::WindowHandle{0x7FFFFFFFul});
+    REQUIRE_FALSE(bogusHandleResult.has_value());
+    REQUIRE_FALSE(bogusHandleResult.error().empty());
+
+    {
+        auto wrappedResult = RenderWindow::create(owner.getDisplay(), owner.getHandle());
+        INFO("Wrapped RenderWindow::create error: " << (wrappedResult.has_value() ? std::string_view{} : std::string_view{wrappedResult.error()}));
+        REQUIRE(wrappedResult.has_value());
+
+        auto& wrapped = wrappedResult.value();
+        REQUIRE(wrapped.getDisplay() == owner.getDisplay());
+        REQUIRE(wrapped.getHandle() == owner.getHandle());
+        REQUIRE(wrapped.name() == ownerConfig.windowName);
+        REQUIRE(wrapped.width() == ownerConfig.width);
+        REQUIRE(wrapped.height() == ownerConfig.height);
+        REQUIRE(wrapped.drawableWidth() == ownerConfig.width);
+        REQUIRE(wrapped.drawableHeight() == ownerConfig.height);
+
+        RenderWindow movedWrapped(std::move(wrapped));
+        REQUIRE(movedWrapped.getDisplay() == owner.getDisplay());
+        REQUIRE(movedWrapped.getHandle() == owner.getHandle());
+        REQUIRE(wrapped.getDisplay() == nullptr);
+        REQUIRE(wrapped.getHandle() == RenderWindow::WindowHandle{});
+    }
+
+    // Destroying the non-owning wrapper must leave the host X11 window and display intact.
+    owner.resize();
+    REQUIRE(owner.getDisplay() != nullptr);
+    REQUIRE(owner.getHandle() != RenderWindow::WindowHandle{});
+    REQUIRE(owner.width() == ownerConfig.width);
+    REQUIRE(owner.height() == ownerConfig.height);
+}
+
+TEST_CASE("ScopedXErrorHandler supports nested and sequential scopes and restores prior handler", "[morpheus.gfx.x11.error_handler]")
+{
+    if (std::getenv("DISPLAY") == nullptr)
+    {
+        return; // LCOV_EXCL_LINE
+    }
+
+    auto displayResult = makeDisplay();
+    REQUIRE(displayResult.has_value());
+    auto* const rawDisplay = displayResult.value().get();
+
+    static int sentinelCalls = 0;
+    sentinelCalls = 0;
+    auto const sentinelHandler = +[](::Display* /*display*/, ::XErrorEvent* /*event*/) -> int
+    {
+        ++sentinelCalls;
+        return 0;
+    };
+    auto const originalHandler = XSetErrorHandler(sentinelHandler);
+    auto const restoreOriginalHandler = boost::scope::make_scope_exit([originalHandler]() noexcept { XSetErrorHandler(originalHandler); });
+
+    {
+        ScopedXErrorHandler outer(rawDisplay);
+        {
+            auto const bogusResult = RenderWindow::create(rawDisplay, RenderWindow::WindowHandle{0x7FFFFFFFul});
+            REQUIRE_FALSE(bogusResult.has_value());
+            REQUIRE_FALSE(bogusResult.error().empty());
+        }
+        REQUIRE_FALSE(outer.syncAndCheck());
+    }
+
+    // Exiting the outermost scope must restore the sentinel handler installed before it.
+    auto const afterOuter = XSetErrorHandler(sentinelHandler);
+    REQUIRE(afterOuter == sentinelHandler);
+    REQUIRE(sentinelCalls == 0);
+
+    // Sequential scopes must continue capturing errors and restoring the previous handler.
+    {
+        ScopedXErrorHandler sequential(rawDisplay);
+        XWindowAttributes attrs{};
+        (void)XGetWindowAttributes(rawDisplay, RenderWindow::WindowHandle{0x7FFFFFFFul}, &attrs);
+        REQUIRE(sequential.syncAndCheck());
+        REQUIRE_FALSE(sequential.describeOrDefault("fallback").empty());
+    }
+
+    // Confirm the restored sentinel handler actually receives subsequent X11 errors once the scope exits.
+    XWindowAttributes attrs{};
+    (void)XGetWindowAttributes(rawDisplay, RenderWindow::WindowHandle{0x7FFFFFFFul}, &attrs);
+    XSync(rawDisplay, False);
+    REQUIRE(sentinelCalls == 1);
+
+    auto const afterSequential = XSetErrorHandler(originalHandler);
+    REQUIRE(afterSequential == sentinelHandler);
+}
+
+TEST_CASE("Shared-display RenderWindow::run filters queued events by wrapped window", "[morpheus.gfx.x11.render_window.events]")
+{
+    if (std::getenv("DISPLAY") == nullptr)
+    {
+        return; // LCOV_EXCL_LINE
+    }
+
+    auto displayResult = makeDisplay();
+    REQUIRE(displayResult.has_value());
+    auto displayPtr = std::move(displayResult).value();
+    auto* const rawDisplay = displayPtr.get();
+    int const screen = DefaultScreen(rawDisplay);
+
+    ::Window const rawWindowA =
+        XCreateSimpleWindow(rawDisplay, RootWindow(rawDisplay, screen), 0, 0, 128u, 96u, 1u, BlackPixel(rawDisplay, screen), WhitePixel(rawDisplay, screen));
+    REQUIRE(rawWindowA != None);
+    WindowPtr ownedWindowA(rawWindowA, detail::XDestroyWindowDispatch(rawDisplay));
+
+    ::Window const rawWindowB =
+        XCreateSimpleWindow(rawDisplay, RootWindow(rawDisplay, screen), 0, 0, 128u, 96u, 1u, BlackPixel(rawDisplay, screen), WhitePixel(rawDisplay, screen));
+    REQUIRE(rawWindowB != None);
+    WindowPtr ownedWindowB(rawWindowB, detail::XDestroyWindowDispatch(rawDisplay));
+    XSync(rawDisplay, False);
+
+    auto wrappedAResult = RenderWindow::create(rawDisplay, rawWindowA);
+    REQUIRE(wrappedAResult.has_value());
+    auto wrappedBResult = RenderWindow::create(rawDisplay, rawWindowB);
+    REQUIRE(wrappedBResult.has_value());
+
+    Atom const wmProtocols = XInternAtom(rawDisplay, "WM_PROTOCOLS", False);
+    Atom const wmDeleteWindow = XInternAtom(rawDisplay, "WM_DELETE_WINDOW", False);
+    REQUIRE(wmDeleteWindow != None);
+
+    XEvent closeEventA{};
+    closeEventA.type = ClientMessage;
+    closeEventA.xclient.display = rawDisplay;
+    closeEventA.xclient.window = rawWindowA;
+    closeEventA.xclient.message_type = wmProtocols;
+    closeEventA.xclient.format = 32;
+    closeEventA.xclient.data.l[0] = static_cast<long>(wmDeleteWindow);
+
+    XEvent closeEventB{};
+    closeEventB.type = ClientMessage;
+    closeEventB.xclient.display = rawDisplay;
+    closeEventB.xclient.window = rawWindowB;
+    closeEventB.xclient.message_type = wmProtocols;
+    closeEventB.xclient.format = 32;
+    closeEventB.xclient.data.l[0] = static_cast<long>(wmDeleteWindow);
+
+    // Push A then B so B's close event sits ahead of A's in the shared display queue.
+    XPutBackEvent(rawDisplay, &closeEventA);
+    XPutBackEvent(rawDisplay, &closeEventB);
+
+    // A.run() must leave B's close event queued and exit when it consumes A's close event.
+    wrappedAResult.value().run();
+    REQUIRE(XPending(rawDisplay) >= 1);
+
+    // B.run() must still receive B's queued close event and exit immediately.
+    wrappedBResult.value().run();
 }
 
 } // namespace morpheus::gfx::x11

@@ -38,6 +38,7 @@ namespace native = agl;
 
 // clang-format off
 #include <morpheus/gfx/gl4/xgl/context.hpp>
+#include <morpheus/gfx/gl4/xgl/render_window.hpp>
 // clang-format on
 
 namespace morpheus::gfx::gl4

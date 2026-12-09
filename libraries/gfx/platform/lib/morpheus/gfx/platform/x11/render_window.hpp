@@ -4,8 +4,9 @@
 #include <morpheus/gfx/platform/render_window.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
-#include <functional>
-#include <memory>
+#include <cstdint>
+#include <optional>
+#include <string>
 
 namespace morpheus::gfx::x11
 {
@@ -23,18 +24,49 @@ class RenderWindow : protected gfx::RenderWindow
 public:
     using WindowHandle = Window;
     using Config = gfx::RenderWindow::Config;
+    using Expected = conf::exp::expected<RenderWindow, std::string>;
 
     // explicit RenderWindow(Config const& config = Config{});
 
     explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;
 
-    explicit RenderWindow(RenderWindow&&) noexcept = default;
+    explicit RenderWindow(RenderWindow&&) noexcept;
     RenderWindow& operator=(RenderWindow&&) noexcept;
 
     ~RenderWindow() = default;
 
-    static conf::exp::expected<RenderWindow, std::string> create(Config const& config);
+    /// Creates an X11 render window owning its display connection and window handle.
+    /// \param[in] config
+    ///     The settings to configure the window with.
+    /// \return
+    ///     An expected containing the newly created window, or an error message if creation failed.
+    [[nodiscard]] static auto create(Config const& config = Config{}) -> Expected;
+
+    /// Creates an X11 render window on an existing owned display connection using a specific X11 visual.
+    /// \param[in] display
+    ///     Owned X11 display connection to create the window on.
+    /// \param[in] config
+    ///     The settings to configure the window with.
+    /// \param[in] screen
+    ///     X11 screen index associated with \p visualId.
+    /// \param[in] visualId
+    ///     X11 visual identifier (for example, selected from a GLX framebuffer configuration).
+    /// \return
+    ///     An expected containing the newly created window, or an error message if creation failed.
+    [[nodiscard]] static auto create(DisplayPtr&& display, Config const& config, int screen, VisualID visualId) -> Expected;
+
+    /// Wraps an existing X11 display connection and window handle without taking ownership.
+    /// \note The caller retains ownership of both \p display and \p window and must keep them alive for the lifetime of this RenderWindow.
+    /// \param[in] display
+    ///     Active X11 display connection owning \p window.
+    /// \param[in] window
+    ///     Existing X11 window handle.
+    /// \param[in] config
+    ///     Optional configuration supplying defaults such as colour depth.
+    /// \return
+    ///     An expected containing the wrapped render window, or an error message if the handles are invalid.
+    [[nodiscard]] static auto create(Display* display, WindowHandle window, Config const& config = Config{}) -> Expected;
 
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
@@ -91,10 +123,10 @@ public:
     void run();
 
     /// Access the underlying X11 window handle.
-    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return hasValidNativeWindow() ? mWindow.get() : WindowHandle{}; }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return hasValidNativeWindow() ? mWindowHandle : WindowHandle{}; }
 
     /// Access the underlying X11 display connection.
-    [[nodiscard]] auto getDisplay() const noexcept -> Display* { return mDisplay.get(); }
+    [[nodiscard]] auto getDisplay() const noexcept -> Display* { return mDisplay; }
 
     //    void isHidden(bool const hidden) const noexcept
     //    void isFocus(bool const focus) const noexcept
@@ -104,41 +136,22 @@ public:
 
 private:
     explicit RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr&& window);
+    explicit RenderWindow(Config const& config, DisplayPtr&& display, ColormapPtr&& colormap, WindowPtr&& window);
+    explicit RenderWindow(Config const& config, Display* display, WindowHandle window);
 
-    /// Queries whether this window currently owns both a live X11 display connection and a valid window handle.
+    /// Queries whether this window currently refers to both a live X11 display connection and a valid window handle.
     /// \details
-    ///     Moved-from RenderWindow instances relinquish ownership of both `mDisplay` (reset to `nullptr`) and
-    ///     `mWindow` (`allocated() == false`), so member functions must verify both handles before invoking
-    ///     Xlib APIs to safely no-op or return neutral defaults instead of dereferencing a null display or
-    ///     passing an unallocated/zero window ID.
+    ///     Moved-from RenderWindow instances clear both `mDisplay` (`nullptr`) and `mWindowHandle` (`0`),
+    ///     so member functions must verify both handles before invoking Xlib APIs to safely no-op or return
+    ///     neutral defaults instead of dereferencing a null display or passing an invalid window ID.
     /// \return `true` if both the X11 display connection and window handle are valid; `false` otherwise.
-    [[nodiscard]] auto hasValidNativeWindow() const noexcept -> bool
-    {
-        return static_cast<bool>(mDisplay) && mWindow.allocated() && mWindow.get() != WindowHandle{};
-    }
+    [[nodiscard]] auto hasValidNativeWindow() const noexcept -> bool { return mDisplay != nullptr && mWindowHandle != WindowHandle{}; }
 
-    /// \struct ReleaseResources
-    ///     Allows std::unique_ptr handles to override the expect pointer type and to define a lambda to execute
-    ///     clean-up.
-    template <typename T>
-    struct ReleaseResources
-    {
-        using pointer = T;
-        std::function<void()> releaser;
-        void operator()(pointer) { releaser(); }
-    };
-
-    /// \typedef ResourceWrapper
-    ///     Defines a type for wrapping a resource an calling clean up.
-    /// \note
-    ///     Depending on the resource definition operator*() and operator->() may not make sense for the type and fail
-    ///     to compile. In such cases default to using the get() method instead.
-    template <typename T>
-    using ResourceWrapper = std::unique_ptr<T, ReleaseResources<T>>;
-
-    //    // Requires std::experimental::unique_resource (or boost scope equivalent)
-    DisplayPtr mDisplay;
-    WindowPtr mWindow;
+    Display* mDisplay = nullptr;  ///< Active X11 display connection (owned or external).
+    WindowHandle mWindowHandle{}; ///< Active X11 window handle (owned or external).
+    DisplayPtr mOwnedDisplay;     ///< Owned X11 display connection (destroyed last).
+    ColormapPtr mOwnedColormap;   ///< Owned X11 colormap handle (destroyed after window, before display).
+    WindowPtr mOwnedWindow;       ///< Owned X11 window handle (destroyed first).
 };
 // LCOV_EXCL_STOP
 

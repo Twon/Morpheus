@@ -36,17 +36,6 @@ struct Traits : AdapterTraits
     using RenderWindow = W;
 };
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS) || (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-
 using GL4Traits = Traits<native::RenderWindow>;
-
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-
-struct GL4Traits : AdapterTraits
-{
-    using RenderWindow = int;
-};
-
-#endif
 
 } // namespace morpheus::gfx::gl4

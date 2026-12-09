@@ -1,42 +1,119 @@
 #include <morpheus/core/base/exceptions.hpp>
+#include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/platform/x11/render_window.hpp>
 
 #include <X11/Xlib.h>
 
 #include <algorithm>
+#include <cstdint>
+#include <cstring>
 #include <limits>
+#include <string>
+#include <tuple>
+#include <utility>
 
 namespace morpheus::gfx::x11
 {
 
+namespace
+{
+
+// LCOV_EXCL_START
+auto isEventForWindow(::Display* /*display*/, ::XEvent* const candidate, XPointer const arg) noexcept -> Bool
+{
+    if (candidate == nullptr || arg == nullptr)
+    {
+        return False;
+    }
+
+    RenderWindow::WindowHandle targetWindow{};
+    std::memcpy(&targetWindow, arg, sizeof(targetWindow));
+
+    switch (candidate->type)
+    {
+    case DestroyNotify:
+        return candidate->xdestroywindow.window == targetWindow ? True : False;
+    case ConfigureNotify:
+        return candidate->xconfigure.window == targetWindow ? True : False;
+    case ClientMessage:
+        return candidate->xclient.window == targetWindow ? True : False;
+    default:
+        return candidate->xany.window == targetWindow ? True : False;
+    }
+}
+// LCOV_EXCL_STOP
+
+} // namespace
+
 // LCOV_EXCL_START
 RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr&& window)
+    : RenderWindow(config, std::move(display), ColormapPtr{}, std::move(window))
+{}
+
+RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, ColormapPtr&& colormap, WindowPtr&& window)
     : gfx::RenderWindow(config)
-    , mDisplay(std::move(display))
-    , mWindow(std::move(window))
+    , mDisplay(display.get())
+    , mWindowHandle(window.get())
+    , mOwnedDisplay(std::move(display))
+    , mOwnedColormap(std::move(colormap))
+    , mOwnedWindow(std::move(window))
 {
     // Set the window name
-    XStoreName(mDisplay.get(), mWindow.get(), config.windowName.c_str());
+    XStoreName(mDisplay, mWindowHandle, config.windowName.c_str());
 }
+
+RenderWindow::RenderWindow(Config const& config, Display* const display, WindowHandle const window)
+    : gfx::RenderWindow(config)
+    , mDisplay(display)
+    , mWindowHandle(window)
+{}
+
+RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
+    : gfx::RenderWindow(std::move(rhs))
+    , mDisplay(std::exchange(rhs.mDisplay, nullptr))
+    , mWindowHandle(std::exchange(rhs.mWindowHandle, WindowHandle{}))
+    , mOwnedDisplay(std::move(rhs.mOwnedDisplay))
+    , mOwnedColormap(std::move(rhs.mOwnedColormap))
+    , mOwnedWindow(std::move(rhs.mOwnedWindow))
+{}
 
 RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
 {
     if (this != &rhs)
     {
-        // Destroy the existing X11 window while its display connection is still open,
-        // then transfer the new display and window ownership.
-        mWindow.reset();
+        bool const rhsBorrowsOurWindow =
+            mOwnedWindow.allocated() && !rhs.mOwnedWindow.allocated() && rhs.mDisplay == mDisplay && rhs.mWindowHandle == mOwnedWindow.get();
+        bool const rhsBorrowsOurDisplay = static_cast<bool>(mOwnedDisplay) && !static_cast<bool>(rhs.mOwnedDisplay) && rhs.mDisplay == mOwnedDisplay.get();
+
+        // Destroy the existing owned X11 window and colormap while their display connection is still open,
+        // preserving ownership if rhs is a non-owning wrapper referencing the same handles.
+        if (!rhsBorrowsOurWindow)
+        {
+            mOwnedWindow.reset();
+            mOwnedColormap.reset();
+        }
+        if (!rhsBorrowsOurDisplay)
+        {
+            mOwnedDisplay.reset();
+            mOwnedDisplay = std::move(rhs.mOwnedDisplay);
+        }
+        if (!rhsBorrowsOurWindow)
+        {
+            mOwnedColormap = std::move(rhs.mOwnedColormap);
+            mOwnedWindow = std::move(rhs.mOwnedWindow);
+        }
+
         gfx::RenderWindow::operator=(std::move(rhs));
-        mDisplay = std::move(rhs.mDisplay);
-        mWindow = std::move(rhs.mWindow);
+        mDisplay = std::exchange(rhs.mDisplay, nullptr);
+        mWindowHandle = std::exchange(rhs.mWindowHandle, WindowHandle{});
     }
     return *this;
 }
 
-conf::exp::expected<RenderWindow, std::string> RenderWindow::create(RenderWindow::Config const& config)
+auto RenderWindow::create(RenderWindow::Config const& config) -> Expected
 {
     return makeDisplay().and_then(
-        [&](DisplayPtr&& display) -> conf::exp::expected<RenderWindow, std::string>
+        [&](DisplayPtr&& display) -> Expected
         {
             auto const monitors = gfx::enumerateMonitors();
             auto const targetMonitor = resolveMonitor(config.monitor, monitors);
@@ -50,12 +127,82 @@ conf::exp::expected<RenderWindow, std::string> RenderWindow::create(RenderWindow
 
             return makeWindow(std::move(display), resolvedConfig)
                 .and_then(
-                    [&](std::tuple<DisplayPtr, WindowPtr>&& resources) -> conf::exp::expected<RenderWindow, std::string>
+                    [&](std::tuple<DisplayPtr, WindowPtr>&& resources) -> Expected
                     {
                         auto&& [displayPtr, windowPtr] = std::move(resources);
-                        return conf::exp::expected<RenderWindow, std::string>(RenderWindow(resolvedConfig, std::move(displayPtr), std::move(windowPtr)));
+                        return Expected(RenderWindow(resolvedConfig, std::move(displayPtr), std::move(windowPtr)));
                     });
         });
+}
+
+auto RenderWindow::create(DisplayPtr&& display, RenderWindow::Config const& config, int const screen, VisualID const visualId) -> Expected
+{
+    if (!display)
+    {
+        return conf::exp::unexpected(std::string{"Display pointer is null!"});
+    }
+
+    auto const monitors = gfx::enumerateMonitors();
+    auto const targetMonitor = resolveMonitor(config.monitor, monitors);
+    if (config.monitor.has_value() && !targetMonitor.has_value())
+    {
+        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+    }
+
+    Config resolvedConfig = config;
+    resolvedConfig.monitor = targetMonitor;
+
+    return makeWindow(std::move(display), resolvedConfig, screen, visualId)
+        .and_then(
+            [&](std::tuple<DisplayPtr, ColormapPtr, WindowPtr>&& resources) -> Expected
+            {
+                auto&& [displayPtr, colormapPtr, windowPtr] = std::move(resources);
+                return Expected(RenderWindow(resolvedConfig, std::move(displayPtr), std::move(colormapPtr), std::move(windowPtr)));
+            });
+}
+
+auto RenderWindow::create(Display* const display, WindowHandle const window, Config const& config) -> Expected
+{
+    if (display == nullptr)
+    {
+        return conf::exp::unexpected(std::string{"Failed to wrap X11 window handle: X11 display is null"});
+    }
+    if (window == WindowHandle{})
+    {
+        return conf::exp::unexpected(std::string{"Failed to wrap X11 window handle: X11 window handle is invalid"});
+    }
+
+    XWindowAttributes attrs{};
+    {
+        ScopedXErrorHandler errorHandler(display);
+        if (XGetWindowAttributes(display, window, &attrs) == 0 || errorHandler.syncAndCheck())
+        {
+            return conf::exp::unexpected(
+                conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
+        }
+    }
+
+    Config resolvedConfig = config;
+    auto const maxCoord = static_cast<int>(std::numeric_limits<std::uint16_t>::max());
+    resolvedConfig.startX = static_cast<std::uint16_t>(std::clamp(attrs.x, 0, maxCoord));
+    resolvedConfig.startY = static_cast<std::uint16_t>(std::clamp(attrs.y, 0, maxCoord));
+    if (attrs.width > 0 && attrs.height > 0)
+    {
+        resolvedConfig.width = static_cast<std::uint16_t>(std::clamp(attrs.width, 0, maxCoord));
+        resolvedConfig.height = static_cast<std::uint16_t>(std::clamp(attrs.height, 0, maxCoord));
+    }
+
+    char* rawTitle = nullptr;
+    if (XFetchName(display, window, &rawTitle) != 0)
+    {
+        XFreePtr<char> const fetchedTitle(rawTitle);
+        if (fetchedTitle && fetchedTitle.get()[0] != '\0')
+        {
+            resolvedConfig.windowName = fetchedTitle.get();
+        }
+    }
+
+    return Expected(RenderWindow(resolvedConfig, display, window));
 }
 
 bool RenderWindow::visible() const noexcept
@@ -66,7 +213,7 @@ bool RenderWindow::visible() const noexcept
     }
 
     XWindowAttributes attrs{};
-    if (XGetWindowAttributes(mDisplay.get(), mWindow.get(), &attrs) == 0)
+    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0)
     {
         return false;
     }
@@ -82,8 +229,8 @@ bool RenderWindow::hasFocus() const noexcept
 
     ::Window focusWindow = None;
     int revertTo = RevertToNone;
-    XGetInputFocus(mDisplay.get(), &focusWindow, &revertTo);
-    return focusWindow == mWindow.get();
+    XGetInputFocus(mDisplay, &focusWindow, &revertTo);
+    return focusWindow == mWindowHandle;
 }
 
 void RenderWindow::show()
@@ -93,8 +240,8 @@ void RenderWindow::show()
         return;
     }
 
-    XMapRaised(mDisplay.get(), mWindow.get());
-    XFlush(mDisplay.get());
+    XMapRaised(mDisplay, mWindowHandle);
+    XFlush(mDisplay);
 }
 
 void RenderWindow::resize()
@@ -105,7 +252,7 @@ void RenderWindow::resize()
     }
 
     XWindowAttributes attrs{};
-    if (XGetWindowAttributes(mDisplay.get(), mWindow.get(), &attrs) == 0)
+    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0)
     {
         return;
     }
@@ -124,15 +271,18 @@ void RenderWindow::run()
         return;
     }
 
-    Atom const wmDeleteWindow = XInternAtom(mDisplay.get(), "WM_DELETE_WINDOW", False);
+    Atom const wmDeleteWindow = XInternAtom(mDisplay, "WM_DELETE_WINDOW", False);
+    WindowHandle targetWindow = mWindowHandle;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    auto* const predicateArg = reinterpret_cast<XPointer>(&targetWindow);
     XEvent event{};
-    while (XNextEvent(mDisplay.get(), &event) == 0)
+    while (XIfEvent(mDisplay, &event, &isEventForWindow, predicateArg) == 0)
     {
         if (event.type == DestroyNotify)
         {
             break;
         }
-        if (event.type == ClientMessage && static_cast<Atom>(event.xclient.data.l[0]) == wmDeleteWindow)
+        if (event.type == ClientMessage && wmDeleteWindow != None && event.xclient.format == 32 && static_cast<Atom>(event.xclient.data.l[0]) == wmDeleteWindow)
         {
             break;
         }

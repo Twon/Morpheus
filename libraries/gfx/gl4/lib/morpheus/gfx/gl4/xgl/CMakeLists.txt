@@ -8,9 +8,11 @@ target_sources(MorpheusGfxGL4
         FILE_SET HEADERS
         FILES
             context.hpp
+            render_window.hpp
             verify.hpp
     PRIVATE
         context.cpp
+        render_window.cpp
 )
 
 target_link_libraries(MorpheusGfxGL4
