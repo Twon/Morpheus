@@ -1,6 +1,11 @@
+#include <morpheus/core/conformance/format.hpp>
+#include <morpheus/gfx/gl4/xgl/detail/context.hpp>
 #include <morpheus/gfx/gl4/xgl/detail/render_window.hpp>
 #include <morpheus/gfx/gl4/xgl/render_window.hpp>
+#include <morpheus/gfx/platform/x11/primitives.hpp>
 
+#include <cstddef>
+#include <string>
 #include <utility>
 
 #include <GL/glx.h>
@@ -26,6 +31,73 @@ static_assert(detail::kGlxSampleBuffers == GLX_SAMPLE_BUFFERS);
 static_assert(detail::kGlxSamples == GLX_SAMPLES);
 static_assert(detail::kGlxTrue == True);
 static_assert(detail::kGlxNone == None);
+
+namespace
+{
+
+constexpr int kMinGlxMajorVersion = 1;
+constexpr int kMinGlxMinorVersion = 3;
+
+struct SelectedVisual
+{
+    int screen = 0;
+    gfx::x11::VisualID visualId = 0ul;
+};
+
+[[nodiscard]] auto chooseWindowVisual(::Display* const display, std::span<Context::PixelFormatAttribute const> const fbAttributes)
+    -> conf::exp::expected<SelectedVisual, std::string>
+{
+    int major = 0;
+    int minor = 0;
+    if (glXQueryVersion(display, &major, &minor) == False)
+    {
+        return conf::exp::unexpected(std::string{"Failed to query GLX version: GLX extension is unavailable on this X11 display"}); // LCOV_EXCL_LINE
+    }
+    if (major < kMinGlxMajorVersion || (major == kMinGlxMajorVersion && minor < kMinGlxMinorVersion))
+    {
+        return conf::exp::unexpected(conf::fmt::format("GLX 1.3 or higher is required (found {}.{})", major, minor)); // LCOV_EXCL_LINE
+    }
+
+    auto normalised = detail::normaliseFBConfigAttributes(fbAttributes);
+    if (!normalised)
+    {
+        return conf::exp::unexpected(std::move(normalised).error());
+    }
+
+    int const screen = DefaultScreen(display);
+    int numConfigs = 0;
+    gfx::x11::XFreePtr<::GLXFBConfig> const configs(glXChooseFBConfig(display, screen, normalised.value().data(), &numConfigs));
+    if (!configs || numConfigs <= 0)
+    {
+        return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no matching FBConfig found"});
+    }
+
+    for (int index = 0; index < numConfigs; ++index)
+    {
+        ::GLXFBConfig candidate = configs.get()[static_cast<std::size_t>(index)];
+        int drawableType = 0;
+        if (glXGetFBConfigAttrib(display, candidate, GLX_DRAWABLE_TYPE, &drawableType) != Success ||
+            (static_cast<unsigned int>(drawableType) & static_cast<unsigned int>(GLX_WINDOW_BIT)) == 0u)
+        {
+            continue; // LCOV_EXCL_LINE
+        }
+
+        gfx::x11::XFreePtr<::XVisualInfo> const visualInfo(glXGetVisualFromFBConfig(display, candidate));
+        if (visualInfo && visualInfo->visual != nullptr)
+        {
+            return SelectedVisual{
+                .screen = visualInfo->screen,
+                .visualId = visualInfo->visualid,
+            };
+        }
+    }
+
+    // LCOV_EXCL_START
+    return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no window-capable FBConfig with an X11 visual found"});
+    // LCOV_EXCL_STOP
+}
+
+} // namespace
 
 auto RenderWindow::attachContext(gfx::x11::RenderWindow&& window,
                                  std::span<Context::PixelFormatAttribute const> const fbAttributes,
@@ -67,7 +139,19 @@ auto RenderWindow::create(Config const& config, Context::Attributes const& conte
 auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAttribute const> const fbAttributes, Context::Attributes const& contextAttributes)
     -> Expected
 {
-    auto windowResult = gfx::x11::RenderWindow::create(config);
+    auto displayResult = gfx::x11::makeDisplay();
+    if (!displayResult)
+    {
+        return conf::exp::unexpected(std::move(displayResult).error()); // LCOV_EXCL_LINE
+    }
+
+    auto visualResult = chooseWindowVisual(displayResult.value().get(), fbAttributes);
+    if (!visualResult)
+    {
+        return conf::exp::unexpected(std::move(visualResult).error());
+    }
+
+    auto windowResult = gfx::x11::RenderWindow::create(std::move(displayResult).value(), config, visualResult.value().screen, visualResult.value().visualId);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());

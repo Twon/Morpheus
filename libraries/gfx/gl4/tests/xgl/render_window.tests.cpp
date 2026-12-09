@@ -20,6 +20,7 @@
 
 #include <GL/glx.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 
 namespace morpheus::gfx::gl4::xgl
 {
@@ -351,6 +352,81 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         windowResult.value().clearCurrent();
     }
 
+    SECTION("Owned window selects non-default GLX visual while borrowed window enforces visual compatibility")
+    {
+        auto displayResult = gfx::x11::makeDisplay();
+        REQUIRE(displayResult);
+        auto displayPtr = std::move(displayResult).value();
+        auto* const rawDisplay = displayPtr.get();
+        int const screen = DefaultScreen(rawDisplay);
+        ::VisualID const defaultVisualId = XVisualIDFromVisual(DefaultVisual(rawDisplay, screen));
+
+        int numConfigs = 0;
+        gfx::x11::XFreePtr<::GLXFBConfig> const configs(glXGetFBConfigs(rawDisplay, screen, &numConfigs));
+        REQUIRE(configs);
+        REQUIRE(numConfigs > 0);
+
+        std::optional<int> nonDefaultFbConfigId;
+        ::VisualID nonDefaultVisualId = 0ul;
+        for (int index = 0; index < numConfigs; ++index)
+        {
+            ::GLXFBConfig candidate = configs.get()[static_cast<std::size_t>(index)];
+            int drawableType = 0;
+            int renderType = 0;
+            int xRenderable = False;
+            int fbConfigId = 0;
+            if (glXGetFBConfigAttrib(rawDisplay, candidate, GLX_DRAWABLE_TYPE, &drawableType) != Success ||
+                (static_cast<unsigned int>(drawableType) & static_cast<unsigned int>(GLX_WINDOW_BIT)) == 0u ||
+                glXGetFBConfigAttrib(rawDisplay, candidate, GLX_RENDER_TYPE, &renderType) != Success ||
+                (static_cast<unsigned int>(renderType) & static_cast<unsigned int>(GLX_RGBA_BIT)) == 0u ||
+                glXGetFBConfigAttrib(rawDisplay, candidate, GLX_X_RENDERABLE, &xRenderable) != Success || xRenderable == False ||
+                glXGetFBConfigAttrib(rawDisplay, candidate, GLX_FBCONFIG_ID, &fbConfigId) != Success)
+            {
+                continue;
+            }
+
+            gfx::x11::XFreePtr<::XVisualInfo> const visualInfo(glXGetVisualFromFBConfig(rawDisplay, candidate));
+            if (visualInfo && visualInfo->visual != nullptr && visualInfo->visualid != defaultVisualId)
+            {
+                nonDefaultFbConfigId = fbConfigId;
+                nonDefaultVisualId = visualInfo->visualid;
+                break;
+            }
+        }
+
+        if (nonDefaultFbConfigId.has_value())
+        {
+            std::array<Context::PixelFormatAttribute, 3> const nonDefaultAttrs{GLX_FBCONFIG_ID, *nonDefaultFbConfigId, None};
+
+            auto ownedResult = RenderWindow::create(hiddenWindowConfig("Non-Default Visual XGL Window", 160u, 120u), nonDefaultAttrs);
+            INFO("Non-default visual RenderWindow::create error: " << (ownedResult.has_value() ? std::string_view{} : std::string_view{ownedResult.error()}));
+            REQUIRE(ownedResult);
+
+            auto& owned = ownedResult.value();
+            XWindowAttributes ownedAttrs{};
+            REQUIRE(XGetWindowAttributes(owned.getDisplay(), owned.getHandle(), &ownedAttrs) != 0);
+            REQUIRE(ownedAttrs.visual != nullptr);
+            REQUIRE(XVisualIDFromVisual(ownedAttrs.visual) == nonDefaultVisualId);
+
+            auto prev = owned.makeCurrent();
+            REQUIRE(prev);
+            REQUIRE(glXGetCurrentContext() == owned.context().getGL());
+            owned.swapBuffers();
+            owned.clearCurrent();
+
+            // Borrowed windows created with the root visual must still reject an incompatible non-default FBConfig.
+            ::Window const defaultVisualWindow = XCreateSimpleWindow(
+                rawDisplay, RootWindow(rawDisplay, screen), 0, 0, 128u, 96u, 1u, BlackPixel(rawDisplay, screen), WhitePixel(rawDisplay, screen));
+            REQUIRE(defaultVisualWindow != None);
+            gfx::x11::WindowPtr ownedDefaultWindow(defaultVisualWindow, gfx::x11::detail::XDestroyWindowDispatch(rawDisplay));
+            XSync(rawDisplay, False);
+
+            auto const borrowedMismatch = RenderWindow::create(rawDisplay, defaultVisualWindow, nonDefaultAttrs);
+            REQUIRE_FALSE(borrowedMismatch);
+            REQUIRE_FALSE(borrowedMismatch.error().empty());
+        }
+    }
+
     SECTION("Wraps external X11 windows without taking ownership, supports context sharing and resize")
     {
         auto displayResult = gfx::x11::makeDisplay();
@@ -503,7 +579,7 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
     SECTION("Error paths return descriptive unexpected messages")
     {
         RenderWindow::Config badMonitorConfig = hiddenWindowConfig();
-        badMonitorConfig.monitor = Monitor{"NonExistentDisplay999", 0, 0, 1920, 1080, false};
+        badMonitorConfig.monitor = Monitor{"NonExistentDisplay999", 0, 0, 0, 0, false};
         auto const badMonitorResult = RenderWindow::create(badMonitorConfig);
         REQUIRE_FALSE(badMonitorResult);
         REQUIRE_FALSE(badMonitorResult.error().empty());

@@ -2,20 +2,14 @@
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/platform/x11/render_window.hpp>
 
-#include <boost/scope/scope_exit.hpp>
-
 #include <X11/Xlib.h>
 
 #include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <limits>
-#include <memory>
-#include <mutex>
 #include <string>
-#include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace morpheus::gfx::x11
@@ -24,129 +18,44 @@ namespace morpheus::gfx::x11
 namespace
 {
 
-constexpr std::size_t kErrorTextBufferSize = 256u;
-
-[[nodiscard]] constexpr auto isSerialAtOrAfter(unsigned long const eventSerial, unsigned long const startSerial) noexcept -> bool
-{
-    return static_cast<long>(eventSerial - startSerial) >= 0;
-}
-
 // LCOV_EXCL_START
-class ScopedXErrorHandler
+auto isEventForWindow(::Display* /*display*/, ::XEvent* const candidate, XPointer const arg) noexcept -> Bool
 {
-public:
-    explicit ScopedXErrorHandler(::Display* const display) noexcept
-        : mLock(sMutex)
-        , mDisplay(display)
-        , mRestore(RestoreHandler{display, installHandler(display)})
-    {}
-
-    auto syncAndCheck() noexcept -> bool
+    if (candidate == nullptr || arg == nullptr)
     {
-        if (mDisplay != nullptr)
-        {
-            XSync(mDisplay, False);
-        }
-        return (sCapturedError.load(std::memory_order_acquire) & kErrorOccurredBit) != 0u;
+        return False;
     }
 
-    [[nodiscard]] auto describeOrDefault(std::string_view const fallback) const -> std::string
+    RenderWindow::WindowHandle targetWindow{};
+    std::memcpy(&targetWindow, arg, sizeof(targetWindow));
+
+    switch (candidate->type)
     {
-        auto const captured = sCapturedError.load(std::memory_order_acquire);
-        if ((captured & kErrorOccurredBit) == 0u)
-        {
-            return std::string{fallback};
-        }
-
-        auto const errorCode = static_cast<unsigned int>((captured >> kErrorCodeShift) & kByteMask);
-        auto const requestCode = static_cast<unsigned int>((captured >> kRequestCodeShift) & kByteMask);
-        auto const minorCode = static_cast<unsigned int>(captured & kByteMask);
-
-        std::array<char, kErrorTextBufferSize> buffer{};
-        if (mDisplay != nullptr)
-        {
-            XGetErrorText(mDisplay, static_cast<int>(errorCode), buffer.data(), static_cast<int>(buffer.size()));
-        }
-        return conf::fmt::format(
-            "X11 error {} (request {}, minor {}): {}", errorCode, requestCode, minorCode, buffer.front() != '\0' ? buffer.data() : "Unknown X11 error");
+    case DestroyNotify:
+        return candidate->xdestroywindow.window == targetWindow ? True : False;
+    case ConfigureNotify:
+        return candidate->xconfigure.window == targetWindow ? True : False;
+    case ClientMessage:
+        return candidate->xclient.window == targetWindow ? True : False;
+    default:
+        return candidate->xany.window == targetWindow ? True : False;
     }
-
-private:
-    static constexpr std::uint32_t kErrorOccurredBit = 1u << 31u;
-    static constexpr std::uint32_t kErrorCodeShift = 16u;
-    static constexpr std::uint32_t kRequestCodeShift = 8u;
-    static constexpr std::uint32_t kByteMask = 0xFFu;
-
-    struct RestoreHandler
-    {
-        ::Display* display = nullptr;
-        XErrorHandler previous = nullptr;
-
-        void operator()() const noexcept
-        {
-            if (display != nullptr)
-            {
-                XSync(display, False);
-            }
-            XSetErrorHandler(previous);
-            sTargetDisplay.store(nullptr, std::memory_order_release);
-            sPreviousHandler.store(nullptr, std::memory_order_release);
-        }
-    };
-
-    static auto installHandler(::Display* const display) noexcept -> XErrorHandler
-    {
-        sCapturedError.store(0u, std::memory_order_release);
-        sStartSerial.store(display != nullptr ? NextRequest(display) : 0ul, std::memory_order_release);
-        sTargetDisplay.store(display, std::memory_order_release);
-        auto const previous = XSetErrorHandler(&ScopedXErrorHandler::handleError);
-        sPreviousHandler.store(previous, std::memory_order_release);
-        return previous;
-    }
-
-    static auto handleError(::Display* const display, ::XErrorEvent* const event) noexcept -> int
-    {
-        ::Display const* const targetDisplay = sTargetDisplay.load(std::memory_order_acquire);
-        auto const startSerial = sStartSerial.load(std::memory_order_acquire);
-
-        bool const matchesDisplay = targetDisplay != nullptr && display == targetDisplay;
-        bool const matchesSerial = event != nullptr && isSerialAtOrAfter(event->serial, startSerial);
-        if (matchesDisplay && matchesSerial)
-        {
-            std::uint32_t const packed = kErrorOccurredBit | (static_cast<std::uint32_t>(event->error_code) << kErrorCodeShift) |
-                                         (static_cast<std::uint32_t>(event->request_code) << kRequestCodeShift) | static_cast<std::uint32_t>(event->minor_code);
-            std::uint32_t expected = 0u;
-            sCapturedError.compare_exchange_strong(expected, packed, std::memory_order_acq_rel);
-            return 0;
-        }
-
-        if (auto const previous = sPreviousHandler.load(std::memory_order_acquire); previous != nullptr)
-        {
-            return previous(display, event);
-        }
-        return 0;
-    }
-
-    inline static std::mutex sMutex{};
-    inline static std::atomic<::Display*> sTargetDisplay{nullptr};
-    inline static std::atomic<unsigned long> sStartSerial{0ul};
-    inline static std::atomic<XErrorHandler> sPreviousHandler{nullptr};
-    inline static std::atomic<std::uint32_t> sCapturedError{0u};
-
-    std::scoped_lock<std::mutex> mLock;
-    ::Display* mDisplay = nullptr;
-    boost::scope::scope_exit<RestoreHandler> mRestore;
-};
+}
 // LCOV_EXCL_STOP
 
 } // namespace
 
 // LCOV_EXCL_START
 RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr&& window)
+    : RenderWindow(config, std::move(display), ColormapPtr{}, std::move(window))
+{}
+
+RenderWindow::RenderWindow(Config const& config, DisplayPtr&& display, ColormapPtr&& colormap, WindowPtr&& window)
     : gfx::RenderWindow(config)
     , mDisplay(display.get())
     , mWindowHandle(window.get())
     , mOwnedDisplay(std::move(display))
+    , mOwnedColormap(std::move(colormap))
     , mOwnedWindow(std::move(window))
 {
     // Set the window name
@@ -164,6 +73,7 @@ RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     , mDisplay(std::exchange(rhs.mDisplay, nullptr))
     , mWindowHandle(std::exchange(rhs.mWindowHandle, WindowHandle{}))
     , mOwnedDisplay(std::move(rhs.mOwnedDisplay))
+    , mOwnedColormap(std::move(rhs.mOwnedColormap))
     , mOwnedWindow(std::move(rhs.mOwnedWindow))
 {}
 
@@ -175,11 +85,12 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
             mOwnedWindow.allocated() && !rhs.mOwnedWindow.allocated() && rhs.mDisplay == mDisplay && rhs.mWindowHandle == mOwnedWindow.get();
         bool const rhsBorrowsOurDisplay = static_cast<bool>(mOwnedDisplay) && !static_cast<bool>(rhs.mOwnedDisplay) && rhs.mDisplay == mOwnedDisplay.get();
 
-        // Destroy the existing owned X11 window while its display connection is still open,
+        // Destroy the existing owned X11 window and colormap while their display connection is still open,
         // preserving ownership if rhs is a non-owning wrapper referencing the same handles.
         if (!rhsBorrowsOurWindow)
         {
             mOwnedWindow.reset();
+            mOwnedColormap.reset();
         }
         if (!rhsBorrowsOurDisplay)
         {
@@ -188,6 +99,7 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
         }
         if (!rhsBorrowsOurWindow)
         {
+            mOwnedColormap = std::move(rhs.mOwnedColormap);
             mOwnedWindow = std::move(rhs.mOwnedWindow);
         }
 
@@ -221,6 +133,32 @@ auto RenderWindow::create(RenderWindow::Config const& config) -> Expected
                         return Expected(RenderWindow(resolvedConfig, std::move(displayPtr), std::move(windowPtr)));
                     });
         });
+}
+
+auto RenderWindow::create(DisplayPtr&& display, RenderWindow::Config const& config, int const screen, VisualID const visualId) -> Expected
+{
+    if (!display)
+    {
+        return conf::exp::unexpected(std::string{"Display pointer is null!"});
+    }
+
+    auto const monitors = gfx::enumerateMonitors();
+    auto const targetMonitor = resolveMonitor(config.monitor, monitors);
+    if (config.monitor.has_value() && !targetMonitor.has_value())
+    {
+        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+    }
+
+    Config resolvedConfig = config;
+    resolvedConfig.monitor = targetMonitor;
+
+    return makeWindow(std::move(display), resolvedConfig, screen, visualId)
+        .and_then(
+            [&](std::tuple<DisplayPtr, ColormapPtr, WindowPtr>&& resources) -> Expected
+            {
+                auto&& [displayPtr, colormapPtr, windowPtr] = std::move(resources);
+                return Expected(RenderWindow(resolvedConfig, std::move(displayPtr), std::move(colormapPtr), std::move(windowPtr)));
+            });
 }
 
 auto RenderWindow::create(Display* const display, WindowHandle const window, Config const& config) -> Expected
@@ -334,14 +272,17 @@ void RenderWindow::run()
     }
 
     Atom const wmDeleteWindow = XInternAtom(mDisplay, "WM_DELETE_WINDOW", False);
+    WindowHandle targetWindow = mWindowHandle;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    auto* const predicateArg = reinterpret_cast<XPointer>(&targetWindow);
     XEvent event{};
-    while (XNextEvent(mDisplay, &event) == 0)
+    while (XIfEvent(mDisplay, &event, &isEventForWindow, predicateArg) == 0)
     {
         if (event.type == DestroyNotify)
         {
             break;
         }
-        if (event.type == ClientMessage && static_cast<Atom>(event.xclient.data.l[0]) == wmDeleteWindow)
+        if (event.type == ClientMessage && wmDeleteWindow != None && event.xclient.format == 32 && static_cast<Atom>(event.xclient.data.l[0]) == wmDeleteWindow)
         {
             break;
         }

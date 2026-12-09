@@ -43,6 +43,19 @@ public:
     ///     An expected containing the newly created window, or an error message if creation failed.
     [[nodiscard]] static auto create(Config const& config = Config{}) -> Expected;
 
+    /// Creates an X11 render window on an existing owned display connection using a specific X11 visual.
+    /// \param[in] display
+    ///     Owned X11 display connection to create the window on.
+    /// \param[in] config
+    ///     The settings to configure the window with.
+    /// \param[in] screen
+    ///     X11 screen index associated with \p visualId.
+    /// \param[in] visualId
+    ///     X11 visual identifier (for example, selected from a GLX framebuffer configuration).
+    /// \return
+    ///     An expected containing the newly created window, or an error message if creation failed.
+    [[nodiscard]] static auto create(DisplayPtr&& display, Config const& config, int screen, VisualID visualId) -> Expected;
+
     /// Wraps an existing X11 display connection and window handle without taking ownership.
     /// \note The caller retains ownership of both \p display and \p window and must keep them alive for the lifetime of this RenderWindow.
     /// \param[in] display
@@ -123,6 +136,7 @@ public:
 
 private:
     explicit RenderWindow(Config const& config, DisplayPtr&& display, WindowPtr&& window);
+    explicit RenderWindow(Config const& config, DisplayPtr&& display, ColormapPtr&& colormap, WindowPtr&& window);
     explicit RenderWindow(Config const& config, Display* display, WindowHandle window);
 
     /// Queries whether this window currently refers to both a live X11 display connection and a valid window handle.
@@ -136,6 +150,7 @@ private:
     Display* mDisplay = nullptr;  ///< Active X11 display connection (owned or external).
     WindowHandle mWindowHandle{}; ///< Active X11 window handle (owned or external).
     DisplayPtr mOwnedDisplay;     ///< Owned X11 display connection (destroyed last).
+    ColormapPtr mOwnedColormap;   ///< Owned X11 colormap handle (destroyed after window, before display).
     WindowPtr mOwnedWindow;       ///< Owned X11 window handle (destroyed first).
 };
 // LCOV_EXCL_STOP
