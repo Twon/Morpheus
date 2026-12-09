@@ -240,6 +240,7 @@ private:
     DrawableHandle mReadDrawable = 0;          ///< Active GLX read drawable (usually identical to mDrawable).
     FBConfigHandle mFBConfig = nullptr;        ///< Selected GLX framebuffer configuration handle.
     int mScreen = 0;                           ///< X11 screen index associated with the drawable.
+    bool mOwnsGLContext = false;               ///< True when mGLContext owns the underlying GLXContext lifetime.
     detail::DisplayResource mOwnedDisplay;     ///< Owned X11 display connection for headless contexts (destroyed last).
     detail::PbufferResource mOwnedPbuffer;     ///< Owned GLX pbuffer drawable for headless contexts (destroyed second).
     detail::GLContextResource mGLContext;      ///< Managed GLX OpenGL context handle (destroyed first).

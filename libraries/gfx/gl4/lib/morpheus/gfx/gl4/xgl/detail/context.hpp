@@ -87,9 +87,11 @@ inline constexpr unsigned int kSwapIntervalExt = 0x20F1u;
 }
 
 /// Checks whether legacy glXCreateNewContext (without GLX_ARB_create_context) can honour the requested attributes.
+/// \details
+///     Legacy glXCreateNewContext cannot specify or guarantee an OpenGL version above 1.0, profiles, or flags.
 [[nodiscard]] constexpr auto canUseLegacyContextCreation(ContextAttributes const& attributes) noexcept -> bool
 {
-    return attributes.majorVersion < 3 && !attributes.forwardCompatible && !attributes.debug;
+    return attributes.majorVersion == 1 && attributes.minorVersion == 0 && !attributes.forwardCompatible && !attributes.debug;
 }
 
 /// Validates and normalises a GLX FBConfig key-value attribute list so that it is terminated by None (0).

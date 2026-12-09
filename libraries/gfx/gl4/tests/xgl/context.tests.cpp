@@ -190,18 +190,23 @@ TEST_CASE("XGL helper utilities validate extensions, attributes, and error messa
 
         STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{}));
         STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 3, .minorVersion = 0}));
-        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1, .debug = true}));
-        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1, .forwardCompatible = true}));
-        STATIC_REQUIRE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 2}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 1, .minorVersion = 1}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 1, .minorVersion = 0, .debug = true}));
+        STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 1, .minorVersion = 0, .forwardCompatible = true}));
+        STATIC_REQUIRE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 1, .minorVersion = 0}));
 
         Context::Attributes const defaultAttrs{};
-        Context::Attributes const legacyAttrs{.majorVersion = 2, .minorVersion = 1};
-        Context::Attributes const legacyDebugAttrs{.majorVersion = 2, .minorVersion = 1, .debug = true};
-        Context::Attributes const legacyFwdAttrs{.majorVersion = 2, .minorVersion = 1, .forwardCompatible = true};
+        Context::Attributes const gl10Attrs{.majorVersion = 1, .minorVersion = 0};
+        Context::Attributes const gl21Attrs{.majorVersion = 2, .minorVersion = 1};
+        Context::Attributes const gl10DebugAttrs{.majorVersion = 1, .minorVersion = 0, .debug = true};
+        Context::Attributes const gl10FwdAttrs{.majorVersion = 1, .minorVersion = 0, .forwardCompatible = true};
         REQUIRE_FALSE(detail::canUseLegacyContextCreation(defaultAttrs));
-        REQUIRE_FALSE(detail::canUseLegacyContextCreation(legacyDebugAttrs));
-        REQUIRE_FALSE(detail::canUseLegacyContextCreation(legacyFwdAttrs));
-        REQUIRE(detail::canUseLegacyContextCreation(legacyAttrs));
+        REQUIRE_FALSE(detail::canUseLegacyContextCreation(gl21Attrs));
+        REQUIRE_FALSE(detail::canUseLegacyContextCreation(gl10DebugAttrs));
+        REQUIRE_FALSE(detail::canUseLegacyContextCreation(gl10FwdAttrs));
+        REQUIRE(detail::canUseLegacyContextCreation(gl10Attrs));
     }
 
     SECTION("Context attribute builder emits expected GLX_ARB_create_context tokens and rejects invalid versions")
@@ -855,6 +860,108 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         REQUIRE(glXGetCurrentDisplay() == sharedDisplay);
         REQUIRE(glXGetCurrentContext() == borrowerGL);
         owner.value().disable();
+    }
+
+    SECTION("Move assignment between an owning headless context and its own current snapshot keeps resources alive")
+    {
+        auto owner = Context::create(pbufferAttribs);
+        REQUIRE(owner);
+        auto* const originalDisplay = owner.value().getDisplay();
+        auto const originalPbuffer = owner.value().getPbuffer();
+        auto const originalGL = owner.value().getGL();
+
+        auto prev = owner.value().enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == originalGL);
+
+        // Capture a non-owning snapshot of owner and move-assign it back into owner.
+        Context snapshot{};
+        REQUIRE(snapshot.getDisplay() == originalDisplay);
+        REQUIRE(snapshot.getDrawable() == originalPbuffer);
+        REQUIRE(snapshot.getGL() == originalGL);
+
+        owner.value() = std::move(snapshot);
+        REQUIRE(owner.value().getDisplay() == originalDisplay);
+        REQUIRE(owner.value().getDrawable() == originalPbuffer);
+        REQUIRE(owner.value().getPbuffer() == originalPbuffer);
+        REQUIRE(owner.value().getGL() == originalGL);
+        REQUIRE(snapshot.getGL() == nullptr);
+        REQUIRE(glXGetCurrentContext() == originalGL);
+
+        owner.value().disable();
+        REQUIRE(glXGetCurrentContext() == nullptr);
+
+        // Verify the context is still live and activatable after snapshot self-alias move.
+        auto reactivated = owner.value().enable();
+        REQUIRE(reactivated);
+        REQUIRE(glXGetCurrentContext() == originalGL);
+
+        // Also verify moving the owner into a non-owning snapshot transfers ownership cleanly without destroying the handle.
+        Context receiver{};
+        REQUIRE(receiver.getGL() == originalGL);
+        receiver = std::move(owner.value());
+        REQUIRE(receiver.getGL() == originalGL);
+        REQUIRE(receiver.getPbuffer() == originalPbuffer);
+        REQUIRE(owner.value().getGL() == nullptr);
+        REQUIRE(glXGetCurrentContext() == originalGL);
+        receiver.disable();
+
+        // Also verify assigning a non-owning snapshot of a windowed context back into its owner preserves mOwningWindow.
+        auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Snapshot Alias Window"));
+        REQUIRE(window);
+        auto windowOwner = Context::create(window.value().getDisplay(), window.value().getHandle(), windowAttribs);
+        REQUIRE(windowOwner);
+        auto winPrev = windowOwner.value().enable();
+        REQUIRE(winPrev);
+
+        Context winSnapshot{};
+        windowOwner.value() = std::move(winSnapshot);
+        REQUIRE(windowOwner.value().getWindow() == window.value().getHandle());
+        REQUIRE(windowOwner.value().getGL() == glXGetCurrentContext());
+        windowOwner.value().disable();
+    }
+
+    SECTION("glbinding context-switch callback can destroy another XGL context without deadlocking")
+    {
+        auto target = Context::create(pbufferAttribs);
+        auto victim = Context::create(pbufferAttribs);
+        REQUIRE(target);
+        REQUIRE(victim);
+
+        std::optional<Context> toDestroy(std::move(victim).value());
+        bool callbackInvoked = false;
+        static std::optional<Context>* activeVictim = nullptr;
+        static bool* activeFlag = nullptr;
+        static bool callbackRegistered = false;
+
+        if (!callbackRegistered)
+        {
+            glbinding::addContextSwitchCallback(
+                [](glbinding::ContextHandle)
+                {
+                    if (activeVictim != nullptr && activeVictim->has_value())
+                    {
+                        activeVictim->reset();
+                        if (activeFlag != nullptr)
+                        {
+                            *activeFlag = true;
+                        }
+                    }
+                });
+            callbackRegistered = true;
+        }
+
+        activeVictim = &toDestroy;
+        activeFlag = &callbackInvoked;
+        auto prev = target.value().enable();
+        activeVictim = nullptr;
+        activeFlag = nullptr;
+
+        REQUIRE(prev);
+        REQUIRE(callbackInvoked);
+        REQUIRE_FALSE(toDestroy.has_value());
+        REQUIRE(glXGetCurrentContext() == target.value().getGL());
+        target.value().disable();
     }
 
     SECTION("Swap interval queries and updates behave cleanly")
