@@ -97,7 +97,7 @@ TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morph
 
     if (std::getenv("DISPLAY") == nullptr)
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     RenderWindow::Config ownerConfig;
@@ -152,14 +152,20 @@ TEST_CASE("ScopedXErrorHandler supports nested and sequential scopes and restore
 {
     if (std::getenv("DISPLAY") == nullptr)
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     auto displayResult = makeDisplay();
     REQUIRE(displayResult.has_value());
     auto* const rawDisplay = displayResult.value().get();
 
-    auto const sentinelHandler = +[](::Display* /*display*/, ::XErrorEvent* /*event*/) -> int { return 0; };
+    static int sentinelCalls = 0;
+    sentinelCalls = 0;
+    auto const sentinelHandler = +[](::Display* /*display*/, ::XErrorEvent* /*event*/) -> int
+    {
+        ++sentinelCalls;
+        return 0;
+    };
     auto const originalHandler = XSetErrorHandler(sentinelHandler);
     auto const restoreOriginalHandler = boost::scope::make_scope_exit([originalHandler]() noexcept { XSetErrorHandler(originalHandler); });
 
@@ -176,6 +182,7 @@ TEST_CASE("ScopedXErrorHandler supports nested and sequential scopes and restore
     // Exiting the outermost scope must restore the sentinel handler installed before it.
     auto const afterOuter = XSetErrorHandler(sentinelHandler);
     REQUIRE(afterOuter == sentinelHandler);
+    REQUIRE(sentinelCalls == 0);
 
     // Sequential scopes must continue capturing errors and restoring the previous handler.
     {
@@ -186,6 +193,12 @@ TEST_CASE("ScopedXErrorHandler supports nested and sequential scopes and restore
         REQUIRE_FALSE(sequential.describeOrDefault("fallback").empty());
     }
 
+    // Confirm the restored sentinel handler actually receives subsequent X11 errors once the scope exits.
+    XWindowAttributes attrs{};
+    (void)XGetWindowAttributes(rawDisplay, RenderWindow::WindowHandle{0x7FFFFFFFul}, &attrs);
+    XSync(rawDisplay, False);
+    REQUIRE(sentinelCalls == 1);
+
     auto const afterSequential = XSetErrorHandler(originalHandler);
     REQUIRE(afterSequential == sentinelHandler);
 }
@@ -194,7 +207,7 @@ TEST_CASE("Shared-display RenderWindow::run filters queued events by wrapped win
 {
     if (std::getenv("DISPLAY") == nullptr)
     {
-        return;
+        return; // LCOV_EXCL_LINE
     }
 
     auto displayResult = makeDisplay();

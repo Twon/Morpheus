@@ -38,19 +38,15 @@ auto clearCurrentGlxContext() noexcept -> void
 {
     if (::Display* const currentDisplay = glXGetCurrentDisplay(); currentDisplay != nullptr)
     {
-        glXMakeContextCurrent(currentDisplay, None, None, nullptr);
+        glXMakeContextCurrent(currentDisplay, None, None, nullptr); // LCOV_EXCL_LINE
     }
 }
 
 [[nodiscard]] auto findAttributeValue(std::span<Context::PixelFormatAttribute const> const attributes, Context::PixelFormatAttribute const key)
     -> std::optional<Context::PixelFormatAttribute>
 {
-    for (std::size_t i = 0u; i + 1u < attributes.size(); i += 2u)
+    for (std::size_t i = 0u; i + 1u < attributes.size() && attributes[i] != None; i += 2u)
     {
-        if (attributes[i] == None)
-        {
-            break;
-        }
         if (attributes[i] == key)
         {
             return attributes[i + 1u];
@@ -375,22 +371,21 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
             int renderType = 0;
             int xRenderable = False;
             int fbConfigId = 0;
-            if (glXGetFBConfigAttrib(rawDisplay, candidate, GLX_DRAWABLE_TYPE, &drawableType) != Success ||
-                (static_cast<unsigned int>(drawableType) & static_cast<unsigned int>(GLX_WINDOW_BIT)) == 0u ||
-                glXGetFBConfigAttrib(rawDisplay, candidate, GLX_RENDER_TYPE, &renderType) != Success ||
-                (static_cast<unsigned int>(renderType) & static_cast<unsigned int>(GLX_RGBA_BIT)) == 0u ||
-                glXGetFBConfigAttrib(rawDisplay, candidate, GLX_X_RENDERABLE, &xRenderable) != Success || xRenderable == False ||
-                glXGetFBConfigAttrib(rawDisplay, candidate, GLX_FBCONFIG_ID, &fbConfigId) != Success)
+            bool const isWindowRgba = glXGetFBConfigAttrib(rawDisplay, candidate, GLX_DRAWABLE_TYPE, &drawableType) == Success &&
+                                      (static_cast<unsigned int>(drawableType) & static_cast<unsigned int>(GLX_WINDOW_BIT)) != 0u &&
+                                      glXGetFBConfigAttrib(rawDisplay, candidate, GLX_RENDER_TYPE, &renderType) == Success &&
+                                      (static_cast<unsigned int>(renderType) & static_cast<unsigned int>(GLX_RGBA_BIT)) != 0u &&
+                                      glXGetFBConfigAttrib(rawDisplay, candidate, GLX_X_RENDERABLE, &xRenderable) == Success && xRenderable != False &&
+                                      glXGetFBConfigAttrib(rawDisplay, candidate, GLX_FBCONFIG_ID, &fbConfigId) == Success;
+            if (isWindowRgba)
             {
-                continue;
-            }
-
-            gfx::x11::XFreePtr<::XVisualInfo> const visualInfo(glXGetVisualFromFBConfig(rawDisplay, candidate));
-            if (visualInfo && visualInfo->visual != nullptr && visualInfo->visualid != defaultVisualId)
-            {
-                nonDefaultFbConfigId = fbConfigId;
-                nonDefaultVisualId = visualInfo->visualid;
-                break;
+                gfx::x11::XFreePtr<::XVisualInfo> const visualInfo(glXGetVisualFromFBConfig(rawDisplay, candidate));
+                if (visualInfo && visualInfo->visual != nullptr && visualInfo->visualid != defaultVisualId)
+                {
+                    nonDefaultFbConfigId = fbConfigId;
+                    nonDefaultVisualId = visualInfo->visualid;
+                    break;
+                }
             }
         }
 
