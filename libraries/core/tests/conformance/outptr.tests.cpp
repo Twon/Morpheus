@@ -57,7 +57,7 @@ TEST_CASE("std::inout_ptr works for modifying existing allocation", "[morpheus.c
     create_object(conf::ptr::out_ptr(ptr));
     REQUIRE(ptr->value == 42);
 
-    ptr.release();
+    ptr.reset();
     REQUIRE(ptr == nullptr);
 
     update_object(conf::ptr::out_ptr(ptr), 64);

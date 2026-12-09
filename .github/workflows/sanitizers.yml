@@ -26,6 +26,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 env:
   BUILD_TYPE: Debug
 
@@ -93,7 +96,7 @@ jobs:
               compiler: { type: VISUAL, version: 16, conan: "msvc", cc: "cl", cxx: "cl", std: 23 }
             sanitizer:
               name: "ASan"
-              cmake_flags: "-DENABLE_ADDRESS_SANITIZER=ON"
+              cmake_flags: "-DENABLE_ADDRESS_SANITIZER=ON -DCMAKE_MSVC_RUNTIME_CHECKS= -DCMAKE_EXE_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO -DCMAKE_SHARED_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO"
               lsan: false
               tsan: false
               ubsan: false
@@ -219,6 +222,8 @@ jobs:
           leak:libmesa
           # Dynamic loader metadata retained for Vulkan/Mesa ICD shared libraries loaded via dlopen
           leak:libdl
+          # One-time Mesa Lavapipe ICD pthread_once allocations whose shared library is dlclose'd when vk::raii::Context exits
+          leak:vk::raii::Instance::enumeratePhysicalDevices
           EOF
             export LSAN_OPTIONS="suppressions=/tmp/lsan_gfx.supp"
           fi

@@ -24,6 +24,11 @@ option(ENABLE_MEMORY_SANITIZER "Enable MemorySanitizer for sanitized targets." O
 option(ENABLE_THREAD_SANITIZER "Enable ThreadSanitizer for sanitized targets." OFF)
 option(ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER "Enable UndefinedBehaviourSanitizer for sanitized targets." OFF)
 
+if(MSVC AND ENABLE_ADDRESS_SANITIZER)
+    # MSVC /fsanitize=address is incompatible with /RTC runtime checks; clear them before targets are created.
+    set(CMAKE_MSVC_RUNTIME_CHECKS "" CACHE STRING "Disabled for MSVC AddressSanitizer compatibility." FORCE)
+endif()
+
 function(enable_sanitizers)
     if(NOT (ENABLE_ADDRESS_SANITIZER OR ENABLE_MEMORY_SANITIZER OR ENABLE_THREAD_SANITIZER OR ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER))
         return()
@@ -45,6 +50,21 @@ function(enable_sanitizers)
     targets_get_all(RESULT allTargets DIRECTORY ${PROJECT_SOURCE_DIR})
     targets_filter_for_sources(RESULT targetsWithSource TARGETS ${allTargets})
     foreach(target IN LISTS targetsWithSource)
+        if(MSVC AND ENABLE_ADDRESS_SANITIZER)
+            set_property(TARGET ${target} PROPERTY MSVC_RUNTIME_CHECKS "")
+            # Disable MSVC STL container/optional ASan annotations so targets link cleanly
+            # against pre-built Conan static libraries compiled without /fsanitize=address.
+            target_compile_definitions(${target}
+                PRIVATE
+                    _DISABLE_STRING_ANNOTATION
+                    _DISABLE_VECTOR_ANNOTATION
+                    _DISABLE_OPTIONAL_ANNOTATION
+            )
+            get_target_property(targetType ${target} TYPE)
+            if(targetType STREQUAL "EXECUTABLE" OR targetType STREQUAL "SHARED_LIBRARY" OR targetType STREQUAL "MODULE_LIBRARY")
+                target_link_options(${target} PRIVATE /INCREMENTAL:NO)
+            endif()
+        endif()
         add_sanitizers(${target})
     endforeach()
 endfunction()
