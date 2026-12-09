@@ -85,19 +85,8 @@ using SwapIntervalMesaFn = int (*)(unsigned int);
 using GetSwapIntervalMesaFn = int (*)();
 using SwapIntervalSgiFn = int (*)(int);
 
-struct XFreeDeleter
-{
-    void operator()(void* const ptr) const noexcept
-    {
-        if (ptr != nullptr)
-        {
-            XFree(ptr);
-        }
-    }
-};
-
-using FBConfigListPtr = std::unique_ptr<::GLXFBConfig, XFreeDeleter>;
-using VisualInfoPtr = std::unique_ptr<::XVisualInfo, XFreeDeleter>;
+using FBConfigListPtr = gfx::x11::XFreePtr<::GLXFBConfig>;
+using VisualInfoPtr = gfx::x11::XFreePtr<::XVisualInfo>;
 
 [[nodiscard]] auto toGlBindingHandle(::GLXContext ctx) noexcept -> glbinding::ContextHandle
 {

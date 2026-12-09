@@ -31,17 +31,6 @@ constexpr std::size_t kErrorTextBufferSize = 256u;
     return static_cast<long>(eventSerial - startSerial) >= 0;
 }
 
-struct XFreeDeleter
-{
-    void operator()(char* const ptr) const noexcept
-    {
-        if (ptr != nullptr)
-        {
-            XFree(ptr);
-        }
-    }
-};
-
 // LCOV_EXCL_START
 class ScopedXErrorHandler
 {
@@ -268,7 +257,7 @@ auto RenderWindow::create(Display* const display, WindowHandle const window, Con
     char* rawTitle = nullptr;
     if (XFetchName(display, window, &rawTitle) != 0)
     {
-        std::unique_ptr<char, XFreeDeleter> const fetchedTitle(rawTitle);
+        XFreePtr<char> const fetchedTitle(rawTitle);
         if (fetchedTitle && fetchedTitle.get()[0] != '\0')
         {
             resolvedConfig.windowName = fetchedTitle.get();

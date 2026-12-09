@@ -47,6 +47,14 @@ void XDestroyScreenResource::operator()(typename XDestroyScreenResource::pointer
         XRRFreeScreenResources(screenResource);
     }
 }
+
+void XFreeDeleter::operator()(void* const ptr) const noexcept
+{
+    if (ptr != nullptr)
+    {
+        XFree(ptr);
+    }
+}
 // LCOV_EXCL_STOP
 
 } // namespace detail

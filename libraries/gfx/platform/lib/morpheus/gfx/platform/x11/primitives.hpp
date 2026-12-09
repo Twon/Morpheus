@@ -51,11 +51,20 @@ struct XDestroyScreenResource
     void operator()(pointer screenResource) noexcept;
 };
 
+/// \struct XFreeDeleter
+///     A functor to release Xlib-allocated memory via XFree.
+struct XFreeDeleter
+{
+    void operator()(void* ptr) const noexcept;
+};
+
 } // namespace detail
 
 using DisplayPtr = std::unique_ptr<Display, detail::XCloseDisplayDispatch>;
 using WindowPtr = boost::scope::unique_resource<Window, detail::XDestroyWindowDispatch>;
 using ScreenResourcePtr = std::unique_ptr<ScreenResources, detail::XDestroyScreenResource>;
+template <typename T>
+using XFreePtr = std::unique_ptr<T, detail::XFreeDeleter>;
 
 /// Creates a display for the X11 platform.
 /// \return An expected containing the display pointer or an error message.
