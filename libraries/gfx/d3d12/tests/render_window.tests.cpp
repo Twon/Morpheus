@@ -247,7 +247,10 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(window.currentBackBuffer()->GetDesc().Width == 480u);
     REQUIRE(window.currentBackBuffer()->GetDesc().Height == 270u);
 
-    // Resizing the underlying Win32 HWND is picked up by window.resize() and resizes swap chain back buffers
+    // Show the window and resize the underlying Win32 HWND so win32::RenderWindow::resize() and the swap chain both update
+    window.show();
+    REQUIRE(window.visible());
+
     RECT resizedClient{0, 0, 384, 216};
     REQUIRE(::AdjustWindowRect(&resizedClient, WS_OVERLAPPEDWINDOW, FALSE) != 0);
     REQUIRE(::SetWindowPos(
