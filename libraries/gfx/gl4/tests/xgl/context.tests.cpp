@@ -535,12 +535,12 @@ TEST_CASE("Create a windowed XGL Context", "[morpheus.gfx.gl4.xgl.context]")
         gl::GLint majorVersion = 0;
         gl::GLint minorVersion = 0;
         gl::GLint profileMask = 0;
-        gl::glGetIntegerv(gl::GL_MAJOR_VERSION, &majorVersion);
-        gl::glGetIntegerv(gl::GL_MINOR_VERSION, &minorVersion);
-        gl::glGetIntegerv(gl::GL_CONTEXT_PROFILE_MASK, &profileMask);
+        gl::glGetIntegerv(static_cast<gl::GLenum>(GL_MAJOR_VERSION), &majorVersion);
+        gl::glGetIntegerv(static_cast<gl::GLenum>(GL_MINOR_VERSION), &minorVersion);
+        gl::glGetIntegerv(static_cast<gl::GLenum>(GL_CONTEXT_PROFILE_MASK), &profileMask);
         REQUIRE(majorVersion >= 4);
         REQUIRE(minorVersion >= 0);
-        REQUIRE((static_cast<unsigned int>(profileMask) & static_cast<unsigned int>(gl::GL_CONTEXT_CORE_PROFILE_BIT)) != 0u);
+        REQUIRE((static_cast<unsigned int>(profileMask) & static_cast<unsigned int>(GL_CONTEXT_CORE_PROFILE_BIT)) != 0u);
 
         context.value().disable();
     }
