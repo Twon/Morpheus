@@ -1,0 +1,245 @@
+#
+# Copyright 2026 Antony Peacock
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+# documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+# rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+# persons to whom the Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+# Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+# WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+# COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+
+name: Sanitizers
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *"   # Every day at 02:00 UTC
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  BUILD_TYPE: Debug
+
+jobs:
+  sanitizers:
+    name: ${{ matrix.settings.name }} Debug (${{ matrix.sanitizer.name }})
+    runs-on: ${{ matrix.settings.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - {
+              name: "Ubuntu GCC-16",
+              os: ubuntu-latest,
+              compiler: { type: GCC, version: 16, conan: "gcc", cc: "gcc-16", cxx: "g++-16", std: 23 },
+              lib: "libstdc++11"
+            }
+          - {
+              name: "Ubuntu Clang-22 + libc++",
+              os: ubuntu-24.04, # Avoid ubuntu-latest because the image 20261116.202.1 added on 2026 Nov 19 causes failures.
+              compiler:
+                {
+                  type: CLANG,
+                  version: 22,
+                  conan: "clang",
+                  cc: "clang-22",
+                  cxx: "clang++-22",
+                  std: 26
+                },
+              lib: "libc++"
+            }
+          - {
+              name: "MacOS Apple Clang 18",
+              os: macos-26,
+              compiler:
+                {
+                  type: APPLE_CLANG,
+                  version: "26.4.1",
+                  conan: "apple-clang",
+                  cc: "clang",
+                  cxx: "clang++",
+                  std: 23
+                },
+              lib: "libc++"
+            }
+        sanitizer:
+          - {
+              name: "ASan + UBSan",
+              cmake_flags: "-DENABLE_ADDRESS_SANITIZER=ON -DENABLE_UNDEFINED_BEHAVIOUR_SANITIZER=ON",
+              lsan: true,
+              tsan: false,
+              ubsan: true
+            }
+          - {
+              name: "TSan",
+              cmake_flags: "-DENABLE_THREAD_SANITIZER=ON",
+              lsan: false,
+              tsan: true,
+              ubsan: false
+            }
+        include:
+          - settings:
+              name: "Visual Studio 2019"
+              os: windows-latest
+              compiler: { type: VISUAL, version: 16, conan: "msvc", cc: "cl", cxx: "cl", std: 23 }
+            sanitizer:
+              name: "ASan"
+              cmake_flags: "-DENABLE_ADDRESS_SANITIZER=ON"
+              lsan: false
+              tsan: false
+              ubsan: false
+    steps:
+      - uses: actions/checkout@v6.0.2
+
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: ${{ matrix.settings.compiler.type }}
+          compiler-version: ${{ matrix.settings.compiler.version }}
+          stdlib: ${{ matrix.settings.lib || '' }}
+          os: ${{ matrix.settings.os }}
+
+      - name: Install Virtual Display and Software GPU Drivers (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libvulkan1 mesa-vulkan-drivers libgl1-mesa-dri
+
+      - name: Configure Kernel ASLR for ThreadSanitizer (Linux)
+        if: runner.os == 'Linux' && matrix.sanitizer.tsan
+        shell: bash
+        run: |
+          # Newer Linux kernels default vm.mmap_rnd_bits to 32, which can cause ThreadSanitizer
+          # to abort at startup with "unexpected memory mapping".
+          sudo sysctl -w vm.mmap_rnd_bits=28 || true
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Cache Conan Restore
+        uses: ./.github/actions/conan-cache-restore
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          conan-compiler: ${{ matrix.settings.compiler.conan }}
+          compiler-version: ${{ matrix.settings.compiler.version }}
+          cppstd: ${{ matrix.settings.compiler.std }}
+          stdlib: ${{ matrix.settings.lib || '' }}
+
+      - name: Setup Conan
+        uses: ./.github/actions/setup-conan
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          compiler-type: ${{ matrix.settings.compiler.type }}
+          compiler-version: ${{ matrix.settings.compiler.version }}
+          conan-compiler: ${{ matrix.settings.compiler.conan }}
+          stdlib: ${{ matrix.settings.lib || '' }}
+          cppstd: ${{ matrix.settings.compiler.std }}
+          generator: "Ninja Multi-Config"
+
+      - name: Conan Install
+        shell: bash
+        run: |
+          conan install "${{ github.workspace }}" --build missing -pr:b default
+
+      - name: Configure CMake (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
+          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} ${{ matrix.sanitizer.cmake_flags }}
+
+      - name: Configure CMake (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} ${{ matrix.sanitizer.cmake_flags }}
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
+          cmake --build --preset ${{ env.CONAN_BUILD_PRESET }}
+
+      - name: Build (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          cmake --build --preset ${{ env.CONAN_BUILD_PRESET }}
+
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
+          ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
+
+      - name: Test (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          if [ "${{ matrix.sanitizer.lsan }}" = "true" ]; then
+            # Suppress known one-time allocations and intentional process-lifetime caches inside third-party
+            # Linux graphics, software-rendering (Mesa Lavapipe/llvmpipe), X11, and dynamic loader libraries.
+            # These libraries intentionally retain global state (e.g. Vulkan ICD/loader tables, LLVM JIT/target
+            # singletons, X11/XCB caches, and dlopen metadata) until process exit, which otherwise trigger
+            # false-positive LeakSanitizer failures in ASan-instrumented test runs without masking Morpheus leaks.
+            cat << 'EOF' > /tmp/lsan_gfx.supp
+          # Vulkan loader and Lavapipe ICD global state
+          leak:libvulkan
+          # LLVM JIT/compiler caches used by Mesa Lavapipe and llvmpipe
+          leak:libLLVM
+          # X11 / XCB client connection and extension caches
+          leak:libX11
+          leak:libxcb
+          # Mesa OpenGL / Gallium software rasteriser global state
+          leak:libGL
+          leak:libgallium
+          leak:libmesa
+          # Dynamic loader metadata retained for Vulkan/Mesa ICD shared libraries loaded via dlopen
+          leak:libdl
+          EOF
+            export LSAN_OPTIONS="suppressions=/tmp/lsan_gfx.supp"
+          fi
+          if [ "${{ matrix.sanitizer.ubsan }}" = "true" ]; then
+            export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
+          fi
+          # Pass -noreset so Xvfb does not reset the X server whenever the last client disconnects
+          # between short-lived CTest processes, which otherwise causes intermittent XOpenDisplay failures.
+          xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
+
+      - name: Test (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          if [ "${{ matrix.sanitizer.ubsan }}" = "true" ]; then
+            export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
+          fi
+          ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
+
+      - name: Cache Conan Save
+        uses: ./.github/actions/conan-cache-save
