@@ -128,11 +128,13 @@ TEST_CASE("XGL helper utilities validate extensions, attributes, and error messa
 
         // Runtime checks ensure coverage of all branches in detail::hasExtension.
         std::string const runtimeExtensions = "  GLX_ARB_create_context_profile  GLX_EXT_swap_control  ";
+        std::string const noTrailingSpace = "GLX_ARB_create_context_profile";
         std::string const trailingSpaces = "   ";
         std::string const emptyStr;
         REQUIRE(detail::hasExtension(runtimeExtensions, "GLX_ARB_create_context_profile"));
         REQUIRE(detail::hasExtension(runtimeExtensions, "GLX_EXT_swap_control"));
         REQUIRE_FALSE(detail::hasExtension(runtimeExtensions, "GLX_ARB_create_context"));
+        REQUIRE_FALSE(detail::hasExtension(noTrailingSpace, "GLX_EXT_swap_control"));
         REQUIRE_FALSE(detail::hasExtension(runtimeExtensions, emptyStr));
         REQUIRE_FALSE(detail::hasExtension(runtimeExtensions, "GLX_EXT_swap_control GLX_MESA_swap_control"));
         REQUIRE_FALSE(detail::hasExtension(trailingSpaces, "GLX_EXT_swap_control"));
@@ -187,6 +189,8 @@ TEST_CASE("XGL helper utilities validate extensions, attributes, and error messa
         // Unsigned wrap-around: 0 is immediately after ULONG_MAX.
         STATIC_REQUIRE(detail::isSerialAtOrAfter(0ul, ~0ul));
         STATIC_REQUIRE_FALSE(detail::isSerialAtOrAfter(~0ul, 0ul));
+        REQUIRE(detail::isSerialAtOrAfter(10ul, 10ul));
+        REQUIRE_FALSE(detail::isSerialAtOrAfter(9ul, 10ul));
 
         STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{}));
         STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 3, .minorVersion = 0}));

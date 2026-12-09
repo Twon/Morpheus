@@ -84,6 +84,11 @@ using GLContextResource = ResourceWrapper<::__GLXcontextRec*, nullptr>;
 
 /// \class Context
 ///     The Context type stores all of the required Linux X11/GLX resources for an OpenGL 4.x context via RAII handles.
+/// \note
+///     An owning Context (and its underlying GLXContext handle) must outlive any call to enable() on the same
+///     GLXContext handle, including through non-owning snapshots or glbinding context-switch callbacks; same-handle
+///     activation and teardown must not overlap concurrently. Destroying a different Context concurrently or from
+///     inside a glbinding context-switch callback is safe.
 class Context
 {
 public:
@@ -169,6 +174,9 @@ public:
     [[nodiscard]] static auto create(Attributes const& contextAttributes = {}) -> Expected;
 
     /// Context initialised from the current thread's global default OpenGL context (non-owning).
+    /// \note
+    ///     The caller must ensure the owning Context (and its underlying GLXContext and Display handles) remains alive
+    ///     for as long as this non-owning snapshot is used, including for the full duration of any enable() call.
     Context();
 
     Context(Context const&) = delete;
@@ -180,6 +188,9 @@ public:
     ~Context() = default;
 
     /// Makes this OpenGL context current on the calling thread.
+    /// \note
+    ///     The underlying GLXContext handle must remain alive for the entire duration of this call; it must not be
+    ///     destroyed concurrently from another thread or from inside a glbinding context-switch callback for the same handle.
     /// \return Returns the previously current OpenGL context (non-owning) on success, or an error message on failure.
     [[nodiscard]] auto enable() -> Expected;
 

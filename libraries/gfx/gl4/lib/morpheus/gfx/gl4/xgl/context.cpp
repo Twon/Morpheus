@@ -147,6 +147,9 @@ public:
         }
     }
 
+    /// Switches glbinding to \p ctx when it is registered by Morpheus.
+    /// \pre The caller keeps \p ctx alive for the entire duration of this call (same-handle teardown must not overlap
+    ///      useContext(), as glbinding 3.5.0 initialises an absent handle when glbinding::useContext() is called).
     static auto useContext(::GLXContext ctx) noexcept -> void
     {
         if (ctx == nullptr)
