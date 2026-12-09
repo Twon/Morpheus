@@ -117,3 +117,7 @@ add_subdirectory(examples)
 if (ENABLE_CODE_COVERAGE)
     enable_code_coverage()
 endif()
+
+if (ENABLE_ADDRESS_SANITIZER OR ENABLE_MEMORY_SANITIZER OR ENABLE_THREAD_SANITIZER OR ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER)
+    enable_sanitizers()
+endif()
