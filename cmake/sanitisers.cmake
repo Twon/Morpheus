@@ -22,25 +22,29 @@ include(targets)
 option(ENABLE_ADDRESS_SANITIZER "Enable AddressSanitizer for sanitized targets." OFF)
 option(ENABLE_MEMORY_SANITIZER "Enable MemorySanitizer for sanitized targets." OFF)
 option(ENABLE_THREAD_SANITIZER "Enable ThreadSanitizer for sanitized targets." OFF)
-option(ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER "Enable UndefineBehaviourSanitizer for sanitized targets." OFF)
+option(ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER "Enable UndefinedBehaviourSanitizer for sanitized targets." OFF)
 
-if(NOT (ENABLE_ADDRESS_SANITIZER OR ENABLE_MEMORY_SANITIZER OR ENABLE_THREAD_SANITIZER OR ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER))
-    return()
-endif()
+function(enable_sanitizers)
+    if(NOT (ENABLE_ADDRESS_SANITIZER OR ENABLE_MEMORY_SANITIZER OR ENABLE_THREAD_SANITIZER OR ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER))
+        return()
+    endif()
 
-FetchContent_Declare(
-    sanitizers
-    GIT_REPOSITORY https://github.com/arsenm/sanitizers-cmake
-)
-FetchContent_MakeAvailable(sanitizers)
-list(APPEND CMAKE_MODULE_PATH "${sanitizers_SOURCE_DIR}/cmake")
+    FetchContent_Declare(
+        sanitizers
+        GIT_REPOSITORY https://github.com/arsenm/sanitizers-cmake
+    )
+    FetchContent_MakeAvailable(sanitizers)
+    list(APPEND CMAKE_MODULE_PATH "${sanitizers_SOURCE_DIR}/cmake")
 
-set(SANITIZE_ADDRESS ${ENABLE_ADDRESS_SANITIZER} CACHE BOOL "Enable AddressSanitizer for sanitized targets." FORCE)
-set(SANITIZE_MEMORY ${ENABLE_MEMORY_SANITIZER} CACHE BOOL "Enable MemorySanitizer for sanitized targets." FORCE)
-set(SANITIZE_THREAD ${ENABLE_THREAD_SANITIZER} CACHE BOOL "Enable ThreadSanitizer for sanitized targets." FORCE)
-set(SANITIZE_UNDEFINED ${ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER} CACHE BOOL "Enable UndefinedBehaviorSanitizer for sanitized targets." FORCE)
-find_package(Sanitizers)
+    set(SANITIZE_ADDRESS ${ENABLE_ADDRESS_SANITIZER} CACHE BOOL "Enable AddressSanitizer for sanitized targets." FORCE)
+    set(SANITIZE_MEMORY ${ENABLE_MEMORY_SANITIZER} CACHE BOOL "Enable MemorySanitizer for sanitized targets." FORCE)
+    set(SANITIZE_THREAD ${ENABLE_THREAD_SANITIZER} CACHE BOOL "Enable ThreadSanitizer for sanitized targets." FORCE)
+    set(SANITIZE_UNDEFINED ${ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER} CACHE BOOL "Enable UndefinedBehaviorSanitizer for sanitized targets." FORCE)
+    find_package(Sanitizers)
 
-targets_get_all(RESULT allTargets DIRECTORY ${PROJECT_SOURCE_DIR})
-targets_filter_for_sources(RESULT targetsWithSource TARGETS ${allTargets})
-add_sanitizers("${targetsWithSource}")
+    targets_get_all(RESULT allTargets DIRECTORY ${PROJECT_SOURCE_DIR})
+    targets_filter_for_sources(RESULT targetsWithSource TARGETS ${allTargets})
+    foreach(target IN LISTS targetsWithSource)
+        add_sanitizers(${target})
+    endforeach()
+endfunction()

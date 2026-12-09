@@ -55,13 +55,16 @@ function(targets_get_all)
         message(FATAL_ERROR "DIRECTORY parameter must be supplied")
     endif()
 
+    set(collectedTargets)
     get_property(subdirs DIRECTORY ${ARGS_DIRECTORY} PROPERTY SUBDIRECTORIES)
     foreach(subdir IN LISTS subdirs)
         targets_get_all(RESULT subTargets DIRECTORY ${subdir})
+        list(APPEND collectedTargets ${subTargets})
     endforeach()
 
     get_directory_property(allTargets DIRECTORY ${ARGS_DIRECTORY} BUILDSYSTEM_TARGETS)
-    set(${ARGS_RESULT} ${subTargets} ${allTargets} PARENT_SCOPE)
+    list(APPEND collectedTargets ${allTargets})
+    set(${ARGS_RESULT} ${collectedTargets} PARENT_SCOPE)
 endfunction()
 
 #[=======================================================================[.rst:
