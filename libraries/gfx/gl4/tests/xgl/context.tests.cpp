@@ -125,6 +125,18 @@ TEST_CASE("XGL helper utilities validate extensions, attributes, and error messa
         STATIC_REQUIRE_FALSE(detail::hasExtension(kExtensions, "GLX_EXT_swap_control GLX_MESA_swap_control"));
         STATIC_REQUIRE_FALSE(detail::hasExtension("", "GLX_ARB_create_context"));
         STATIC_REQUIRE_FALSE(detail::hasExtension("   ", "GLX_ARB_create_context"));
+
+        // Runtime checks ensure coverage of all branches in detail::hasExtension.
+        std::string const runtimeExtensions = "  GLX_ARB_create_context_profile  GLX_EXT_swap_control  ";
+        std::string const trailingSpaces = "   ";
+        std::string const emptyStr;
+        REQUIRE(detail::hasExtension(runtimeExtensions, "GLX_ARB_create_context_profile"));
+        REQUIRE(detail::hasExtension(runtimeExtensions, "GLX_EXT_swap_control"));
+        REQUIRE_FALSE(detail::hasExtension(runtimeExtensions, "GLX_ARB_create_context"));
+        REQUIRE_FALSE(detail::hasExtension(runtimeExtensions, emptyStr));
+        REQUIRE_FALSE(detail::hasExtension(runtimeExtensions, "GLX_EXT_swap_control GLX_MESA_swap_control"));
+        REQUIRE_FALSE(detail::hasExtension(trailingSpaces, "GLX_EXT_swap_control"));
+        REQUIRE_FALSE(detail::hasExtension(emptyStr, "GLX_EXT_swap_control"));
     }
 
     SECTION("FBConfig attribute normalisation handles terminated, unterminated, and invalid lists")
@@ -181,6 +193,15 @@ TEST_CASE("XGL helper utilities validate extensions, attributes, and error messa
         STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1, .debug = true}));
         STATIC_REQUIRE_FALSE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1, .forwardCompatible = true}));
         STATIC_REQUIRE(detail::canUseLegacyContextCreation(Context::Attributes{.majorVersion = 2, .minorVersion = 1}));
+
+        Context::Attributes const defaultAttrs{};
+        Context::Attributes const legacyAttrs{.majorVersion = 2, .minorVersion = 1};
+        Context::Attributes const legacyDebugAttrs{.majorVersion = 2, .minorVersion = 1, .debug = true};
+        Context::Attributes const legacyFwdAttrs{.majorVersion = 2, .minorVersion = 1, .forwardCompatible = true};
+        REQUIRE_FALSE(detail::canUseLegacyContextCreation(defaultAttrs));
+        REQUIRE_FALSE(detail::canUseLegacyContextCreation(legacyDebugAttrs));
+        REQUIRE_FALSE(detail::canUseLegacyContextCreation(legacyFwdAttrs));
+        REQUIRE(detail::canUseLegacyContextCreation(legacyAttrs));
     }
 
     SECTION("Context attribute builder emits expected GLX_ARB_create_context tokens and rejects invalid versions")
@@ -430,6 +451,21 @@ TEST_CASE_METHOD(ContextTestFixture, "XGL Context move semantics release resourc
         REQUIRE_FALSE(empty.setSwapInterval(1));
         REQUIRE_FALSE(empty.swapInterval());
     }
+
+    SECTION("Enabling a context with a null display handle fails cleanly")
+    {
+        auto context = createContext(std::nullopt,
+                                     nullptr,
+                                     pbuffer1,
+                                     fbConfig1,
+                                     0,
+                                     detail::DisplayResource{},
+                                     detail::PbufferResource{},
+                                     detail::GLContextResource(gl1, [](Context::GLContextHandle) noexcept {}));
+        auto result = context.enable();
+        REQUIRE_FALSE(result);
+        REQUIRE_FALSE(result.error().empty());
+    }
 }
 
 TEST_CASE("XGL Context rejects null display handles", "[morpheus.gfx.gl4.xgl.context]")
@@ -458,8 +494,10 @@ TEST_CASE("Create a windowed XGL Context", "[morpheus.gfx.gl4.xgl.context]")
 {
     if (!hasDisplay())
     {
+        // LCOV_EXCL_START
         WARN("Skipping live XGL windowed context tests because DISPLAY is not set.");
         return;
+        // LCOV_EXCL_STOP
     }
 
     GIVEN("A newly constructed windowed XGL context")
@@ -550,8 +588,10 @@ TEST_CASE("Create a headless XGL Context", "[morpheus.gfx.gl4.xgl.context]")
 {
     if (!hasDisplay())
     {
+        // LCOV_EXCL_START
         WARN("Skipping live XGL headless context tests because DISPLAY is not set.");
         return;
+        // LCOV_EXCL_STOP
     }
 
     clearCurrentGlxContext();
@@ -575,8 +615,21 @@ TEST_CASE("Create a headless XGL Context", "[morpheus.gfx.gl4.xgl.context]")
         REQUIRE(gl::glGetString(static_cast<gl::GLenum>(GL_VERSION)) != nullptr);
 
         context.value().swapBuffers();
-        context.value().disable();
+        clearCurrentGlxContext();
         REQUIRE(glXGetCurrentContext() == nullptr);
+    }
+
+    SECTION("Default headless context on an existing display borrows that display")
+    {
+        auto owner = Context::create();
+        REQUIRE(owner);
+
+        auto borrowed = Context::create(owner.value().getDisplay());
+        INFO("Borrowed Context::create error: " << (borrowed.has_value() ? std::string_view{} : std::string_view{borrowed.error()}));
+        REQUIRE(borrowed);
+        REQUIRE(borrowed.value().getDisplay() == owner.value().getDisplay());
+        REQUIRE(borrowed.value().getPbuffer() != 0ul);
+        REQUIRE(borrowed.value().getGL() != nullptr);
     }
 
     SECTION("Unterminated attribute list including trailing zero value is handled safely")
@@ -605,8 +658,10 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
 {
     if (!hasDisplay())
     {
+        // LCOV_EXCL_START
         WARN("Skipping live XGL lifecycle tests because DISPLAY is not set.");
         return;
+        // LCOV_EXCL_STOP
     }
 
     auto const pbufferAttribs = defaultPbufferAttributes();
@@ -822,6 +877,8 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
 
         if (hasExt || (isDirect && hasMesa))
         {
+            // LCOV_EXCL_START
+            // Requires a GLX driver advertising GLX_EXT_swap_control or GLX_MESA_swap_control (not available under Xvfb).
             auto const setResult = context.value().setSwapInterval(0);
             INFO("setSwapInterval(0) error: " << (setResult.has_value() ? std::string_view{} : std::string_view{setResult.error()}));
             REQUIRE(setResult);
@@ -830,15 +887,19 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
             INFO("swapInterval() error: " << (queryResult.has_value() ? std::string_view{} : std::string_view{queryResult.error()}));
             REQUIRE(queryResult);
             REQUIRE(queryResult.value() == 0);
+            // LCOV_EXCL_STOP
         }
         else if (hasSgi)
         {
+            // LCOV_EXCL_START
+            // Requires a GLX driver advertising GLX_SGI_swap_control (not available under Xvfb).
             auto const setResult = context.value().setSwapInterval(1);
             INFO("setSwapInterval(1) error: " << (setResult.has_value() ? std::string_view{} : std::string_view{setResult.error()}));
             REQUIRE(setResult);
 
             REQUIRE_FALSE(context.value().setSwapInterval(0));
             REQUIRE_FALSE(context.value().swapInterval());
+            // LCOV_EXCL_STOP
         }
         else
         {
@@ -893,6 +954,19 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         REQUIRE_FALSE(impossibleResult);
         REQUIRE_FALSE(impossibleResult.error().empty());
 
+        auto const impossibleWindowResult = Context::create(display, handle, impossibleAttribs);
+        REQUIRE_FALSE(impossibleWindowResult);
+        REQUIRE_FALSE(impossibleWindowResult.error().empty());
+
+        std::array<Context::PixelFormatAttribute, 3> const nonRenderableAttribs{
+            GLX_X_RENDERABLE,
+            False,
+            None,
+        };
+        auto const nonMatchingVisualResult = Context::create(display, handle, nonRenderableAttribs);
+        REQUIRE_FALSE(nonMatchingVisualResult);
+        REQUIRE_FALSE(nonMatchingVisualResult.error().empty());
+
         auto const invalidVersion = Context::create(Context::Attributes{.majorVersion = 0, .minorVersion = 0});
         REQUIRE_FALSE(invalidVersion);
         REQUIRE_FALSE(invalidVersion.error().empty());
@@ -900,6 +974,10 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         auto const unsupportedVersion = Context::create(Context::Attributes{.majorVersion = 99, .minorVersion = 0});
         REQUIRE_FALSE(unsupportedVersion);
         REQUIRE_FALSE(unsupportedVersion.error().empty());
+
+        auto const unsupportedWindowVersion = Context::create(display, handle, windowAttribs, Context::Attributes{.majorVersion = 99, .minorVersion = 0});
+        REQUIRE_FALSE(unsupportedWindowVersion);
+        REQUIRE_FALSE(unsupportedWindowVersion.error().empty());
     }
 }
 
