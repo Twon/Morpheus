@@ -128,10 +128,21 @@ public:
             return; // LCOV_EXCL_LINE
         }
         auto const handle = toGlBindingHandle(ctx);
-        std::scoped_lock const lock(sMutex);
-        if (sRegistered.insert(handle).second)
+        bool inserted = false;
         {
-            auto const rollback = boost::scope::make_scope_fail([handle] noexcept { sRegistered.erase(handle); }); // LCOV_EXCL_LINE
+            std::scoped_lock const lock(sMutex);
+            inserted = sRegistered.insert(handle).second;
+        }
+        if (inserted)
+        {
+            // LCOV_EXCL_START
+            auto const rollback = boost::scope::make_scope_fail(
+                [handle] noexcept
+                {
+                    std::scoped_lock const lock(sMutex);
+                    sRegistered.erase(handle);
+                });
+            // LCOV_EXCL_STOP
             glbinding::initialize(handle, &resolveGlProcAddress, false, false);
         }
     }
@@ -170,8 +181,12 @@ public:
         auto const handle = toGlBindingHandle(ctx);
         try
         {
-            std::scoped_lock const lock(sMutex);
-            if (sRegistered.erase(handle) > 0u)
+            bool removed = false;
+            {
+                std::scoped_lock const lock(sMutex);
+                removed = sRegistered.erase(handle) > 0u;
+            }
+            if (removed)
             {
                 glbinding::releaseContext(handle);
             }
@@ -314,10 +329,7 @@ struct RestoreCurrentContext
     {
         if (previousContext != nullptr && previousDisplay != nullptr)
         {
-            if (glXMakeContextCurrent(previousDisplay, previousDrawDrawable, previousReadDrawable, previousContext) == True)
-            {
-                GlBindingContextRegistry::useContext(previousContext);
-            }
+            glXMakeContextCurrent(previousDisplay, previousDrawDrawable, previousReadDrawable, previousContext);
         }
         else if (::Display* const targetDisplay = glXGetCurrentDisplay() != nullptr ? glXGetCurrentDisplay() : activeDisplay; targetDisplay != nullptr)
         {
@@ -326,26 +338,34 @@ struct RestoreCurrentContext
     }
 };
 
-/// Temporarily activates a Context (and its drawable) for GLX extensions that act on the calling thread's
-/// current context/drawable, returning a boost::scope::scope_exit guard that restores the prior state.
-[[nodiscard]] auto makeScopedCurrentContext(Context& context) -> XGLExpected<boost::scope::scope_exit<RestoreCurrentContext>>
+/// Temporarily activates a Context (and its drawable) in GLX only for extensions that act on the calling
+/// thread's native current drawable (MESA/SGI swap control), without triggering glbinding switch callbacks.
+[[nodiscard]] auto makeScopedCurrentContext(Context const& context) -> XGLExpected<boost::scope::scope_exit<RestoreCurrentContext>>
 {
     if (glXGetCurrentContext() == context.getGL() && glXGetCurrentDrawable() == context.getDrawable())
     {
         return boost::scope::make_scope_exit(RestoreCurrentContext{}, false);
     }
 
+    ::Display* const targetDisplay = context.getDisplay();
+    if (targetDisplay == nullptr)
+    {
+        return conf::exp::unexpected(std::string{"Failed to make OpenGL context current: X11 display is null"});
+    }
+
     RestoreCurrentContext const restore{
-        .activeDisplay = context.getDisplay(),
+        .activeDisplay = targetDisplay,
         .previousDisplay = glXGetCurrentDisplay(),
         .previousDrawDrawable = glXGetCurrentDrawable(),
         .previousReadDrawable = glXGetCurrentReadDrawable(),
         .previousContext = glXGetCurrentContext(),
     };
 
-    if (auto previous = context.enable(); !previous)
+    ScopedXErrorHandler errorHandler(targetDisplay);
+    if (glXMakeContextCurrent(targetDisplay, context.getDrawable(), context.getDrawable(), context.getGL()) == False || errorHandler.syncAndCheck())
     {
-        return conf::exp::unexpected(std::move(previous).error());
+        return conf::exp::unexpected(
+            conf::fmt::format("Failed to make OpenGL context current: {}", errorHandler.describeOrDefault("glXMakeContextCurrent failed")));
     }
 
     return boost::scope::make_scope_exit(restore, true);
@@ -648,7 +668,8 @@ createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbCon
     // LCOV_EXCL_STOP
 }
 
-[[nodiscard]] auto setSwapIntervalMesa(Context& context, std::string_view const extensions, std::int32_t const interval) -> std::optional<XGLExpected<void>>
+[[nodiscard]] auto setSwapIntervalMesa(Context const& context, std::string_view const extensions, std::int32_t const interval)
+    -> std::optional<XGLExpected<void>>
 {
     if (!detail::hasExtension(extensions, "GLX_MESA_swap_control"))
     {
@@ -688,7 +709,8 @@ createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbCon
     // LCOV_EXCL_STOP
 }
 
-[[nodiscard]] auto setSwapIntervalSgi(Context& context, std::string_view const extensions, std::int32_t const interval) -> std::optional<XGLExpected<void>>
+[[nodiscard]] auto setSwapIntervalSgi(Context const& context, std::string_view const extensions, std::int32_t const interval)
+    -> std::optional<XGLExpected<void>>
 {
     if (!detail::hasExtension(extensions, "GLX_SGI_swap_control"))
     {
@@ -968,8 +990,8 @@ auto Context::operator=(Context&& rhs) noexcept -> Context&
         // 3. Preserve our owned X11 display when rhs borrows the exact same connection;
         //    otherwise close our old owned display before taking ownership of rhs's display.
         bool const rhsAliasesOurGL = mOwnsGLContext && !rhs.mOwnsGLContext && mGLContext && rhs.mGLContext.get() == mGLContext.get();
-        bool const rhsBorrowsOurPbuffer =
-            mOwnedPbuffer && !rhs.mOwnedPbuffer && (rhs.mDrawable == mOwnedPbuffer.get() || rhs.mReadDrawable == mOwnedPbuffer.get());
+        bool const rhsBorrowsOurPbuffer = mOwnedPbuffer && !rhs.mOwnedPbuffer && rhs.mDisplay == mDisplay &&
+                                          (rhs.mDrawable == mOwnedPbuffer.get() || rhs.mReadDrawable == mOwnedPbuffer.get());
         bool const rhsBorrowsOurDisplay = mOwnedDisplay && !rhs.mOwnedDisplay && rhs.mDisplay == mOwnedDisplay.get();
 
         if (!rhsAliasesOurGL)
@@ -997,7 +1019,10 @@ auto Context::operator=(Context&& rhs) noexcept -> Context&
         mDisplay = std::exchange(rhs.mDisplay, nullptr);
         mDrawable = std::exchange(rhs.mDrawable, DrawableHandle{0});
         mReadDrawable = std::exchange(rhs.mReadDrawable, DrawableHandle{0});
-        mFBConfig = std::exchange(rhs.mFBConfig, nullptr);
+        if (!rhsAliasesOurGL || rhs.mFBConfig != nullptr)
+        {
+            mFBConfig = std::exchange(rhs.mFBConfig, nullptr);
+        }
         mScreen = std::exchange(rhs.mScreen, 0);
         if (!rhsBorrowsOurPbuffer)
         {

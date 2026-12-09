@@ -416,6 +416,44 @@ TEST_CASE_METHOD(ContextTestFixture, "XGL Context move semantics release resourc
         REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "gl:second", "pbuffer:second", "display:first"});
     }
 
+    SECTION("Move assignment releases owned pbuffer when incoming context uses the same XID on a different display")
+    {
+        {
+            auto target = makeTrackedContext(display1, pbuffer1, fbConfig1, gl1, "first");
+            {
+                // Source uses the same numeric drawable XID (pbuffer1) on display2 with a non-owning PbufferResource.
+                // Because displays differ, target must release pbuffer1 before closing display1 instead of treating it as an alias.
+                detail::DisplayResource displayResource(display2,
+                                                        [&releaseOrder, display2](Context::DisplayHandle const released)
+                                                        {
+                                                            REQUIRE(released == display2);
+                                                            releaseOrder.push_back("display:second");
+                                                        });
+                detail::GLContextResource glResource(gl2,
+                                                     [&releaseOrder, gl2](Context::GLContextHandle const released)
+                                                     {
+                                                         REQUIRE(released == gl2);
+                                                         releaseOrder.push_back("gl:second");
+                                                     });
+                auto source =
+                    createContext(std::nullopt, display2, pbuffer1, fbConfig2, 0, std::move(displayResource), detail::PbufferResource{}, std::move(glResource));
+
+                target = std::move(source);
+
+                REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first"});
+                REQUIRE(target.getDisplay() == display2);
+                REQUIRE(target.getDrawable() == pbuffer1);
+                REQUIRE(target.getPbuffer() == 0ul);
+                REQUIRE(target.getFBConfig() == fbConfig2);
+                REQUIRE(target.getGL() == gl2);
+            }
+
+            REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first"});
+        }
+
+        REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first", "gl:second", "display:second"});
+    }
+
     SECTION("Self-move assignment is a safe no-op")
     {
         {
@@ -868,7 +906,9 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         REQUIRE(owner);
         auto* const originalDisplay = owner.value().getDisplay();
         auto const originalPbuffer = owner.value().getPbuffer();
+        auto const originalFBConfig = owner.value().getFBConfig();
         auto const originalGL = owner.value().getGL();
+        REQUIRE(originalFBConfig != nullptr);
 
         auto prev = owner.value().enable();
         REQUIRE(prev);
@@ -878,12 +918,14 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         Context snapshot{};
         REQUIRE(snapshot.getDisplay() == originalDisplay);
         REQUIRE(snapshot.getDrawable() == originalPbuffer);
+        REQUIRE(snapshot.getFBConfig() == nullptr);
         REQUIRE(snapshot.getGL() == originalGL);
 
         owner.value() = std::move(snapshot);
         REQUIRE(owner.value().getDisplay() == originalDisplay);
         REQUIRE(owner.value().getDrawable() == originalPbuffer);
         REQUIRE(owner.value().getPbuffer() == originalPbuffer);
+        REQUIRE(owner.value().getFBConfig() == originalFBConfig);
         REQUIRE(owner.value().getGL() == originalGL);
         REQUIRE(snapshot.getGL() == nullptr);
         REQUIRE(glXGetCurrentContext() == originalGL);
@@ -902,21 +944,26 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         receiver = std::move(owner.value());
         REQUIRE(receiver.getGL() == originalGL);
         REQUIRE(receiver.getPbuffer() == originalPbuffer);
+        REQUIRE(receiver.getFBConfig() == originalFBConfig);
         REQUIRE(owner.value().getGL() == nullptr);
+        REQUIRE(owner.value().getFBConfig() == nullptr);
         REQUIRE(glXGetCurrentContext() == originalGL);
         receiver.disable();
 
-        // Also verify assigning a non-owning snapshot of a windowed context back into its owner preserves mOwningWindow.
+        // Also verify assigning a non-owning snapshot of a windowed context back into its owner preserves mOwningWindow and mFBConfig.
         auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Snapshot Alias Window"));
         REQUIRE(window);
         auto windowOwner = Context::create(window.value().getDisplay(), window.value().getHandle(), windowAttribs);
         REQUIRE(windowOwner);
+        auto const windowFBConfig = windowOwner.value().getFBConfig();
+        REQUIRE(windowFBConfig != nullptr);
         auto winPrev = windowOwner.value().enable();
         REQUIRE(winPrev);
 
         Context winSnapshot{};
         windowOwner.value() = std::move(winSnapshot);
         REQUIRE(windowOwner.value().getWindow() == window.value().getHandle());
+        REQUIRE(windowOwner.value().getFBConfig() == windowFBConfig);
         REQUIRE(windowOwner.value().getGL() == glXGetCurrentContext());
         windowOwner.value().disable();
     }
