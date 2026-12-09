@@ -1,57 +1,789 @@
 #include <morpheus/gfx/gl4/xgl/context.hpp>
+#include <morpheus/gfx/gl4/xgl/detail/context.hpp>
+#include <morpheus/gfx/gl4/xgl/verify.hpp>
 #include <morpheus/gfx/platform/x11/render_window.hpp>
 
-#include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_all.hpp>
 
-namespace morpheus::gfx::gl4::wgl
+#include <array>
+#include <cstdlib>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include <GL/glx.h>
+
+namespace morpheus::gfx::gl4::xgl
 {
 
-TEST_CASE("Create a XGL Context", "[morpheus.gfx.gl4.xgl.context]")
+namespace
 {
-    GIVEN("A new constructed wgl context")
+
+[[nodiscard]] auto hasDisplay() noexcept -> bool
+{
+    char const* const displayEnv = std::getenv("DISPLAY");
+    return displayEnv != nullptr && displayEnv[0] != '\0';
+}
+
+auto clearCurrentGlxContext() noexcept -> void
+{
+    if (::Display* const currentDisplay = glXGetCurrentDisplay(); currentDisplay != nullptr)
     {
-        /*
-                ::PIXELFORMATDESCRIPTOR pxlFmtDescriptor{.nSize = sizeof(PIXELFORMATDESCRIPTOR),
-                                                         .nVersion = 1,
-                                                         .dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER | PFD_GENERIC_ACCELERATED,
-                                                         .iPixelType = PFD_TYPE_RGBA,
-                                                         .cColorBits = 24,
-                                                         .cAlphaBits = 8,
-                                                         .cDepthBits = 24,
-                                                         .cStencilBits = 8,
-                                                         .iLayerType = PFD_MAIN_PLANE};
-                win32::RenderWindow window;
-                Context context(window.getHandle(), pxlFmtDescriptor);
-
-                wglMakeCurrent(nullptr, nullptr);
-                auto const globalDC = wglGetCurrentDC();
-                auto const globalGL = wglGetCurrentContext();
-
-                WHEN("enabling the context")
-                {
-                    auto globalContext = context.enable();
-
-                    THEN("expect the context to be set as active and the global context for the thread to be returned")
-                    {
-                        REQUIRE(context.getDC() == wglGetCurrentDC());
-                        REQUIRE(context.getGL() == wglGetCurrentContext());
-                        REQUIRE(globalContext.getDC() == globalDC);
-                        REQUIRE(globalContext.getGL() == globalGL);
-
-                        AND_WHEN("disabling the context")
-                        {
-                            context.disable();
-
-                            THEN("expect the global context to be restored")
-                            {
-                                REQUIRE(wglGetCurrentDC() == globalDC);
-                                REQUIRE(wglGetCurrentContext() == globalGL);
-                            }
-                        }
-                    }
-                }
-        */
+        glXMakeContextCurrent(currentDisplay, None, None, nullptr);
     }
 }
 
-} // namespace morpheus::gfx::gl4::wgl
+[[nodiscard]] auto defaultWindowAttributes() noexcept -> std::array<Context::PixelFormatAttribute, 21>
+{
+    return {
+        GLX_X_RENDERABLE,
+        True,
+        GLX_DRAWABLE_TYPE,
+        GLX_WINDOW_BIT,
+        GLX_RENDER_TYPE,
+        GLX_RGBA_BIT,
+        GLX_X_VISUAL_TYPE,
+        GLX_TRUE_COLOR,
+        GLX_RED_SIZE,
+        8,
+        GLX_GREEN_SIZE,
+        8,
+        GLX_BLUE_SIZE,
+        8,
+        GLX_DEPTH_SIZE,
+        24,
+        GLX_STENCIL_SIZE,
+        8,
+        GLX_DOUBLEBUFFER,
+        True,
+        None,
+    };
+}
+
+[[nodiscard]] auto defaultPbufferAttributes() noexcept -> std::array<Context::PixelFormatAttribute, 15>
+{
+    return {
+        GLX_DRAWABLE_TYPE,
+        GLX_PBUFFER_BIT,
+        GLX_RENDER_TYPE,
+        GLX_RGBA_BIT,
+        GLX_RED_SIZE,
+        8,
+        GLX_GREEN_SIZE,
+        8,
+        GLX_BLUE_SIZE,
+        8,
+        GLX_DEPTH_SIZE,
+        24,
+        GLX_STENCIL_SIZE,
+        8,
+        None,
+    };
+}
+
+[[nodiscard]] auto hiddenWindowConfig(std::string name) -> gfx::x11::RenderWindow::Config
+{
+    gfx::x11::RenderWindow::Config config{};
+    config.windowName = std::move(name);
+    config.visible = false;
+    return config;
+}
+
+} // namespace
+
+class ContextTestFixture
+{
+protected:
+    static auto createContext(std::optional<Context::WindowHandle> const window,
+                              Context::DisplayHandle const display,
+                              Context::DrawableHandle const drawable,
+                              Context::FBConfigHandle const fbConfig,
+                              int const screen,
+                              detail::DisplayResource&& ownedDisplay,
+                              detail::PbufferResource&& ownedPbuffer,
+                              detail::GLContextResource&& glContext) noexcept -> Context
+    {
+        return Context(window, display, drawable, fbConfig, screen, std::move(ownedDisplay), std::move(ownedPbuffer), std::move(glContext));
+    }
+};
+
+TEST_CASE("XGL helper utilities validate extensions, attributes, and error messages", "[morpheus.gfx.gl4.xgl.context]")
+{
+    SECTION("Extension string matching requires exact space-delimited tokens")
+    {
+        constexpr std::string_view kExtensions = "GLX_ARB_create_context_profile GLX_EXT_swap_control  GLX_MESA_swap_control";
+
+        STATIC_REQUIRE(detail::hasExtension(kExtensions, "GLX_ARB_create_context_profile"));
+        STATIC_REQUIRE(detail::hasExtension(kExtensions, "GLX_EXT_swap_control"));
+        STATIC_REQUIRE(detail::hasExtension(kExtensions, "GLX_MESA_swap_control"));
+        STATIC_REQUIRE_FALSE(detail::hasExtension(kExtensions, "GLX_ARB_create_context"));
+        STATIC_REQUIRE_FALSE(detail::hasExtension(kExtensions, "GLX_EXT_swap_control_tear"));
+        STATIC_REQUIRE_FALSE(detail::hasExtension(kExtensions, ""));
+        STATIC_REQUIRE_FALSE(detail::hasExtension(kExtensions, "GLX_EXT_swap_control GLX_MESA_swap_control"));
+        STATIC_REQUIRE_FALSE(detail::hasExtension("", "GLX_ARB_create_context"));
+        STATIC_REQUIRE_FALSE(detail::hasExtension("   ", "GLX_ARB_create_context"));
+    }
+
+    SECTION("FBConfig attribute normalisation handles terminated, unterminated, and invalid lists")
+    {
+        auto const emptyResult = detail::normaliseFBConfigAttributes({});
+        REQUIRE_FALSE(emptyResult);
+
+        std::array<int, 1> const onlyNone{None};
+        auto const onlyNoneResult = detail::normaliseFBConfigAttributes(onlyNone);
+        REQUIRE_FALSE(onlyNoneResult);
+
+        std::array<int, 3> const oddUnterminated{GLX_RED_SIZE, 8, GLX_GREEN_SIZE};
+        auto const oddResult = detail::normaliseFBConfigAttributes(oddUnterminated);
+        REQUIRE_FALSE(oddResult);
+
+        std::array<int, 5> const terminated{GLX_RED_SIZE, 8, GLX_GREEN_SIZE, 8, None};
+        auto const terminatedResult = detail::normaliseFBConfigAttributes(terminated);
+        REQUIRE(terminatedResult);
+        REQUIRE(terminatedResult.value() == std::vector<int>{GLX_RED_SIZE, 8, GLX_GREEN_SIZE, 8, None});
+
+        std::array<int, 4> const unterminated{GLX_RED_SIZE, 8, GLX_GREEN_SIZE, 8};
+        auto const unterminatedResult = detail::normaliseFBConfigAttributes(unterminated);
+        REQUIRE(unterminatedResult);
+        REQUIRE(unterminatedResult.value() == std::vector<int>{GLX_RED_SIZE, 8, GLX_GREEN_SIZE, 8, None});
+
+        // A trailing 0 in an even-length list is a key's value (e.g. GLX_ALPHA_SIZE = 0), not a None terminator.
+        std::array<int, 4> const trailingZeroValue{GLX_RED_SIZE, 8, GLX_ALPHA_SIZE, 0};
+        auto const trailingZeroResult = detail::normaliseFBConfigAttributes(trailingZeroValue);
+        REQUIRE(trailingZeroResult);
+        REQUIRE(trailingZeroResult.value() == std::vector<int>{GLX_RED_SIZE, 8, GLX_ALPHA_SIZE, 0, None});
+    }
+
+    SECTION("Context attribute builder emits expected GLX_ARB_create_context tokens and rejects invalid versions")
+    {
+        auto const defaultCore = detail::buildContextAttributes(Context::Attributes{}, true);
+        REQUIRE(defaultCore);
+        REQUIRE(defaultCore.value() == std::vector<int>{detail::kContextMajorVersionArb,
+                                                        4,
+                                                        detail::kContextMinorVersionArb,
+                                                        0,
+                                                        detail::kContextProfileMaskArb,
+                                                        detail::kContextCoreProfileBitArb,
+                                                        None});
+
+        Context::Attributes const compatDebug{
+            .majorVersion = 4,
+            .minorVersion = 5,
+            .profile = Context::Profile::Compatibility,
+            .forwardCompatible = true,
+            .debug = true,
+        };
+        auto const compatResult = detail::buildContextAttributes(compatDebug, true);
+        REQUIRE(compatResult);
+        REQUIRE(compatResult.value() == std::vector<int>{detail::kContextMajorVersionArb,
+                                                         4,
+                                                         detail::kContextMinorVersionArb,
+                                                         5,
+                                                         detail::kContextProfileMaskArb,
+                                                         detail::kContextCompatibilityProfileBitArb,
+                                                         detail::kContextFlagsArb,
+                                                         detail::kContextForwardCompatibleBitArb | detail::kContextDebugBitArb,
+                                                         None});
+
+        auto const noProfileSupport = detail::buildContextAttributes(Context::Attributes{}, false);
+        REQUIRE(noProfileSupport);
+        REQUIRE(noProfileSupport.value() == std::vector<int>{detail::kContextMajorVersionArb, 4, detail::kContextMinorVersionArb, 0, None});
+
+        auto const gl31 = detail::buildContextAttributes(Context::Attributes{.majorVersion = 3, .minorVersion = 1}, true);
+        REQUIRE(gl31);
+        REQUIRE(gl31.value() == std::vector<int>{detail::kContextMajorVersionArb, 3, detail::kContextMinorVersionArb, 1, None});
+
+        REQUIRE_FALSE(detail::buildContextAttributes(Context::Attributes{.majorVersion = 0, .minorVersion = 0}, true));
+        REQUIRE_FALSE(detail::buildContextAttributes(Context::Attributes{.majorVersion = 4, .minorVersion = -1}, true));
+        REQUIRE_FALSE(detail::buildContextAttributes(Context::Attributes{.majorVersion = 2, .minorVersion = 1, .forwardCompatible = true}, true));
+    }
+
+    SECTION("GLX error code formatting covers known and unknown error codes")
+    {
+        REQUIRE(getErrorMessage(GLX_BAD_SCREEN) == "GLX_BAD_SCREEN");
+        REQUIRE(getErrorMessage(GLX_BAD_ATTRIBUTE) == "GLX_BAD_ATTRIBUTE");
+        REQUIRE(getErrorMessage(GLX_NO_EXTENSION) == "GLX_NO_EXTENSION");
+        REQUIRE(getErrorMessage(GLX_BAD_VISUAL) == "GLX_BAD_VISUAL");
+        REQUIRE(getErrorMessage(GLX_BAD_CONTEXT) == "GLX_BAD_CONTEXT");
+        REQUIRE(getErrorMessage(GLX_BAD_VALUE) == "GLX_BAD_VALUE");
+        REQUIRE(getErrorMessage(GLX_BAD_ENUM) == "GLX_BAD_ENUM");
+        REQUIRE_FALSE(getErrorMessage(999).empty());
+    }
+}
+
+TEST_CASE_METHOD(ContextTestFixture, "XGL Context move semantics release resources in reverse dependency order", "[morpheus.gfx.gl4.xgl.context]")
+{
+    STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<Context>);
+    STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<Context>);
+    STATIC_REQUIRE(std::is_nothrow_move_constructible_v<Context>);
+    STATIC_REQUIRE(std::is_nothrow_move_assignable_v<Context>);
+    STATIC_REQUIRE(std::is_nothrow_destructible_v<Context>);
+
+    int displayTag1 = 0;
+    int displayTag2 = 0;
+    int fbConfigTag1 = 0;
+    int fbConfigTag2 = 0;
+    int glTag1 = 0;
+    int glTag2 = 0;
+
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+    auto const display1 = reinterpret_cast<Context::DisplayHandle>(&displayTag1);
+    auto const display2 = reinterpret_cast<Context::DisplayHandle>(&displayTag2);
+    auto const fbConfig1 = reinterpret_cast<Context::FBConfigHandle>(&fbConfigTag1);
+    auto const fbConfig2 = reinterpret_cast<Context::FBConfigHandle>(&fbConfigTag2);
+    auto const gl1 = reinterpret_cast<Context::GLContextHandle>(&glTag1);
+    auto const gl2 = reinterpret_cast<Context::GLContextHandle>(&glTag2);
+    // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+
+    constexpr Context::PbufferHandle pbuffer1 = 101ul;
+    constexpr Context::PbufferHandle pbuffer2 = 202ul;
+
+    std::vector<std::string> releaseOrder;
+
+    auto makeTrackedContext = [&releaseOrder](Context::DisplayHandle const display,
+                                              Context::PbufferHandle const pbuffer,
+                                              Context::FBConfigHandle const fbConfig,
+                                              Context::GLContextHandle const gl,
+                                              std::string const& label)
+    {
+        detail::DisplayResource displayResource(display,
+                                                [&releaseOrder, label, display](Context::DisplayHandle const released)
+                                                {
+                                                    REQUIRE(released == display);
+                                                    releaseOrder.push_back("display:" + label);
+                                                });
+        detail::PbufferResource pbufferResource(pbuffer,
+                                                [&releaseOrder, label, pbuffer](Context::PbufferHandle const released)
+                                                {
+                                                    REQUIRE(released == pbuffer);
+                                                    releaseOrder.push_back("pbuffer:" + label);
+                                                });
+        detail::GLContextResource glResource(gl,
+                                             [&releaseOrder, label, gl](Context::GLContextHandle const released)
+                                             {
+                                                 REQUIRE(released == gl);
+                                                 releaseOrder.push_back("gl:" + label);
+                                             });
+        return createContext(std::nullopt, display, pbuffer, fbConfig, 0, std::move(displayResource), std::move(pbufferResource), std::move(glResource));
+    };
+
+    SECTION("Move construction transfers ownership and zeroes the moved-from source")
+    {
+        {
+            auto source = makeTrackedContext(display1, pbuffer1, fbConfig1, gl1, "first");
+            Context moved(std::move(source));
+
+            REQUIRE(moved.getDisplay() == display1);
+            REQUIRE(moved.getDrawable() == pbuffer1);
+            REQUIRE(moved.getPbuffer() == pbuffer1);
+            REQUIRE(moved.getFBConfig() == fbConfig1);
+            REQUIRE(moved.getGL() == gl1);
+            REQUIRE_FALSE(moved.getWindow().has_value());
+
+            REQUIRE(source.getDisplay() == nullptr);
+            REQUIRE(source.getDrawable() == 0ul);
+            REQUIRE(source.getPbuffer() == 0ul);
+            REQUIRE(source.getFBConfig() == nullptr);
+            REQUIRE(source.getGL() == nullptr);
+            REQUIRE_FALSE(source.getWindow().has_value());
+            REQUIRE(releaseOrder.empty());
+        }
+
+        REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first"});
+    }
+
+    SECTION("Move assignment destroys target GL context before pbuffer and display")
+    {
+        {
+            auto target = makeTrackedContext(display1, pbuffer1, fbConfig1, gl1, "first");
+            {
+                auto source = makeTrackedContext(display2, pbuffer2, fbConfig2, gl2, "second");
+
+                target = std::move(source);
+
+                REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first"});
+                REQUIRE(target.getDisplay() == display2);
+                REQUIRE(target.getDrawable() == pbuffer2);
+                REQUIRE(target.getPbuffer() == pbuffer2);
+                REQUIRE(target.getFBConfig() == fbConfig2);
+                REQUIRE(target.getGL() == gl2);
+
+                REQUIRE(source.getDisplay() == nullptr);
+                REQUIRE(source.getDrawable() == 0ul);
+                REQUIRE(source.getPbuffer() == 0ul);
+                REQUIRE(source.getFBConfig() == nullptr);
+                REQUIRE(source.getGL() == nullptr);
+            }
+
+            // Destroying the moved-from source must not release the transferred handles.
+            REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first"});
+        }
+
+        REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first", "gl:second", "pbuffer:second", "display:second"});
+    }
+
+    SECTION("Self-move assignment is a safe no-op")
+    {
+        {
+            auto context = makeTrackedContext(display1, pbuffer1, fbConfig1, gl1, "first");
+            auto& selfRef = context;
+            context = std::move(selfRef);
+
+            REQUIRE(releaseOrder.empty());
+            REQUIRE(context.getDisplay() == display1);
+            REQUIRE(context.getDrawable() == pbuffer1);
+            REQUIRE(context.getPbuffer() == pbuffer1);
+            REQUIRE(context.getFBConfig() == fbConfig1);
+            REQUIRE(context.getGL() == gl1);
+        }
+
+        REQUIRE(releaseOrder == std::vector<std::string>{"gl:first", "pbuffer:first", "display:first"});
+    }
+
+    SECTION("Default-constructed empty context handles operations safely")
+    {
+        clearCurrentGlxContext();
+        Context empty{};
+
+        REQUIRE(empty.getDisplay() == nullptr);
+        REQUIRE(empty.getDrawable() == 0ul);
+        REQUIRE(empty.getPbuffer() == 0ul);
+        REQUIRE(empty.getFBConfig() == nullptr);
+        REQUIRE(empty.getGL() == nullptr);
+        REQUIRE_FALSE(empty.getWindow().has_value());
+
+        auto enabled = empty.enable();
+        REQUIRE(enabled);
+        REQUIRE(enabled.value().getGL() == nullptr);
+
+        empty.swapBuffers();
+        empty.disable();
+
+        REQUIRE_FALSE(empty.setSwapInterval(1));
+        REQUIRE_FALSE(empty.swapInterval());
+    }
+}
+
+TEST_CASE("XGL Context rejects null display handles", "[morpheus.gfx.gl4.xgl.context]")
+{
+    auto const windowAttribs = defaultWindowAttributes();
+    auto const pbufferAttribs = defaultPbufferAttributes();
+
+    auto const nullDisplayWindowDefault = Context::create(nullptr, Context::WindowHandle{1ul});
+    REQUIRE_FALSE(nullDisplayWindowDefault);
+    REQUIRE_FALSE(nullDisplayWindowDefault.error().empty());
+
+    auto const nullDisplayWindowExplicit = Context::create(nullptr, Context::WindowHandle{1ul}, windowAttribs);
+    REQUIRE_FALSE(nullDisplayWindowExplicit);
+    REQUIRE_FALSE(nullDisplayWindowExplicit.error().empty());
+
+    auto const nullDisplayHeadlessDefault = Context::create(static_cast<Context::DisplayHandle>(nullptr));
+    REQUIRE_FALSE(nullDisplayHeadlessDefault);
+    REQUIRE_FALSE(nullDisplayHeadlessDefault.error().empty());
+
+    auto const nullDisplayHeadlessExplicit = Context::create(nullptr, pbufferAttribs);
+    REQUIRE_FALSE(nullDisplayHeadlessExplicit);
+    REQUIRE_FALSE(nullDisplayHeadlessExplicit.error().empty());
+}
+
+TEST_CASE("Create a windowed XGL Context", "[morpheus.gfx.gl4.xgl.context]")
+{
+    if (!hasDisplay())
+    {
+        WARN("Skipping live XGL windowed context tests because DISPLAY is not set.");
+        return;
+    }
+
+    GIVEN("A newly constructed windowed XGL context")
+    {
+        auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Context Test Window"));
+        INFO("RenderWindow::create error: " << (window.has_value() ? std::string_view{} : std::string_view{window.error()}));
+        REQUIRE(window);
+
+        auto const attributes = defaultWindowAttributes();
+        auto context = Context::create(window.value().getDisplay(), window.value().getHandle(), attributes);
+        INFO("Context::create error: " << (context.has_value() ? std::string_view{} : std::string_view{context.error()}));
+        REQUIRE(context);
+        REQUIRE(context.value().getDisplay() == window.value().getDisplay());
+        REQUIRE(context.value().getDrawable() == window.value().getHandle());
+        REQUIRE(context.value().getWindow() == window.value().getHandle());
+        REQUIRE(context.value().getPbuffer() == 0ul);
+        REQUIRE(context.value().getFBConfig() != nullptr);
+        REQUIRE(context.value().getGL() != nullptr);
+
+        clearCurrentGlxContext();
+        auto const globalDisplay = glXGetCurrentDisplay();
+        auto const globalDrawable = glXGetCurrentDrawable();
+        auto const globalGL = glXGetCurrentContext();
+
+        WHEN("enabling the context")
+        {
+            auto globalContext = context.value().enable();
+            INFO("Context::enable error: " << (globalContext.has_value() ? std::string_view{} : std::string_view{globalContext.error()}));
+            REQUIRE(globalContext);
+
+            THEN("expect the context to be set as active and the global context for the thread to be returned")
+            {
+                REQUIRE(context.value().getDisplay() == glXGetCurrentDisplay());
+                REQUIRE(context.value().getDrawable() == glXGetCurrentDrawable());
+                REQUIRE(context.value().getGL() == glXGetCurrentContext());
+                REQUIRE(globalContext.value().getDisplay() == globalDisplay);
+                REQUIRE(globalContext.value().getDrawable() == globalDrawable);
+                REQUIRE(globalContext.value().getGL() == globalGL);
+
+                auto const* const version = gl::glGetString(static_cast<gl::GLenum>(GL_VERSION));
+                REQUIRE(version != nullptr);
+
+                context.value().swapBuffers();
+
+                AND_WHEN("disabling the context")
+                {
+                    context.value().disable();
+
+                    THEN("expect the global context to be restored")
+                    {
+                        REQUIRE(glXGetCurrentDisplay() == globalDisplay);
+                        REQUIRE(glXGetCurrentDrawable() == globalDrawable);
+                        REQUIRE(glXGetCurrentContext() == globalGL);
+                    }
+                }
+            }
+        }
+    }
+
+    SECTION("Default window attribute overload creates a valid OpenGL 4 context")
+    {
+        auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Default Window"));
+        REQUIRE(window);
+
+        auto context = Context::create(window.value().getDisplay(), window.value().getHandle());
+        INFO("Context::create error: " << (context.has_value() ? std::string_view{} : std::string_view{context.error()}));
+        REQUIRE(context);
+
+        auto prev = context.value().enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == context.value().getGL());
+        REQUIRE(gl::glGetString(static_cast<gl::GLenum>(GL_VERSION)) != nullptr);
+        context.value().disable();
+    }
+}
+
+TEST_CASE("Create a headless XGL Context", "[morpheus.gfx.gl4.xgl.context]")
+{
+    if (!hasDisplay())
+    {
+        WARN("Skipping live XGL headless context tests because DISPLAY is not set.");
+        return;
+    }
+
+    clearCurrentGlxContext();
+
+    SECTION("Default headless context opens its own display and pbuffer")
+    {
+        auto context = Context::create();
+        INFO("Context::create error: " << (context.has_value() ? std::string_view{} : std::string_view{context.error()}));
+        REQUIRE(context);
+        REQUIRE(context.value().getDisplay() != nullptr);
+        REQUIRE(context.value().getPbuffer() != 0ul);
+        REQUIRE(context.value().getDrawable() == context.value().getPbuffer());
+        REQUIRE_FALSE(context.value().getWindow().has_value());
+        REQUIRE(context.value().getFBConfig() != nullptr);
+        REQUIRE(context.value().getGL() != nullptr);
+
+        auto prev = context.value().enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == context.value().getGL());
+        REQUIRE(glXGetCurrentDrawable() == context.value().getPbuffer());
+        REQUIRE(gl::glGetString(static_cast<gl::GLenum>(GL_VERSION)) != nullptr);
+
+        context.value().swapBuffers();
+        context.value().disable();
+        REQUIRE(glXGetCurrentContext() == nullptr);
+    }
+
+    SECTION("Unterminated attribute list including trailing zero value is handled safely")
+    {
+        std::array<Context::PixelFormatAttribute, 10> const unterminated{
+            GLX_DRAWABLE_TYPE,
+            GLX_PBUFFER_BIT,
+            GLX_RENDER_TYPE,
+            GLX_RGBA_BIT,
+            GLX_RED_SIZE,
+            8,
+            GLX_GREEN_SIZE,
+            8,
+            GLX_ALPHA_SIZE,
+            0,
+        };
+        auto context = Context::create(unterminated);
+        INFO("Context::create error: " << (context.has_value() ? std::string_view{} : std::string_view{context.error()}));
+        REQUIRE(context);
+        REQUIRE(context.value().getGL() != nullptr);
+        REQUIRE(context.value().getPbuffer() != 0ul);
+    }
+}
+
+TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[morpheus.gfx.gl4.xgl.context]")
+{
+    if (!hasDisplay())
+    {
+        WARN("Skipping live XGL lifecycle tests because DISPLAY is not set.");
+        return;
+    }
+
+    auto const pbufferAttribs = defaultPbufferAttributes();
+    auto const windowAttribs = defaultWindowAttributes();
+    clearCurrentGlxContext();
+
+    SECTION("Enabling a second shared context returns the first and allows restoring it")
+    {
+        auto first = Context::create(pbufferAttribs);
+        INFO("First Context::create error: " << (first.has_value() ? std::string_view{} : std::string_view{first.error()}));
+        REQUIRE(first);
+
+        auto second = Context::create(first.value().getDisplay(), pbufferAttribs, {}, first.value().getGL());
+        INFO("Second Context::create error: " << (second.has_value() ? std::string_view{} : std::string_view{second.error()}));
+        REQUIRE(second);
+        REQUIRE(second.value().getDisplay() == first.value().getDisplay());
+        REQUIRE(second.value().getGL() != first.value().getGL());
+
+        auto prevFromFirst = first.value().enable();
+        REQUIRE(prevFromFirst);
+        REQUIRE(glXGetCurrentContext() == first.value().getGL());
+        REQUIRE(prevFromFirst.value().getGL() == nullptr);
+
+        auto prevFromSecond = second.value().enable();
+        REQUIRE(prevFromSecond);
+        REQUIRE(glXGetCurrentContext() == second.value().getGL());
+        REQUIRE(prevFromSecond.value().getGL() == first.value().getGL());
+        REQUIRE(prevFromSecond.value().getDrawable() == first.value().getDrawable());
+
+        auto restored = prevFromSecond.value().enable();
+        REQUIRE(restored);
+        REQUIRE(glXGetCurrentContext() == first.value().getGL());
+
+        auto cleared = prevFromFirst.value().enable();
+        REQUIRE(cleared);
+        REQUIRE(glXGetCurrentContext() == nullptr);
+    }
+
+    SECTION("Move construction transfers live GLX ownership")
+    {
+        auto original = Context::create(pbufferAttribs);
+        REQUIRE(original);
+        auto const displayHandle = original.value().getDisplay();
+        auto const pbufferHandle = original.value().getPbuffer();
+        auto const glHandle = original.value().getGL();
+
+        Context moved{std::move(original.value())};
+        REQUIRE(moved.getDisplay() == displayHandle);
+        REQUIRE(moved.getPbuffer() == pbufferHandle);
+        REQUIRE(moved.getGL() == glHandle);
+        REQUIRE(original.value().getDisplay() == nullptr);
+        REQUIRE(original.value().getPbuffer() == 0ul);
+        REQUIRE(original.value().getGL() == nullptr);
+
+        auto prev = moved.enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == glHandle);
+        moved.disable();
+        REQUIRE(glXGetCurrentContext() == nullptr);
+    }
+
+    SECTION("Move assignment replaces an active context and transfers ownership from another window")
+    {
+        auto firstWindow = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Move Assign First Window"));
+        auto secondWindow = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Move Assign Second Window"));
+        REQUIRE(firstWindow);
+        REQUIRE(secondWindow);
+
+        auto first = Context::create(firstWindow.value().getDisplay(), firstWindow.value().getHandle(), windowAttribs);
+        REQUIRE(first);
+        auto const firstGL = first.value().getGL();
+
+        auto prev = first.value().enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == firstGL);
+
+        Context::DisplayHandle secondDisplay = nullptr;
+        Context::DrawableHandle secondDrawable = 0ul;
+        Context::GLContextHandle secondGL = nullptr;
+        {
+            auto second = Context::create(secondWindow.value().getDisplay(), secondWindow.value().getHandle(), windowAttribs);
+            REQUIRE(second);
+            secondDisplay = second.value().getDisplay();
+            secondDrawable = second.value().getDrawable();
+            secondGL = second.value().getGL();
+            REQUIRE(secondGL != firstGL);
+
+            first.value() = std::move(second.value());
+
+            REQUIRE(first.value().getDisplay() == secondDisplay);
+            REQUIRE(first.value().getDrawable() == secondDrawable);
+            REQUIRE(first.value().getGL() == secondGL);
+            REQUIRE(second.value().getDisplay() == nullptr);
+            REQUIRE(second.value().getGL() == nullptr);
+            REQUIRE(glXGetCurrentContext() == nullptr);
+        }
+
+        auto activated = first.value().enable();
+        REQUIRE(activated);
+        REQUIRE(glXGetCurrentDisplay() == secondDisplay);
+        REQUIRE(glXGetCurrentDrawable() == secondDrawable);
+        REQUIRE(glXGetCurrentContext() == secondGL);
+
+        first.value().disable();
+        REQUIRE(glXGetCurrentContext() == nullptr);
+    }
+
+    SECTION("Move assignment replaces a context created for the same window")
+    {
+        auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Move Assign Same Window"));
+        REQUIRE(window);
+
+        auto first = Context::create(window.value().getDisplay(), window.value().getHandle(), windowAttribs);
+        auto second = Context::create(window.value().getDisplay(), window.value().getHandle(), windowAttribs);
+        REQUIRE(first);
+        REQUIRE(second);
+        REQUIRE(first.value().getGL() != second.value().getGL());
+
+        auto const secondGL = second.value().getGL();
+        first.value() = std::move(second.value());
+        REQUIRE(first.value().getGL() == secondGL);
+        REQUIRE(second.value().getGL() == nullptr);
+
+        auto prev = first.value().enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == secondGL);
+        first.value().disable();
+    }
+
+    SECTION("Self-move assignment preserves a live context")
+    {
+        auto context = Context::create(pbufferAttribs);
+        REQUIRE(context);
+        auto const glHandle = context.value().getGL();
+
+        auto& selfRef = context.value();
+        context.value() = std::move(selfRef);
+
+        REQUIRE(context.value().getGL() == glHandle);
+        auto prev = context.value().enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == glHandle);
+        context.value().disable();
+    }
+
+    SECTION("Destroying an active context clears the current thread context")
+    {
+        {
+            auto scoped = Context::create(pbufferAttribs);
+            REQUIRE(scoped);
+            auto prev = scoped.value().enable();
+            REQUIRE(prev);
+            REQUIRE(glXGetCurrentContext() == scoped.value().getGL());
+        }
+        REQUIRE(glXGetCurrentContext() == nullptr);
+    }
+
+    SECTION("Move assignment from an empty context clears an active owning context")
+    {
+        Context target{};
+        Context empty{};
+        auto created = Context::create(pbufferAttribs);
+        REQUIRE(created);
+
+        target = std::move(created.value());
+        auto prev = target.enable();
+        REQUIRE(prev);
+        REQUIRE(glXGetCurrentContext() == target.getGL());
+
+        target = std::move(empty);
+        REQUIRE(target.getGL() == nullptr);
+        REQUIRE(glXGetCurrentContext() == nullptr);
+    }
+
+    SECTION("Swap interval queries and updates behave cleanly")
+    {
+        auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Swap Interval Window"));
+        REQUIRE(window);
+        auto context = Context::create(window.value().getDisplay(), window.value().getHandle(), windowAttribs);
+        REQUIRE(context);
+
+        auto prev = context.value().enable();
+        REQUIRE(prev);
+
+        auto const setResult = context.value().setSwapInterval(0);
+        if (setResult)
+        {
+            auto const queryResult = context.value().swapInterval();
+            if (queryResult)
+            {
+                REQUIRE(queryResult.value() == 0);
+            }
+            else
+            {
+                REQUIRE_FALSE(queryResult.error().empty());
+            }
+        }
+        else
+        {
+            REQUIRE_FALSE(setResult.error().empty());
+        }
+
+        context.value().disable();
+    }
+
+    SECTION("Invalid windows, attributes, and versions return unexpected errors without terminating")
+    {
+        auto window = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Error Handling Window"));
+        REQUIRE(window);
+        auto* const display = window.value().getDisplay();
+        auto const handle = window.value().getHandle();
+
+        auto const zeroWindow = Context::create(display, Context::WindowHandle{0ul}, windowAttribs);
+        REQUIRE_FALSE(zeroWindow);
+        REQUIRE_FALSE(zeroWindow.error().empty());
+
+        auto const bogusWindow = Context::create(display, Context::WindowHandle{0x7FFFFFFFul}, windowAttribs);
+        REQUIRE_FALSE(bogusWindow);
+        REQUIRE_FALSE(bogusWindow.error().empty());
+
+        auto const emptyAttribs = Context::create(display, handle, std::span<Context::PixelFormatAttribute const>{});
+        REQUIRE_FALSE(emptyAttribs);
+        REQUIRE_FALSE(emptyAttribs.error().empty());
+
+        auto const emptyHeadless = Context::create(std::span<Context::PixelFormatAttribute const>{});
+        REQUIRE_FALSE(emptyHeadless);
+        REQUIRE_FALSE(emptyHeadless.error().empty());
+
+        std::array<Context::PixelFormatAttribute, 3> const malformedAttribs{GLX_RED_SIZE, 8, GLX_GREEN_SIZE};
+        auto const malformedResult = Context::create(malformedAttribs);
+        REQUIRE_FALSE(malformedResult);
+        REQUIRE_FALSE(malformedResult.error().empty());
+
+        std::array<Context::PixelFormatAttribute, 5> const impossibleAttribs{
+            GLX_DRAWABLE_TYPE,
+            GLX_PBUFFER_BIT,
+            GLX_RED_SIZE,
+            1024,
+            None,
+        };
+        auto const impossibleResult = Context::create(impossibleAttribs);
+        REQUIRE_FALSE(impossibleResult);
+        REQUIRE_FALSE(impossibleResult.error().empty());
+
+        auto const invalidVersion = Context::create(Context::Attributes{.majorVersion = 0, .minorVersion = 0});
+        REQUIRE_FALSE(invalidVersion);
+        REQUIRE_FALSE(invalidVersion.error().empty());
+
+        auto const unsupportedVersion = Context::create(Context::Attributes{.majorVersion = 99, .minorVersion = 0});
+        REQUIRE_FALSE(unsupportedVersion);
+        REQUIRE_FALSE(unsupportedVersion.error().empty());
+    }
+}
+
+} // namespace morpheus::gfx::gl4::xgl
