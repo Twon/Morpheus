@@ -5,6 +5,8 @@
 #include <morpheus/gfx/gl4/xgl/detail/context.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
+#include <boost/scope/unique_resource.hpp>
+
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -21,76 +23,62 @@ namespace morpheus::gfx::gl4::xgl
 namespace detail
 {
 
-/// \class HandleResource
-///     RAII wrapper for pointer or integer native handles (such as Display*, GLXContext, or GLXPbuffer)
-///     that invokes a custom clean-up callable on reset or destruction.
+/// \struct ReleaseResources
+///     Move-only, noexcept deleter functor wrapping a std::function clean-up callback for boost::scope::unique_resource.
 template <typename T>
-class HandleResource
+struct ReleaseResources
 {
-public:
-    using handle_type = T;
+    std::function<void(T)> releaser;
 
-    HandleResource() noexcept = default;
+    ReleaseResources() noexcept = default;
 
-    HandleResource(T const handle, std::function<void(T)> releaser) noexcept
-        : mHandle(handle)
-        , mReleaser(std::move(releaser))
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions)
+    ReleaseResources(std::function<void(T)> fn) noexcept
+        : releaser(std::move(fn))
     {}
 
-    HandleResource(HandleResource const&) = delete;
-    auto operator=(HandleResource const&) -> HandleResource& = delete;
+    ReleaseResources(ReleaseResources const&) = delete;
+    auto operator=(ReleaseResources const&) -> ReleaseResources& = delete;
 
-    HandleResource(HandleResource&& rhs) noexcept
-        : mHandle(std::exchange(rhs.mHandle, T{}))
-        , mReleaser(std::move(rhs.mReleaser))
-    {}
+    ReleaseResources(ReleaseResources&&) noexcept = default;
 
-    auto operator=(HandleResource&& rhs) noexcept -> HandleResource&
+    auto operator=(ReleaseResources&& rhs) noexcept -> ReleaseResources&
     {
         if (this != &rhs)
         {
-            reset();
-            mHandle = std::exchange(rhs.mHandle, T{});
-            std::function<void(T)> movedReleaser(std::move(rhs.mReleaser));
-            mReleaser.swap(movedReleaser);
+            std::function<void(T)> moved(std::move(rhs.releaser));
+            releaser.swap(moved);
         }
         return *this;
     }
 
-    ~HandleResource() noexcept { reset(); }
+    ~ReleaseResources() noexcept = default;
 
-    [[nodiscard]] auto get() const noexcept -> T { return mHandle; }
-
-    explicit operator bool() const noexcept { return mHandle != T{}; }
-
-    auto reset() noexcept -> void
+    void operator()(T const handle) const noexcept
     {
-        if (mHandle != T{})
+        if (releaser)
         {
-            auto const handle = std::exchange(mHandle, T{});
-            if (mReleaser)
-            {
-                mReleaser(handle);
-            }
+            releaser(handle);
         }
     }
-
-private:
-    T mHandle{};
-    std::function<void(T)> mReleaser;
 };
+
+/// \typedef ResourceWrapper
+///     RAII wrapper for pointer or integer native handles backed by boost::scope::unique_resource.
+template <typename T, auto UnallocatedValue = T{}>
+using ResourceWrapper = boost::scope::unique_resource<T, ReleaseResources<T>, boost::scope::unallocated_resource<UnallocatedValue>>;
 
 /// \typedef DisplayResource
 ///     Managed X11 display connection handle.
-using DisplayResource = HandleResource<gfx::x11::Display*>;
+using DisplayResource = ResourceWrapper<gfx::x11::Display*, nullptr>;
 
 /// \typedef PbufferResource
 ///     Managed GLX offscreen pbuffer handle.
-using PbufferResource = HandleResource<unsigned long>;
+using PbufferResource = ResourceWrapper<unsigned long, 0ul>;
 
 /// \typedef GLContextResource
 ///     Managed GLX OpenGL context handle.
-using GLContextResource = HandleResource<::__GLXcontextRec*>;
+using GLContextResource = ResourceWrapper<::__GLXcontextRec*, nullptr>;
 
 } // namespace detail
 
