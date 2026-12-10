@@ -1,57 +1,47 @@
 #include <morpheus/application/po/options.hpp>
 #include <morpheus/core/conformance/print.hpp>
 #include <morpheus/gfx/metal/render_system.hpp>
-#include <morpheus/gfx/platform/monitor.hpp>
-#include <morpheus/vis/tui.hpp>
-#include <morpheus/vis/visualisation.hpp>
 
 #include <iostream>
+#include <optional>
 
 using namespace morpheus;
 using namespace morpheus::application::po;
 
-int main(int argc, char const* argv[])
+// LCOV_EXCL_START
+int main(int argc, char* argv[])
 {
-    vis::VisualisationConfig visConfig;
+    gfx::metal::RenderWindow::Config config;
 
-    if (auto const result = parseProgramOptions(argc, argv, HelpDocumentation{}, visConfig.windowConfig))
+    if (auto const result = parseProgramOptions(argc,
+                                                argv,
+                                                HelpDocumentation{
+                                                    "MacOSWindow",
+                                                    "Minimal example creating a window with the Metal render system.",
+                                                    std::nullopt,
+                                                },
+                                                config))
     {
         return result.value();
     }
 
-    auto const configured = vis::Tui::run(visConfig);
-    if (!configured)
+    auto renderSystem = gfx::metal::RenderSystem::create();
+    if (!renderSystem)
     {
-        conf::print::print("Visualisation configuration cancelled by user.\n");
-        return 0;
-    }
-
-    for (auto const& monitor : gfx::enumerateMonitors())
-    {
-        conf::print::print("Monitor: {}\n", monitor);
-        std::cout.flush(); // Ensure it's not buffered
-    }
-
-    conf::print::print("Setting up Visualisation with {} render system...\n", configured->renderSystemName);
-    if (configured->windowConfig.monitor)
-    {
-        conf::print::print("Target Monitor: {}\n", *configured->windowConfig.monitor);
-    }
-    conf::print::print("Configured Window: '{}' ({}x{}) @ ({}, {})\n",
-                       configured->windowConfig.windowName,
-                       configured->windowConfig.width,
-                       configured->windowConfig.height,
-                       configured->windowConfig.startX,
-                       configured->windowConfig.startY);
-    std::cout.flush();
-
-    auto visualisation = vis::Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, configured->windowConfig);
-
-    if (!visualisation)
-    {
-        conf::print::print("Failed to initialize visualisation: {}\n", visualisation.error());
+        conf::print::print("Failed to initialize Metal render system: {}\n", renderSystem.error());
+        std::cout.flush();
         return 1;
     }
 
-    visualisation->run();
+    auto window = renderSystem->createWindow(config);
+    if (!window)
+    {
+        conf::print::print("Failed to create Metal render window: {}\n", window.error());
+        std::cout.flush();
+        return 1;
+    }
+
+    window->run();
+    return 0;
 }
+// LCOV_EXCL_STOP

@@ -1,14 +1,21 @@
-add_executable(RenderTriangle main.cpp)
+morpheus_add_executable(
+    NAME RenderTriangle
+    FOLDER "Examples/Gfx"
+)
+
+target_include_directories(RenderTriangle
+    PRIVATE
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+)
 
 target_link_libraries(RenderTriangle
     PRIVATE
         morpheus::application
         morpheus::gfx::platform
-        morpheus::gfx::gl4
+        morpheus::vis
 )
 
-set_target_properties(RenderTriangle
-    PROPERTIES
-         FOLDER Examples/Gfx
-         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+target_sources(RenderTriangle
+    PRIVATE
+        main.cpp
 )

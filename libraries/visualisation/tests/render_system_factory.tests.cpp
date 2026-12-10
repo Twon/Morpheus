@@ -60,6 +60,34 @@ TEST_CASE("Test RenderSystems mean the RenderSystems concept", "[morpheus.vis.re
         STATIC_REQUIRE(boost::hana::contains(apis, RenderSystemType<API::Vulkan>));
 #endif
     }
+
+    SECTION("Visit dispatches every compiled API and rejects unavailable APIs")
+    {
+        boost::hana::for_each(RenderSystemFactory::availableAPIs(),
+                              [](auto const& pair)
+                              {
+                                  auto const key = boost::hana::first(pair);
+                                  auto const expectedValue = boost::hana::second(pair);
+                                  using KeyType = typename decltype(key)::type;
+                                  using ExpectedRenderSystem = typename decltype(expectedValue)::type;
+
+                                  bool invoked = false;
+                                  bool const matched = RenderSystemFactory::visit(KeyType::value,
+                                                                                  [&](auto const rsType)
+                                                                                  {
+                                                                                      using VisitedRenderSystem = typename decltype(rsType)::type;
+                                                                                      invoked = true;
+                                                                                      REQUIRE(VisitedRenderSystem::getGraphicsApi() ==
+                                                                                              ExpectedRenderSystem::getGraphicsApi());
+                                                                                  });
+                                  REQUIRE(matched);
+                                  REQUIRE(invoked);
+                              });
+
+        bool invokedUnknown = false;
+        REQUIRE_FALSE(RenderSystemFactory::visit(static_cast<API>(999u), [&](auto const) { invokedUnknown = true; }));
+        REQUIRE_FALSE(invokedUnknown);
+    }
 }
 
 } // namespace morpheus::vis

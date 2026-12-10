@@ -106,6 +106,37 @@ public:
         return hana::erase_key(map, hana::type_c<NullRenderSystemAPI>);
     }
 
+    /// Dispatch a runtime graphics API value to a visitor receiving the compile-time RenderSystem type tag.
+    /// \tparam Visitor
+    ///     Callable invoked with `boost::hana::type_c<RenderSystem>` when \p api is available.
+    /// \param[in] api
+    ///     The graphics API to look up among the compiled render systems.
+    /// \param[in] visitor
+    ///     Visitor invoked if a matching render system is available.
+    /// \return True if a matching compiled render system was found and \p visitor was invoked, false otherwise.
+    template <typename Visitor>
+    static auto visit(API const api, Visitor&& visitor) -> bool
+    {
+        bool matched = false;
+        boost::hana::for_each(availableAPIs(),
+                              [&](auto const& pair)
+                              {
+                                  if (matched)
+                                  {
+                                      return;
+                                  }
+                                  auto const key = boost::hana::first(pair);
+                                  auto const value = boost::hana::second(pair);
+                                  using KeyType = typename decltype(key)::type;
+                                  if (KeyType::value == api)
+                                  {
+                                      matched = true;
+                                      visitor(value);
+                                  }
+                              });
+        return matched;
+    }
+
 private:
     // using APIMap = std::invoke_result_t<decltype(&RenderSystemFactory::availableAPIs)() >;
 

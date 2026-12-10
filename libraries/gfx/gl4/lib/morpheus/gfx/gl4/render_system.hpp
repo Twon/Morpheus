@@ -48,7 +48,14 @@ public:
     }
 
 private:
+    RenderSystem() = default;
 };
+
+template <class T>
+auto RenderSystem<T>::create() -> conf::exp::expected<RenderSystem<T>, std::string>
+{
+    return RenderSystem<T>{};
+}
 
 template <class T>
 constexpr auto RenderSystem<T>::getGraphicsApiDescription() noexcept -> std::string_view
