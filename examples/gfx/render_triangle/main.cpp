@@ -8,6 +8,9 @@
 #include <morpheus/vis/tui.hpp>
 #include <morpheus/vis/visualisation.hpp>
 
+#include <boost/hana/integral_constant.hpp>
+#include <boost/hana/length.hpp>
+
 #include <iostream>
 #include <optional>
 
@@ -60,45 +63,55 @@ int main(int argc, char* argv[])
                 return;
             }
 
-            visConfig.selectedApi = renderSystemFactory.getActiveAPI();
-
-            auto const configured = vis::Tui::run(visConfig);
-            if (!configured)
+            if constexpr (boost::hana::length(vis::RenderSystemFactory::availableAPIs()) == boost::hana::size_c<0>)
             {
-                conf::print::print("Visualisation configuration cancelled by user.\n");
-                exitCode = 0;
+                conf::print::print("No render systems are enabled in this build.\n");
+                std::cout.flush();
+                exitCode = 1;
                 return;
             }
-
-            for (auto const& monitor : gfx::enumerateMonitors())
+            else
             {
-                conf::print::print("Monitor: {}\n", monitor);
+                visConfig.selectedApi = renderSystemFactory.getActiveAPI();
+
+                auto const configured = vis::Tui::run(visConfig);
+                if (!configured)
+                {
+                    conf::print::print("Visualisation configuration cancelled by user.\n");
+                    exitCode = 0;
+                    return;
+                }
+
+                for (auto const& monitor : gfx::enumerateMonitors())
+                {
+                    conf::print::print("Monitor: {}\n", monitor);
+                    std::cout.flush();
+                }
+
+                conf::print::print("Setting up Visualisation with {} render system...\n", configured->renderSystemName);
+                if (configured->windowConfig.monitor)
+                {
+                    conf::print::print("Target Monitor: {}\n", *configured->windowConfig.monitor);
+                }
+                conf::print::print("Configured Window: '{}' ({}x{}) @ ({}, {})\n",
+                                   configured->windowConfig.windowName,
+                                   configured->windowConfig.width,
+                                   configured->windowConfig.height,
+                                   configured->windowConfig.startX,
+                                   configured->windowConfig.startY);
                 std::cout.flush();
-            }
 
-            conf::print::print("Setting up Visualisation with {} render system...\n", configured->renderSystemName);
-            if (configured->windowConfig.monitor)
-            {
-                conf::print::print("Target Monitor: {}\n", *configured->windowConfig.monitor);
-            }
-            conf::print::print("Configured Window: '{}' ({}x{}) @ ({}, {})\n",
-                               configured->windowConfig.windowName,
-                               configured->windowConfig.width,
-                               configured->windowConfig.height,
-                               configured->windowConfig.startX,
-                               configured->windowConfig.startY);
-            std::cout.flush();
-
-            bool const matched = vis::RenderSystemFactory::visit(configured->selectedApi,
-                                                                 [&](auto const renderSystemType)
-                                                                 {
-                                                                     using RenderSystem = typename decltype(renderSystemType)::type;
-                                                                     exitCode = runVisualisation<RenderSystem>(configured->windowConfig);
-                                                                 });
-            if (!matched)
-            {
-                conf::print::print("Selected render system '{}' is not available on this platform.\n", configured->renderSystemName);
-                exitCode = 1;
+                bool const matched = vis::RenderSystemFactory::visit(configured->selectedApi,
+                                                                     [&](auto const renderSystemType)
+                                                                     {
+                                                                         using RenderSystem = typename decltype(renderSystemType)::type;
+                                                                         exitCode = runVisualisation<RenderSystem>(configured->windowConfig);
+                                                                     });
+                if (!matched)
+                {
+                    conf::print::print("Selected render system '{}' is not available on this platform.\n", configured->renderSystemName);
+                    exitCode = 1;
+                }
             }
         });
 
