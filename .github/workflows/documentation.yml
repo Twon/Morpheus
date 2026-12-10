@@ -27,8 +27,8 @@ on:
 
 env:
   BUILD_TYPE: Debug
-  COMPILER_VERSION: 13
-  CPPSTD: "20"
+  COMPILER_VERSION: 15
+  CPPSTD: "23"
 
 jobs:
   documentation:
