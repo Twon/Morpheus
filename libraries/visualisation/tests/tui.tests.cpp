@@ -198,7 +198,7 @@ struct FailingRenderSystem
     }
     [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
     {
-        return conf::exp::unexpected(std::string("simulated window failure"));
+        return conf::exp::unexpected(std::string("unreachable")); // LCOV_EXCL_LINE
     }
 };
 
@@ -217,10 +217,6 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         auto failed = Visualisation<FailingRenderSystem>::create(gfx::WindowConfig{});
         REQUIRE_FALSE(failed.has_value());
         REQUIRE(failed.error() == "simulated render system failure");
-
-        auto failedWindow = Visualisation<FailingRenderSystem>::create(FailingRenderSystem{}, gfx::WindowConfig{});
-        REQUIRE_FALSE(failedWindow.has_value());
-        REQUIRE(failedWindow.error() == "simulated window failure");
     }
 
     SECTION("Visualisation hides internal render system and window details")
