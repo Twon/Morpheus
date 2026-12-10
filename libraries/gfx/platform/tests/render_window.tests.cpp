@@ -112,6 +112,67 @@ TEST_CASE_METHOD(LoggingFixture, "Test construction of a render window via a con
     REQUIRE(window.monitor() == targetMonitor);
 }
 
+TEST_CASE("Moving a RenderWindow resets the moved-from base geometry and state", "[morpheus.gfx.render_window.move]")
+{
+    WindowConfig config;
+    config.windowName = "Moved Window";
+    config.width = 640;
+    config.height = 480;
+    config.colourDepth = 32;
+    config.startX = 12;
+    config.startY = 34;
+    config.fullScreen = true;
+    config.monitor = Monitor{"Display 1", 0, 0, 1920, 1080, true};
+
+    RenderWindow source(config);
+    RenderWindow moved(std::move(source));
+
+    REQUIRE(moved.name() == "Moved Window");
+    REQUIRE(moved.width() == 640);
+    REQUIRE(moved.height() == 480);
+    REQUIRE(moved.colourDepth() == 32);
+    REQUIRE(moved.startX() == 12);
+    REQUIRE(moved.startY() == 34);
+    REQUIRE(moved.fullScreen() == true);
+    REQUIRE(moved.monitor() == config.monitor);
+
+    REQUIRE(source.width() == 0);
+    REQUIRE(source.height() == 0);
+    REQUIRE(source.colourDepth() == 0);
+    REQUIRE(source.startX() == 0);
+    REQUIRE(source.startY() == 0);
+    REQUIRE(source.refreshRate() == 0);
+    REQUIRE_FALSE(source.fullScreen());
+    REQUIRE_FALSE(source.monitor().has_value());
+
+    // Self-move-assignment preserves state
+    auto& selfRef = moved;
+    moved = std::move(selfRef);
+    REQUIRE(moved.width() == 640);
+    REQUIRE(moved.height() == 480);
+
+    // Move-assignment transfers state and resets the source
+    RenderWindow assigned;
+    assigned = std::move(moved);
+    REQUIRE(assigned.name() == "Moved Window");
+    REQUIRE(assigned.width() == 640);
+    REQUIRE(assigned.height() == 480);
+    REQUIRE(assigned.colourDepth() == 32);
+    REQUIRE(assigned.startX() == 12);
+    REQUIRE(assigned.startY() == 34);
+    REQUIRE(assigned.fullScreen() == true);
+    REQUIRE(assigned.monitor() == config.monitor);
+
+    REQUIRE(moved.width() == 0);
+    REQUIRE(moved.height() == 0);
+    REQUIRE(moved.colourDepth() == 0);
+    REQUIRE(moved.startX() == 0);
+    REQUIRE(moved.startY() == 0);
+    REQUIRE(moved.refreshRate() == 0);
+    REQUIRE_FALSE(moved.fullScreen());
+    REQUIRE_FALSE(moved.monitor().has_value());
+}
+
 TEST_CASE("Test resolveMonitor matches requested monitor or falls back to primary", "[morpheus.gfx.render_window.monitor]")
 {
     Monitor const primary{"Display 1", 0, 0, 2560, 1440, true};

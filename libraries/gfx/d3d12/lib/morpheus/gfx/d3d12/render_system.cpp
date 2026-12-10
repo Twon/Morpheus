@@ -18,11 +18,19 @@ namespace morpheus::gfx::d3d12
 namespace
 {
 
+/// Formats a failed HRESULT together with its system error description for diagnostics.
+/// \param[in] context
+///     Short description of the DirectX 12 / DXGI operation that failed.
+/// \param[in] hr
+///     The failing HRESULT error code.
+/// \return A human-readable error message containing the hex HRESULT and Win32 error string.
 [[nodiscard]] auto formatHResultError(std::string_view const context, HRESULT const hr) -> std::string
 {
     return conf::fmt::format("{}: HRESULT 0x{:08X} ({})", context, static_cast<std::uint32_t>(hr), gfx::win32::GetLastErrorString(static_cast<DWORD>(hr)));
 }
 
+/// Creates a DXGI 1.4 factory used for adapter enumeration, WARP fallback, and swap chain creation.
+/// \return An expected containing the newly created IDXGIFactory4, or a formatted error message on failure.
 [[nodiscard]] auto createDXGIFactory() -> conf::exp::expected<DXGIFactory4, std::string>
 {
     DXGIFactory4 factory;
@@ -34,6 +42,10 @@ namespace
     return factory;
 }
 
+/// Creates a DirectX 12 device on the specified adapter, attempting feature level 12.0 and falling back to 11.0.
+/// \param[in] adapter
+///     Target DXGI adapter, or nullptr to select the system default adapter.
+/// \return An expected containing the newly created ID3D12Device, or a formatted error message on failure.
 [[nodiscard]] auto createD3D12Device(IDXGIAdapter* const adapter) -> conf::exp::expected<D3D12Device, std::string>
 {
     D3D12Device device;
@@ -49,6 +61,10 @@ namespace
     return device;
 }
 
+/// Creates a normal-priority DirectX 12 direct command queue suitable for rendering and DXGI swap chain presentation.
+/// \param[in] device
+///     Active DirectX 12 device on which to create the command queue.
+/// \return An expected containing the newly created ID3D12CommandQueue, or a formatted error message on failure.
 [[nodiscard]] auto createDirectCommandQueue(ID3D12Device* const device) -> conf::exp::expected<D3D12CommandQueue, std::string>
 {
     D3D12_COMMAND_QUEUE_DESC const queueDesc{

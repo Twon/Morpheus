@@ -3,11 +3,10 @@
 #include <morpheus/gfx/platform/win32/error.hpp>
 #include <morpheus/gfx/platform/win32/render_window.hpp>
 
-#include <boost/numeric/conversion/cast.hpp>
-
 #include <libassert/assert.hpp>
 
 #include <wil/resource.h>
+#include <wil/win32_helpers.h>
 
 #include <algorithm>
 #include <limits>
@@ -16,6 +15,18 @@
 
 namespace morpheus::gfx::win32
 {
+
+namespace detail
+{
+
+void unregisterWindowClass(ATOM const classAtom) noexcept
+{
+    ::UnregisterClass(MAKEINTATOM(classAtom), wil::GetModuleInstanceHandle());
+}
+
+} // namespace detail
+
+LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
 namespace
 {
@@ -50,6 +61,8 @@ bool HandlePowerBroadCast(WPARAM wParam, LPARAM /*lParam*/)
 
     return true;
 }
+
+} // namespace
 
 LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
@@ -100,8 +113,10 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
     case WM_SIZE:
     {
-        DEBUG_ASSERT(thisWindow, "morpheus::gfx::win32::WndProc() - Failed to get active window - WM_SIZE");
-        thisWindow->resize();
+        if (thisWindow != nullptr)
+        {
+            thisWindow->resize();
+        }
     }
     break;
 
@@ -190,6 +205,16 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     }
     break;
 
+    case WM_NCDESTROY:
+    {
+        ::SetWindowLongPtr(hWnd, 0, 0);
+        if (thisWindow != nullptr)
+        {
+            thisWindow->onNativeWindowDestroyed(hWnd);
+        }
+    }
+    break;
+
     default:
         break;
     }
@@ -197,19 +222,10 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     return ::DefWindowProc(hWnd, message, wParam, lParam);
 }
 
-auto getModuleHandle() -> conf::exp::expected<HINSTANCE, std::string>
+namespace
 {
-    HINSTANCE hinst = nullptr;
-    static const TCHAR findAddressFrom = TCHAR();
-    auto const result = GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, &findAddressFrom, &hinst);
-    if (!result)
-    {
-        return conf::exp::unexpected(GetLastErrorString(GetLastError()));
-    }
-    return hinst;
-}
 
-auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::exp::expected<void, DWORD>
+auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::exp::expected<detail::UniqueWindowClass, DWORD>
 {
     ::WNDCLASS const wcex{.style = CS_OWNDC,
                           .lpfnWndProc = WndProc,
@@ -222,12 +238,13 @@ auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::
                           .lpszMenuName = nullptr,
                           .lpszClassName = windowName.c_str()};
 
-    // Register class  with the game application details
-    if (!::RegisterClass(&wcex))
+    // Register class with the game application details
+    ATOM const classAtom = ::RegisterClass(&wcex);
+    if (classAtom == 0)
     {
         return conf::exp::unexpected(GetLastError());
     }
-    return conf::exp::expected<void, DWORD>();
+    return detail::UniqueWindowClass{classAtom};
 }
 
 struct WindowPlacement
@@ -321,7 +338,9 @@ auto resolveWindowPlacement(RenderWindow::Config const& config) -> conf::exp::ex
 RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     : gfx::RenderWindow(std::move(rhs))
     , mHInstance(std::exchange(rhs.mHInstance, std::nullopt))
+    , mWindowClass(std::move(rhs.mWindowClass))
     , mWindow(std::move(rhs.mWindow))
+    , mResizeCallback(std::exchange(rhs.mResizeCallback, std::nullopt))
 {
     if (mWindow)
     {
@@ -335,7 +354,10 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
     {
         gfx::RenderWindow::operator=(std::move(rhs));
         mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
+        // Replace mWindow before mWindowClass so the old HWND is destroyed before its class is unregistered.
         mWindow = std::move(rhs.mWindow);
+        mWindowClass = std::move(rhs.mWindowClass);
+        mResizeCallback = std::exchange(rhs.mResizeCallback, std::nullopt);
         if (mWindow)
         {
             SetWindowLongPtr(mWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
@@ -344,37 +366,31 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
     return *this;
 }
 
-RenderWindow::~RenderWindow()
+void RenderWindow::onNativeWindowDestroyed(HWND const hWnd) noexcept
 {
-    if (mHInstance && !mWindowName.empty())
+    if (mWindow.get() == hWnd)
     {
-        ::UnregisterClass(mWindowName.c_str(), *mHInstance);
+        (void)mWindow.release();
     }
 }
 
 conf::exp::expected<RenderWindow, std::string> RenderWindow::create(Config const& config)
 {
-    RenderWindow thisWindow(config);
-    auto const getPlacementAndModuleHandle = [](WindowPlacement placement) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, std::string>
-    {
-        return getModuleHandle().and_then(
-            [placement = std::move(placement)](auto handle) mutable
-            {
-                return conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, std::string>{
-                    {std::move(placement), handle}
-                };
-            });
-    };
+    using RegisteredComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass>;
+    using CreatedComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass, HWND>;
 
-    auto const registerClassAndIgnoreDuplicates = [&config](auto&& pair) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, std::string>
+    HINSTANCE const hInstance = wil::GetModuleInstanceHandle();
+    RenderWindow thisWindow(config);
+
+    auto const registerClassAndIgnoreDuplicates = [&config, hInstance](WindowPlacement placement) -> conf::exp::expected<RegisteredComponents, std::string>
     {
-        auto [placement, hInstance] = std::move(pair);
-        auto const makeTuple = [&placement, hInstance]() -> std::tuple<WindowPlacement, HINSTANCE> { return std::tuple{placement, hInstance}; };
-        auto const ignoreAlreadyRegistered = [&placement, hInstance](DWORD error) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE>, DWORD>
+        auto const makeTuple = [&placement](detail::UniqueWindowClass classAtom) -> RegisteredComponents
+        { return RegisteredComponents{std::move(placement), std::move(classAtom)}; };
+        auto const ignoreAlreadyRegistered = [&placement](DWORD error) -> conf::exp::expected<RegisteredComponents, DWORD>
         {
             if (error == ERROR_CLASS_ALREADY_EXISTS)
             {
-                return std::tuple{placement, hInstance};
+                return RegisteredComponents{std::move(placement), detail::UniqueWindowClass{}};
             }
             return conf::exp::unexpected(error);
         };
@@ -383,24 +399,28 @@ conf::exp::expected<RenderWindow, std::string> RenderWindow::create(Config const
         return registerClass(hInstance, config.windowName).transform(makeTuple).or_else(ignoreAlreadyRegistered).transform_error(toString);
     };
 
-    auto const constructWindow = [&config, &thisWindow](auto&& pair) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE, HWND>, std::string>
+    auto const constructWindow = [&config, &thisWindow, hInstance](RegisteredComponents&& registered) -> conf::exp::expected<CreatedComponents, std::string>
     {
-        auto [placement, hInstance] = std::move(pair);
-        auto const makeTuple = [placement, hInstance](HWND window) -> conf::exp::expected<std::tuple<WindowPlacement, HINSTANCE, HWND>, std::string>
-        { return std::tuple{placement, hInstance, window}; };
-        return createWindow(config, thisWindow, placement, hInstance).and_then(makeTuple);
+        auto [placement, classAtom] = std::move(registered);
+        auto windowResult = createWindow(config, thisWindow, placement, hInstance);
+        if (!windowResult)
+        {
+            return conf::exp::unexpected(std::move(windowResult).error());
+        }
+        return CreatedComponents{std::move(placement), std::move(classAtom), windowResult.value()};
     };
 
-    auto components = resolveWindowPlacement(config).and_then(getPlacementAndModuleHandle).and_then(registerClassAndIgnoreDuplicates).and_then(constructWindow);
+    auto components = resolveWindowPlacement(config).and_then(registerClassAndIgnoreDuplicates).and_then(constructWindow);
 
     if (!components)
     {
         return conf::exp::unexpected(components.error());
     }
 
-    auto [placement, hInstance, hWnd] = std::move(components.value());
+    auto [placement, classAtom, hWnd] = std::move(components.value());
     thisWindow.mMonitor = std::move(placement.monitor);
     thisWindow.mHInstance = hInstance;
+    thisWindow.mWindowClass = std::move(classAtom);
     thisWindow.mWindow.reset(hWnd);
     return conf::exp::expected<RenderWindow, std::string>(std::move(thisWindow));
 }
@@ -459,8 +479,10 @@ void RenderWindow::show()
 
 void RenderWindow::resize()
 {
-    if (!visible())
+    if (!mWindow || ::IsIconic(mWindow.get()) != FALSE)
+    {
         return;
+    }
 
     RECT windowRect{};
     // Get the current starting X and Y positions of the window relative to its monitor
@@ -483,24 +505,44 @@ void RenderWindow::resize()
 
     // Get the width and height of the drawable area
     ::GetClientRect(mWindow.get(), &windowRect);
+    auto const newWidth = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.right - windowRect.left, 0, maxCoord));
+    auto const newHeight = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.bottom - windowRect.top, 0, maxCoord));
 
     // If the width and height have not changed then we have nothing to do
-    if ((width() == windowRect.right) && (height() == windowRect.bottom))
+    if ((width() == newWidth) && (height() == newHeight))
+    {
         return;
+    }
 
     // We need to save the new width and height
-    mWidth = boost::numeric_cast<std::uint16_t>(windowRect.right);
-    mHeight = boost::numeric_cast<std::uint16_t>(windowRect.bottom);
+    mWidth = newWidth;
+    mHeight = newHeight;
 
     debugPrint(conf::fmt::format("Window <{}> is at start <{}, {}> with dimensions <{}, {}>\n", mWindowName, mStartX, mStartY, mWidth, mHeight));
+
+    if (mResizeCallback.has_value())
+    {
+        (*mResizeCallback)();
+    }
 }
 
 // LCOV_EXCL_START
 void RenderWindow::run()
 {
-    ::MSG msg{};
-    while (::GetMessage(&msg, nullptr, 0, 0) > 0)
+    HWND const hWnd = mWindow.get();
+    if (hWnd == nullptr)
     {
+        return;
+    }
+
+    ::MSG msg{};
+    while (::IsWindow(hWnd) != FALSE)
+    {
+        BOOL const result = ::GetMessage(&msg, nullptr, 0, 0);
+        if (result <= 0)
+        {
+            break;
+        }
         ::TranslateMessage(&msg);
         ::DispatchMessage(&msg);
     }

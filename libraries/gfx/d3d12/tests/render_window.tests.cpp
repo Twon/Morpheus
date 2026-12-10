@@ -247,7 +247,42 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(window.currentBackBuffer()->GetDesc().Width == 480u);
     REQUIRE(window.currentBackBuffer()->GetDesc().Height == 270u);
 
-    // Show the window and resize the underlying Win32 HWND so win32::RenderWindow::resize() and the swap chain both update
+    // Holding an extra COM reference to a back buffer causes ResizeBuffers to fail; existing back buffers remain recoverable
+    {
+        ID3D12Resource* const pinnedRaw = window.backBuffer(0u);
+        REQUIRE(pinnedRaw != nullptr);
+        pinnedRaw->AddRef();
+        D3D12Resource pinnedRef{pinnedRaw};
+
+        auto failedResize = window.resizeSwapChain(400u, 250u);
+        REQUIRE_FALSE(failedResize.has_value());
+        REQUIRE(window.swapChainWidth() == 480u);
+        REQUIRE(window.swapChainHeight() == 270u);
+        REQUIRE(window.currentBackBuffer() != nullptr);
+    }
+    REQUIRE(window.resizeSwapChain(480u, 270u).has_value());
+    REQUIRE(window.currentBackBuffer() != nullptr);
+
+    // Resizing a hidden window via SetWindowPos dispatches WM_SIZE, updating both Win32 geometry and the DXGI swap chain automatically
+    RECT hiddenResizedClient{0, 0, 360, 220};
+    REQUIRE(::AdjustWindowRect(&hiddenResizedClient, WS_OVERLAPPEDWINDOW, FALSE) != 0);
+    REQUIRE(::SetWindowPos(originalHandle,
+                           nullptr,
+                           0,
+                           0,
+                           hiddenResizedClient.right - hiddenResizedClient.left,
+                           hiddenResizedClient.bottom - hiddenResizedClient.top,
+                           SWP_NOMOVE | SWP_NOZORDER) != 0);
+    REQUIRE_FALSE(window.visible());
+    REQUIRE(window.width() == 360u);
+    REQUIRE(window.height() == 220u);
+    REQUIRE(window.swapChainWidth() == 360u);
+    REQUIRE(window.swapChainHeight() == 220u);
+    REQUIRE(window.currentBackBuffer() != nullptr);
+    REQUIRE(window.currentBackBuffer()->GetDesc().Width == 360u);
+    REQUIRE(window.currentBackBuffer()->GetDesc().Height == 220u);
+
+    // Showing and resizing the window continues to synchronise both Win32 geometry and the swap chain
     window.show();
     REQUIRE(window.visible());
 
@@ -269,6 +304,8 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     // Move construction transfers ownership and leaves moved-from window in a safe empty state
     RenderWindow moved(std::move(window));
     REQUIRE(moved.getHandle() == originalHandle);
+    REQUIRE(moved.width() == 384u);
+    REQUIRE(moved.height() == 216u);
     REQUIRE(moved.swapChain() != nullptr);
     REQUIRE(moved.commandQueue() == renderSystem.commandQueue());
     REQUIRE(moved.bufferCount() == 2u);
@@ -276,6 +313,8 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(moved.swapChainHeight() == 216u);
 
     REQUIRE(window.getHandle() == nullptr);
+    REQUIRE(window.width() == 0u);
+    REQUIRE(window.height() == 0u);
     REQUIRE(window.swapChain() == nullptr);
     REQUIRE(window.commandQueue() == nullptr);
     REQUIRE(window.bufferCount() == 0u);
@@ -295,6 +334,18 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     window.resize();
     window.show();
     window.run();
+
+    // Resizing after move updates the moved RenderWindow's swap chain via the re-registered resize callback
+    RECT postMoveClient{0, 0, 416, 234};
+    REQUIRE(::AdjustWindowRect(&postMoveClient, WS_OVERLAPPEDWINDOW, FALSE) != 0);
+    REQUIRE(
+        ::SetWindowPos(
+            originalHandle, nullptr, 0, 0, postMoveClient.right - postMoveClient.left, postMoveClient.bottom - postMoveClient.top, SWP_NOMOVE | SWP_NOZORDER) !=
+        0);
+    REQUIRE(moved.width() == 416u);
+    REQUIRE(moved.height() == 234u);
+    REQUIRE(moved.swapChainWidth() == 416u);
+    REQUIRE(moved.swapChainHeight() == 234u);
 
     // Self-move-assignment preserves state
     auto& selfRef = moved;
@@ -323,6 +374,14 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(moved.swapChainWidth() == 256u);
     REQUIRE(moved.swapChainHeight() == 192u);
     REQUIRE(moved.present().has_value());
+
+    // Closing the window exits run() without posting a thread-wide WM_QUIT message
+    REQUIRE(::PostMessage(secondHandle, WM_CLOSE, 0, 0) != 0);
+    moved.run();
+    REQUIRE(::IsWindow(secondHandle) == 0);
+    REQUIRE(moved.getHandle() == nullptr);
+    ::MSG quitCheck{};
+    REQUIRE(::PeekMessage(&quitCheck, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE) == 0);
 }
 
 } // namespace morpheus::gfx::d3d12::test

@@ -162,6 +162,7 @@ public:
     [[nodiscard]] auto currentBackBuffer() const noexcept -> ID3D12Resource*;
 
 private:
+    /// Creates and attaches a DXGI flip-model swap chain, synchronization fence, and back buffers to \p window.
     [[nodiscard]] static auto attachSwapChain(IDXGIFactory4* factory,
                                               ID3D12Device* device,
                                               ID3D12CommandQueue* commandQueue,
@@ -183,7 +184,13 @@ private:
                           bool vsync,
                           bool allowTearing) noexcept;
 
+    /// Synchronises the DXGI swap chain buffer dimensions to match the underlying Win32 client area.
+    void syncSwapChainToWindow() noexcept;
+
+    /// No-throw GPU fence wait used during teardown, falling back to polling if event registration fails.
     void waitForGpuNoexcept() noexcept;
+
+    /// Drains pending GPU work, exits fullscreen if active, and releases all D3D12/DXGI resources in dependency order.
     void releaseResources() noexcept;
 
     // Declaration order guarantees reverse-order teardown:
