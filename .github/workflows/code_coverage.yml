@@ -48,11 +48,12 @@ jobs:
       - name: Install Lcov
         shell: bash
         run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libcapture-tiny-perl libdatetime-perl libdevel-stacktrace-perl libtimedate-perl
           wget https://github.com/linux-test-project/lcov/archive/refs/tags/v2.6.tar.gz
           tar -xvf v2.6.tar.gz
-          cd lcov-2.6 && sudo make install && cd ..
-          sudo perl -MCPAN -e 'install Capture::Tiny'
-          sudo apt-get install -y libdatetime-perl
+          sudo make -C lcov-2.6 install LCOV_NO_DOC=1 LCOV_NO_XS=1
+          sudo rm -rf lcov-2.6 v2.6.tar.gz
 
       - name: Install Virtual Display and Software GPU Drivers
         shell: bash
