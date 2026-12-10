@@ -256,8 +256,14 @@ function(enable_code_coverage)
 
     add_custom_command(
         OUTPUT ${LCOV_HTML_PATH}/index.html
-        COMMAND ${GENHTML_BIN} -o ${LCOV_HTML_PATH} ${LCOV_REPORT_PATH} --demangle-cpp
-        DEPENDS ${GEMHTML_BIN} ${LCOV_REPORT_PATH}
+        COMMAND
+            ${GENHTML_BIN}
+                -o ${LCOV_HTML_PATH}
+                ${LCOV_REPORT_PATH}
+                --demangle-cpp
+                --rc derive_function_end_line=0
+                --rc check_data_consistency=0
+        DEPENDS ${GENHTML_BIN} ${LCOV_REPORT_PATH}
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         COMMENT "Generating lcov html report"
     )
