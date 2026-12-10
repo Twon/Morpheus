@@ -72,14 +72,14 @@ TEST_CASE("Test RenderSystems mean the RenderSystems concept", "[morpheus.vis.re
                                   using ExpectedRenderSystem = typename decltype(expectedValue)::type;
 
                                   bool invoked = false;
-                                  bool const matched = RenderSystemFactory::visit(KeyType::value,
-                                                                                  [&](auto const rsType)
-                                                                                  {
-                                                                                      using VisitedRenderSystem = typename decltype(rsType)::type;
-                                                                                      invoked = true;
-                                                                                      REQUIRE(VisitedRenderSystem::getGraphicsApi() ==
-                                                                                              ExpectedRenderSystem::getGraphicsApi());
-                                                                                  });
+                                  bool const matched =
+                                      RenderSystemFactory::visit(KeyType::value,
+                                                                 [&](auto const rsType)
+                                                                 {
+                                                                     using VisitedRenderSystem = typename decltype(rsType)::type;
+                                                                     invoked = true;
+                                                                     REQUIRE(VisitedRenderSystem::getGraphicsApi() == ExpectedRenderSystem::getGraphicsApi());
+                                                                 });
                                   REQUIRE(matched);
                                   REQUIRE(invoked);
                               });
