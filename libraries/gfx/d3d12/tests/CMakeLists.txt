@@ -1,7 +1,6 @@
 morpheus_add_tests(
     NAME MorpheusGfxD3D12Tests
     FOLDER "Libraries/Gfx/D3D12"
-    LABELS GPU
 )
 
 target_link_libraries(MorpheusGfxD3D12Tests
@@ -14,5 +13,6 @@ target_sources(MorpheusGfxD3D12Tests
         adapter.tests.cpp
         concept_checks.tests.cpp
         render_system.tests.cpp
+        render_window.tests.cpp
         video_mode_list.tests.cpp
 )

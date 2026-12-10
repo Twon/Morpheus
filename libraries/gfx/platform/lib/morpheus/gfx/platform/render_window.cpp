@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace morpheus::gfx
@@ -145,6 +146,31 @@ RenderWindow::RenderWindow(Config const& config)
     , mFullScreen(config.fullScreen)
     , mMonitor(config.monitor)
 {}
+
+RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
+    : RenderTarget(std::move(rhs))
+    , mStartX(std::exchange(rhs.mStartX, std::uint16_t{0u}))
+    , mStartY(std::exchange(rhs.mStartY, std::uint16_t{0u}))
+    , mRefreshRate(std::exchange(rhs.mRefreshRate, std::uint16_t{0u}))
+    , mWindowName(std::move(rhs.mWindowName))
+    , mFullScreen(std::exchange(rhs.mFullScreen, false))
+    , mMonitor(std::exchange(rhs.mMonitor, std::nullopt))
+{}
+
+auto RenderWindow::operator=(RenderWindow&& rhs) noexcept -> RenderWindow&
+{
+    if (this != &rhs)
+    {
+        RenderTarget::operator=(std::move(rhs));
+        mStartX = std::exchange(rhs.mStartX, std::uint16_t{0u});
+        mStartY = std::exchange(rhs.mStartY, std::uint16_t{0u});
+        mRefreshRate = std::exchange(rhs.mRefreshRate, std::uint16_t{0u});
+        mWindowName = std::move(rhs.mWindowName);
+        mFullScreen = std::exchange(rhs.mFullScreen, false);
+        mMonitor = std::exchange(rhs.mMonitor, std::nullopt);
+    }
+    return *this;
+}
 
 //---------------------------------------------------------------------------------------------------------------------
 

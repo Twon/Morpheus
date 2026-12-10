@@ -22,6 +22,14 @@ public:
              The colour depth of the pixels of the render target.
      */
     explicit RenderTarget(std::uint16_t const width, std::uint16_t const height, std::uint16_t const colourDepth);
+
+    RenderTarget(RenderTarget const&) = default;
+    auto operator=(RenderTarget const&) -> RenderTarget& = default;
+
+    RenderTarget(RenderTarget&& rhs) noexcept;
+    auto operator=(RenderTarget&& rhs) noexcept -> RenderTarget&;
+
+    ~RenderTarget() = default;
     ///@}
 
     //! The width in pixels of the render target.

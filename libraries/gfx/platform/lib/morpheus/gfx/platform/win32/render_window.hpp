@@ -2,6 +2,7 @@
 
 #include <morpheus/core/base/prerequisites.hpp>
 #include <morpheus/core/conformance/expected.hpp>
+#include <morpheus/core/functional/function_ref.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
 #include <wil/resource.h>
@@ -11,6 +12,16 @@
 
 namespace morpheus::gfx::win32
 {
+
+namespace detail
+{
+
+/// Unregisters a Win32 window class atom owned by the current module.
+void unregisterWindowClass(ATOM classAtom) noexcept;
+
+using UniqueWindowClass = wil::unique_any<ATOM, decltype(&unregisterWindowClass), unregisterWindowClass, wil::details::pointer_access_all, ATOM, ATOM, 0, ATOM>;
+
+} // namespace detail
 
 /// \class RenderWindow
 ///     A specialisation of the render window for the Windows platform based on the Win32 API.
@@ -24,6 +35,7 @@ class RenderWindow : protected gfx::RenderWindow
 public:
     using WindowHandle = HWND;
     using Config = gfx::RenderWindow::Config;
+    using ResizeCallback = conf::fr::function_ref<void()>;
 
     explicit RenderWindow() = default;
 
@@ -33,7 +45,7 @@ public:
     explicit RenderWindow(RenderWindow&&) noexcept;
     RenderWindow& operator=(RenderWindow&&) noexcept;
 
-    ~RenderWindow();
+    ~RenderWindow() = default;
 
     /// Creates a render window or returns an error if creation failed.
     /// \param[in] config
@@ -103,15 +115,24 @@ public:
     /// Access the initiating Win32 module instance handle.
     [[nodiscard]] auto getInstance() const noexcept -> HINSTANCE { return mHInstance.value_or(nullptr); }
 
+    /// Registers an optional non-owning callback invoked after client dimensions change during resize().
+    void setResizeCallback(std::optional<ResizeCallback> callback) noexcept { mResizeCallback = callback; }
+
 private:
     explicit RenderWindow(Config const& config)
         : gfx::RenderWindow(config)
     {}
 
+    void onNativeWindowDestroyed(HWND hWnd) noexcept;
+
     friend LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
-    std::optional<HINSTANCE> mHInstance; /// HInstance of initiating module.
-    wil::unique_hwnd mWindow;            /// OS window handle.
+    // Declaration order guarantees reverse-order teardown:
+    // mResizeCallback -> mWindow (DestroyWindow) -> mWindowClass (UnregisterClass) -> mHInstance.
+    std::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
+    detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
+    wil::unique_hwnd mWindow;                      ///< OS window handle.
+    std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };
 
 } // namespace morpheus::gfx::win32

@@ -85,6 +85,14 @@ public:
     /// \param[in] config
     ///     The configuration the Window.
     explicit RenderWindow(Config const& config = Config{});
+
+    RenderWindow(RenderWindow const&) = default;
+    auto operator=(RenderWindow const&) -> RenderWindow& = default;
+
+    RenderWindow(RenderWindow&& rhs) noexcept;
+    auto operator=(RenderWindow&& rhs) noexcept -> RenderWindow&;
+
+    ~RenderWindow() = default;
     ///@}
 
     [[nodiscard]] auto name() const noexcept -> auto const& { return mWindowName; }
