@@ -1,0 +1,23 @@
+# LeakSanitizer suppressions for Linux ASan/LSan test runs.
+#
+# Suppresses known one-time allocations and intentional process-lifetime caches inside third-party
+# Linux graphics, software-rendering (Mesa Lavapipe/llvmpipe), X11, and dynamic loader libraries.
+# These libraries intentionally retain global state (e.g. Vulkan ICD/loader tables, LLVM JIT/target
+# singletons, X11/XCB caches, and dlopen metadata) until process exit, which otherwise trigger
+# false-positive LeakSanitizer failures without masking leaks in Morpheus code.
+
+# Vulkan loader and Lavapipe ICD global state
+leak:libvulkan
+# LLVM JIT/compiler caches used by Mesa Lavapipe and llvmpipe
+leak:libLLVM
+# X11 / XCB client connection and extension caches
+leak:libX11
+leak:libxcb
+# Mesa OpenGL / Gallium software rasteriser global state
+leak:libGL
+leak:libgallium
+leak:libmesa
+# Dynamic loader metadata retained for Vulkan/Mesa ICD shared libraries loaded via dlopen
+leak:libdl
+# One-time Mesa Lavapipe ICD pthread_once allocations whose shared library is unloaded via dlclose when vk::raii::Context exits
+leak:vk::raii::Instance::enumeratePhysicalDevices

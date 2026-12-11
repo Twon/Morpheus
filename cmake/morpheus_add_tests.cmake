@@ -79,10 +79,41 @@ function(morpheus_add_tests)
              morpheus::core::testing
     )
 
-    configure_file(${PROJECT_SOURCE_DIR}/libraries/core/testing/morpheus/catch2/main.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/main.cpp @ONLY)
+    if (LINUX)
+        set(_morpheus_lsan_supp_file "${PROJECT_SOURCE_DIR}/cmake/sanitizers/lsan.supp")
+        set(_morpheus_tsan_supp_file "${PROJECT_SOURCE_DIR}/cmake/sanitizers/tsan.supp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${_morpheus_lsan_supp_file}"
+            "${_morpheus_tsan_supp_file}"
+        )
+        file(READ "${_morpheus_lsan_supp_file}" MORPHEUS_LSAN_SUPPRESSIONS)
+        file(READ "${_morpheus_tsan_supp_file}" MORPHEUS_TSAN_SUPPRESSIONS)
+    else()
+        set(MORPHEUS_LSAN_SUPPRESSIONS "")
+        set(MORPHEUS_TSAN_SUPPRESSIONS "")
+    endif()
+
+    if (ENABLE_ADDRESS_SANITIZER)
+        set(MORPHEUS_ENABLE_ASAN 1)
+    else()
+        set(MORPHEUS_ENABLE_ASAN 0)
+    endif()
+    if (ENABLE_THREAD_SANITIZER)
+        set(MORPHEUS_ENABLE_TSAN 1)
+    else()
+        set(MORPHEUS_ENABLE_TSAN 0)
+    endif()
+    if (ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER)
+        set(MORPHEUS_ENABLE_UBSAN 1)
+    else()
+        set(MORPHEUS_ENABLE_UBSAN 0)
+    endif()
+
+    set(_morpheus_test_main "${CMAKE_CURRENT_BINARY_DIR}/${MORPHEUS_NAME}_main.cpp")
+    configure_file(${PROJECT_SOURCE_DIR}/libraries/core/testing/morpheus/catch2/main.cpp.in "${_morpheus_test_main}" @ONLY)
     target_sources(${MORPHEUS_NAME}
         PRIVATE
-            ${CMAKE_CURRENT_BINARY_DIR}/main.cpp
+            "${_morpheus_test_main}"
     )
 
     add_test(
