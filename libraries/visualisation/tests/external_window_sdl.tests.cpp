@@ -133,13 +133,13 @@ CATCH_REGISTER_LISTENER(SdlTestSessionListener)
     {
         return {}; // LCOV_EXCL_LINE
     }
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
+    #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
     return static_cast<gfx::os::RenderWindow::WindowHandle>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
-#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+    #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
     return static_cast<gfx::os::RenderWindow::WindowHandle>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
-#else
+    #else
     return {};
-#endif
+    #endif
 }
 #endif
 

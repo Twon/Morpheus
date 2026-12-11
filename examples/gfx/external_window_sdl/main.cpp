@@ -68,19 +68,15 @@ struct ExampleOptions
     }
 
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-    return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(
-        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-    return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(
-        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
+    return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-    if (auto* const x11Display = static_cast<_XDisplay*>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr));
-        x11Display != nullptr)
+    if (auto* const x11Display = static_cast<_XDisplay*>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)); x11Display != nullptr)
     {
         ::XSync(x11Display, 0);
     }
-    return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(
-        SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
+    return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
 #else
     return {};
 #endif
