@@ -74,7 +74,7 @@ auto isEventForWindow(::Display* /*display*/, ::XEvent* const candidate, XPointe
         int rootX = attrs.x;
         int rootY = attrs.y;
         ::Window child = None;
-        XTranslateCoordinates(display, window, rootWindow, 0, 0, &rootX, &rootY, &child);
+        XTranslateCoordinates(display, window, rootWindow, -attrs.border_width, -attrs.border_width, &rootX, &rootY, &child);
 
         for (auto const& monitor : monitors)
         {
@@ -340,7 +340,7 @@ void RenderWindow::resize()
         int rootX = attrs.x;
         int rootY = attrs.y;
         ::Window child = None;
-        if (XTranslateCoordinates(mDisplay, mWindowHandle, rootWindow, 0, 0, &rootX, &rootY, &child) != 0)
+        if (XTranslateCoordinates(mDisplay, mWindowHandle, rootWindow, -attrs.border_width, -attrs.border_width, &rootX, &rootY, &child) != 0)
         {
             startX = rootX - static_cast<int>(monitor()->startX());
             startY = rootY - static_cast<int>(monitor()->startY());

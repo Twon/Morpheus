@@ -393,7 +393,7 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
 {
     if (!WxTestRuntime::ensureInitialized())
     {
-        return; // LCOV_EXCL_LINE
+        SKIP("wxWidgets runtime could not be initialised"); // LCOV_EXCL_LINE
     }
 
     WxHostWindow host("Morpheus wxWidgets Host", 320, 200);
@@ -481,7 +481,7 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
 
     if (!WxTestRuntime::ensureInitialized())
     {
-        return; // LCOV_EXCL_LINE
+        SKIP("wxWidgets runtime could not be initialised"); // LCOV_EXCL_LINE
     }
 
     constexpr bool canConstructRenderSystem =
@@ -492,7 +492,7 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
         auto renderSystem = tryCreateRenderSystem<RenderSystem>();
         if (!renderSystem.has_value())
         {
-            return; // LCOV_EXCL_LINE
+            SKIP("No usable graphics adapter available for " << RenderSystem::getGraphicsApi()); // LCOV_EXCL_LINE
         }
 
         WxHostWindow host(std::string{"Morpheus wxWidgets "} + std::string{RenderSystem::getGraphicsApi()} + " Host", 320, 200);

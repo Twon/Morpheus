@@ -199,8 +199,12 @@ struct StubRenderSystem
     {
         return conf::exp::expected<Window, std::string>(Window{});
     }
-    [[nodiscard]] static auto createWindow(Window::WindowHandle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    [[nodiscard]] static auto createWindow(Window::WindowHandle const handle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
     {
+        if (handle == nullptr)
+        {
+            return conf::exp::unexpected(std::string("simulated null external handle failure"));
+        }
         return conf::exp::expected<Window, std::string>(Window{});
     }
 };
@@ -237,6 +241,18 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         auto succeeded = Visualisation<StubRenderSystem>::create(gfx::WindowConfig{});
         REQUIRE(succeeded.has_value());
         succeeded->run();
+
+        // Empty-brace second argument must select the WindowConfig overload, not the external-handle overload.
+        auto defaultConfigVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, {});
+        REQUIRE(defaultConfigVis.has_value());
+
+        int dummyNativeWindow = 0;
+        auto externalVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, static_cast<StubRenderSystem::Window::WindowHandle>(&dummyNativeWindow));
+        REQUIRE(externalVis.has_value());
+
+        auto nullExternalVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, StubRenderSystem::Window::WindowHandle{nullptr});
+        REQUIRE_FALSE(nullExternalVis.has_value());
+        REQUIRE(nullExternalVis.error() == "simulated null external handle failure");
 
         STATIC_REQUIRE(gfx::concepts::RenderSystem<FailingRenderSystem>);
         auto failed = Visualisation<FailingRenderSystem>::create(gfx::WindowConfig{});

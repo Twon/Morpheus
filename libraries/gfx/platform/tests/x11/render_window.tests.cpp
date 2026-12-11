@@ -139,6 +139,8 @@ TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morph
         REQUIRE(wrapped.getDisplay() != owner.getDisplay());
         REQUIRE(wrapped.getHandle() == owner.getHandle());
         REQUIRE(wrapped.name() == ownerConfig.windowName);
+        REQUIRE(wrapped.startX() == owner.startX());
+        REQUIRE(wrapped.startY() == owner.startY());
         REQUIRE(wrapped.width() == ownerConfig.width);
         REQUIRE(wrapped.height() == ownerConfig.height);
         REQUIRE(wrapped.drawableWidth() == ownerConfig.width);
@@ -155,6 +157,8 @@ TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morph
         XResizeWindow(owner.getDisplay(), owner.getHandle(), 360u, 220u);
         XSync(owner.getDisplay(), False);
         movedWrapped.resize();
+        REQUIRE(movedWrapped.startX() == owner.startX());
+        REQUIRE(movedWrapped.startY() == owner.startY());
         REQUIRE(movedWrapped.width() == 360u);
         REQUIRE(movedWrapped.height() == 220u);
     }

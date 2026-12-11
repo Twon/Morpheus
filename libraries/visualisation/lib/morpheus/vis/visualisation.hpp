@@ -6,6 +6,7 @@
 #include <morpheus/vis/render_system_factory.hpp>
 #include <morpheus/vis/tui.hpp>
 
+#include <concepts>
 #include <string>
 #include <utility>
 
@@ -55,7 +56,8 @@ public:
     /// \param[in] config
     ///     Optional configuration parameters supplying defaults such as colour depth.
     /// \return An expected containing the created Visualisation or an error message.
-    [[nodiscard]] static auto create(R&& renderSystem, WindowHandle externalWindowHandle, gfx::WindowConfig const& config = {})
+    template <std::same_as<typename R::Window::WindowHandle> Handle>
+    [[nodiscard]] static auto create(R&& renderSystem, Handle externalWindowHandle, gfx::WindowConfig const& config = {})
         -> conf::exp::expected<Visualisation, std::string>;
 
     /// Register program options for command-line parsing.
@@ -106,7 +108,8 @@ requires requires { R::create(); }
 }
 
 template <gfx::concepts::RenderSystem R>
-auto Visualisation<R>::create(R&& renderSystem, WindowHandle const externalWindowHandle, gfx::WindowConfig const& config)
+template <std::same_as<typename R::Window::WindowHandle> Handle>
+auto Visualisation<R>::create(R&& renderSystem, Handle const externalWindowHandle, gfx::WindowConfig const& config)
     -> conf::exp::expected<Visualisation<R>, std::string>
 {
     auto window = renderSystem.createWindow(externalWindowHandle, config);
