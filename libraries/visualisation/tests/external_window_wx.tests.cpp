@@ -306,6 +306,19 @@ template <gfx::concepts::RenderSystem RS>
 {
     if constexpr (std::default_initializable<RS>)
     {
+        if constexpr (requires { RS::enumerateAdapters(); })
+        {
+            bool hasAdapter = false;
+            for ([[maybe_unused]] auto const& adapter : RS::enumerateAdapters())
+            {
+                hasAdapter = true;
+                break;
+            }
+            if (!hasAdapter)
+            {
+                return std::nullopt; // LCOV_EXCL_LINE
+            }
+        }
         return RS{};
     }
     else if constexpr (requires { RS::enumerateAdapters(); } && requires(typename RS::Adapter const& adapter) { RS::create(adapter); })

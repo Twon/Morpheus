@@ -278,11 +278,19 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         metalConfig.visible = false;
         metalConfig.fullScreen = false;
 
-        auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
-        REQUIRE(metalVis.has_value());
+        if (!gfx::metal::RenderSystem::enumerateAdapters().empty())
+        {
+            auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
+            REQUIRE(metalVis.has_value());
 
-        auto metalDefaultVis = Visualisation<gfx::metal::RenderSystem>::create(metalConfig);
-        REQUIRE(metalDefaultVis.has_value());
+            auto metalDefaultVis = Visualisation<gfx::metal::RenderSystem>::create(metalConfig);
+            REQUIRE(metalDefaultVis.has_value());
+        }
+        else
+        {
+            auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
+            REQUIRE_FALSE(metalVis.has_value());
+        }
 
         gfx::WindowConfig badMonitorConfig = metalConfig;
         badMonitorConfig.monitor = gfx::Monitor{"NonExistentVisualisationDisplay", 0, 0, 800, 600, false};

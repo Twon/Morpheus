@@ -28,6 +28,15 @@ TEST_CASE("Metal RenderSystem creates an encapsulated RenderWindow backed by the
     config.visible = false;
     config.fullScreen = false;
 
+    REQUIRE_FALSE(renderSystem.attachWindow(static_cast<RenderWindow::WindowHandle>(nullptr)));
+    REQUIRE_FALSE(RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(nullptr)));
+
+    if (RenderSystem::enumerateAdapters().empty())
+    {
+        REQUIRE_FALSE(renderSystem.createWindow(config));
+        SKIP("No Metal device available"); // LCOV_EXCL_LINE
+    }
+
     auto windowResult = renderSystem.createWindow(config);
     REQUIRE(windowResult);
 
@@ -54,8 +63,6 @@ TEST_CASE("Metal RenderSystem creates an encapsulated RenderWindow backed by the
     badMonitorConfig.monitor = Monitor{"MissingMetalDisplay", 0, 0, 800, 600, false};
     REQUIRE_FALSE(renderSystem.createWindow(badMonitorConfig));
     REQUIRE(renderSystem.createWindow({}).has_value());
-    REQUIRE_FALSE(renderSystem.attachWindow(static_cast<RenderWindow::WindowHandle>(nullptr)));
-    REQUIRE_FALSE(RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(nullptr)));
 }
 
 } // namespace morpheus::gfx::metal
