@@ -162,6 +162,20 @@ jobs:
               lib: "libc++",
             }
           - {
+              name: "Ubuntu Clang-23 + libc++",
+              os: ubuntu-24.04, # Avoid ubuntu-latest because the image 20261116.202.1 added on 2026 Nov 19 causes failures.
+              compiler:
+                {
+                  type: CLANG,
+                  version: 23,
+                  conan: "clang",
+                  cc: "clang-23",
+                  cxx: "clang++-23",
+                  std: 26
+                },
+              lib: "libc++",
+            }
+          - {
               name: "Visual Studio 2019",
               os: windows-latest,
               compiler: { type: VISUAL, version: 16, conan: "msvc", cc: "cl", cxx: "cl", std: 23 },
