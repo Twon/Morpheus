@@ -7,6 +7,51 @@
 
 #include <string>
 
+#if defined(__has_feature)
+#    define MORPHEUS_HAS_FEATURE(x) __has_feature(x)
+#else
+#    define MORPHEUS_HAS_FEATURE(x) 0
+#endif
+
+#if defined(__linux__) && (@MORPHEUS_ENABLE_ASAN@ || defined(__SANITIZE_ADDRESS__) || MORPHEUS_HAS_FEATURE(address_sanitizer))
+extern "C"
+{
+    [[gnu::visibility("default"), gnu::used]] char const* __lsan_default_suppressions();
+    [[gnu::visibility("default"), gnu::used]] char const* __lsan_default_suppressions()
+    {
+        return R"MORPHEUS_SUPP(
+@MORPHEUS_LSAN_SUPPRESSIONS@
+)MORPHEUS_SUPP";
+    }
+}
+#endif
+
+#if defined(__linux__) && (@MORPHEUS_ENABLE_TSAN@ || defined(__SANITIZE_THREAD__) || MORPHEUS_HAS_FEATURE(thread_sanitizer))
+extern "C"
+{
+    [[gnu::visibility("default"), gnu::used]] char const* __tsan_default_suppressions();
+    [[gnu::visibility("default"), gnu::used]] char const* __tsan_default_suppressions()
+    {
+        return R"MORPHEUS_SUPP(
+@MORPHEUS_TSAN_SUPPRESSIONS@
+)MORPHEUS_SUPP";
+    }
+}
+#endif
+
+#if !defined(_MSC_VER) && (@MORPHEUS_ENABLE_UBSAN@ || MORPHEUS_HAS_FEATURE(undefined_behavior_sanitizer))
+extern "C"
+{
+    [[gnu::visibility("default"), gnu::used]] char const* __ubsan_default_options();
+    [[gnu::visibility("default"), gnu::used]] char const* __ubsan_default_options()
+    {
+        return "print_stacktrace=1:halt_on_error=1";
+    }
+}
+#endif
+
+#undef MORPHEUS_HAS_FEATURE
+
 int main(int argc, char** argv)
 {
 #if __has_include(<gmock/gmock.h>)

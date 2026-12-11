@@ -1,0 +1,5 @@
+# ThreadSanitizer suppressions for Linux TSan test runs.
+#
+# Add third-party ThreadSanitizer suppression rules here (e.g. race:<pattern> or
+# called_from_lib:<library>). These are embedded into test executables via
+# __tsan_default_suppressions() so both CTest and standalone runs pick them up automatically.

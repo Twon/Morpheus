@@ -78,16 +78,12 @@ jobs:
           - {
               name: "ASan + UBSan",
               cmake_flags: "-DENABLE_ADDRESS_SANITIZER=ON -DENABLE_UNDEFINED_BEHAVIOUR_SANITIZER=ON",
-              lsan: true,
-              tsan: false,
-              ubsan: true
+              tsan: false
             }
           - {
               name: "TSan",
               cmake_flags: "-DENABLE_THREAD_SANITIZER=ON",
-              lsan: false,
-              tsan: true,
-              ubsan: false
+              tsan: true
             }
         include:
           - settings:
@@ -97,9 +93,7 @@ jobs:
             sanitizer:
               name: "ASan"
               cmake_flags: "-DENABLE_ADDRESS_SANITIZER=ON -DCMAKE_MSVC_RUNTIME_CHECKS= -DCMAKE_EXE_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO -DCMAKE_SHARED_LINKER_FLAGS_DEBUG=/INCREMENTAL:NO"
-              lsan: false
               tsan: false
-              ubsan: false
     steps:
       - uses: actions/checkout@v6.0.2
 
@@ -202,34 +196,8 @@ jobs:
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
           fi
-          if [ "${{ matrix.sanitizer.lsan }}" = "true" ]; then
-            # Suppress known one-time allocations and intentional process-lifetime caches inside third-party
-            # Linux graphics, software-rendering (Mesa Lavapipe/llvmpipe), X11, and dynamic loader libraries.
-            # These libraries intentionally retain global state (e.g. Vulkan ICD/loader tables, LLVM JIT/target
-            # singletons, X11/XCB caches, and dlopen metadata) until process exit, which otherwise trigger
-            # false-positive LeakSanitizer failures in ASan-instrumented test runs without masking Morpheus leaks.
-            cat << 'EOF' > /tmp/lsan_gfx.supp
-          # Vulkan loader and Lavapipe ICD global state
-          leak:libvulkan
-          # LLVM JIT/compiler caches used by Mesa Lavapipe and llvmpipe
-          leak:libLLVM
-          # X11 / XCB client connection and extension caches
-          leak:libX11
-          leak:libxcb
-          # Mesa OpenGL / Gallium software rasteriser global state
-          leak:libGL
-          leak:libgallium
-          leak:libmesa
-          # Dynamic loader metadata retained for Vulkan/Mesa ICD shared libraries loaded via dlopen
-          leak:libdl
-          # One-time Mesa Lavapipe ICD pthread_once allocations whose shared library is dlclose'd when vk::raii::Context exits
-          leak:vk::raii::Instance::enumeratePhysicalDevices
-          EOF
-            export LSAN_OPTIONS="suppressions=/tmp/lsan_gfx.supp"
-          fi
-          if [ "${{ matrix.sanitizer.ubsan }}" = "true" ]; then
-            export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
-          fi
+          # LSan/TSan suppressions and UBSan default options are embedded into each test executable
+          # from cmake/sanitizers/*.supp via libraries/core/testing/morpheus/catch2/main.cpp.in.
           # Pass -noreset so Xvfb does not reset the X server whenever the last client disconnects
           # between short-lived CTest processes, which otherwise causes intermittent XOpenDisplay failures.
           xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
@@ -240,9 +208,6 @@ jobs:
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
-          fi
-          if [ "${{ matrix.sanitizer.ubsan }}" = "true" ]; then
-            export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
           fi
           ctest --preset ${{ env.CONAN_BUILD_PRESET }} -LE GPU --output-on-failure
 
