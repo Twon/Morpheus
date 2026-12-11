@@ -1,17 +1,17 @@
 morpheus_add_target(
     TYPE executable
-    NAME ExternalWindowWx
+    NAME ExternalWindowSDL
     FOLDER "Examples/Gfx"
     NO_INSTALL
 )
 
-target_sources(ExternalWindowWx
+target_sources(ExternalWindowSDL
     PRIVATE
         main.cpp
 )
 
-target_link_libraries(ExternalWindowWx
+target_link_libraries(ExternalWindowSDL
     PRIVATE
         morpheus::vis
-        wxWidgets::wxWidgets
+        SDL3::SDL3
 )

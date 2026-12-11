@@ -109,7 +109,7 @@ auto RenderWindow::attachContext(gfx::x11::RenderWindow&& window,
     auto contextResult = Context::create(window.getDisplay(), window.getHandle(), fbAttributes, contextAttributes, shareContext);
     if (!contextResult && allowRelaxedFallback)
     {
-        // External X11 windows (e.g. GTK/wxWidgets) may use a visual whose GLX FBConfig does not match
+        // External X11 windows (e.g. SDL/GTK/Qt) may use a visual whose GLX FBConfig does not match
         // default depth/stencil/double-buffer requirements; retry with minimal window-capable RGBA attributes
         // while still matching the window's exact X11 VisualID.
         static constexpr std::array<Context::PixelFormatAttribute, 7> kRelaxedExternalFBAttributes{

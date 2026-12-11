@@ -152,7 +152,7 @@ class Morpheus(ConanFile):
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
             self.test_requires("catch2/3.16.0")
             self.test_requires("gtest/1.18.0")
-            self.test_requires("wxwidgets/3.2.12")
+            self.test_requires("sdl/3.4.16")
 
         if get_cmake_version() < Version("4.4.2"):
             self.tool_requires("cmake/4.4.2")
@@ -232,32 +232,25 @@ class Morpheus(ConanFile):
         self.options["boost"].without_cobalt = True
 
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
-            self.options["wxwidgets"].aui = False
-            self.options["wxwidgets"].debugreport = False
-            self.options["wxwidgets"].fs_inet = False
-            self.options["wxwidgets"].help = False
-            self.options["wxwidgets"].html = False
-            self.options["wxwidgets"].html_help = False
-            self.options["wxwidgets"].mediactrl = False
-            self.options["wxwidgets"].opengl = False
-            self.options["wxwidgets"].propgrid = False
-            self.options["wxwidgets"].protocol = False
-            self.options["wxwidgets"].ribbon = False
-            self.options["wxwidgets"].richtext = False
-            self.options["wxwidgets"].sockets = False
-            self.options["wxwidgets"].stc = False
-            self.options["wxwidgets"].url = False
-            self.options["wxwidgets"].webview = False
-            self.options["wxwidgets"].xml = False
-            self.options["wxwidgets"].xrc = False
-            # Disable wxWebRequest alongside sockets so wxnet (and webrequest_curl.cpp, which calls wxCloseSocket) is skipped.
-            self.options["wxwidgets"].custom_disables = "wxUSE_WEBREQUEST"
-            if self.settings.os in ["Linux", "Macos"]:
-                self.options["wxwidgets"].secretstore = False
+            self.options["sdl"].audio = False
+            self.options["sdl"].camera = False
+            self.options["sdl"].dialog = False
+            self.options["sdl"].gpu = False
+            self.options["sdl"].haptic = False
+            self.options["sdl"].hidapi = False
+            self.options["sdl"].joystick = False
+            self.options["sdl"].opengl = False
+            self.options["sdl"].opengles = False
+            self.options["sdl"].power = False
+            self.options["sdl"].render = False
+            self.options["sdl"].sensor = False
+            self.options["sdl"].tray = False
+            self.options["sdl"].vulkan = False
             if self.settings.os == "Linux":
-                # GTK3 renders via PangoCairo (not legacy Xft) and Morpheus Linux windowing targets X11.
-                self.options["pango"].with_xft = False
-                self.options["xkbcommon"].with_wayland = False
+                # Morpheus Linux windowing targets X11; disable Wayland/DBus/udev to avoid extra system/Conan dependencies.
+                self.options["sdl"].dbus = False
+                self.options["sdl"].libudev = False
+                self.options["sdl"].wayland = False
 
         if self.settings.compiler.get_safe("cppstd"):
             check_min_cppstd(self, self._minimum_cpp_standard)

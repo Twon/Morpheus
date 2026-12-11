@@ -14,7 +14,7 @@ target_link_libraries(MorpheusVisualisationTests
         morpheus::vis
 )
 
-find_package(wxWidgets CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED)
 
 morpheus_add_tests(
     NAME MorpheusExternalWindowTests
@@ -23,11 +23,11 @@ morpheus_add_tests(
 
 target_sources(MorpheusExternalWindowTests
     PRIVATE
-        external_window_wx.tests.cpp
+        external_window_sdl.tests.cpp
 )
 
 target_link_libraries(MorpheusExternalWindowTests
     PRIVATE
         morpheus::vis
-        wxWidgets::wxWidgets
+        SDL3::SDL3
 )

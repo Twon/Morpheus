@@ -10,15 +10,11 @@
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
 #include <catch2/reporters/catch_reporter_registrars.hpp>
 
-#include <wx/app.h>
-#include <wx/frame.h>
-#include <wx/init.h>
-#include <wx/panel.h>
+#include <SDL3/SDL.h>
 
 #include <concepts>
 #include <cstdint>
 #include <cstdlib>
-#include <memory>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -26,22 +22,8 @@
 
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
 extern "C" {
-struct _GtkWidget;
-struct _GdkWindow;
-struct _GdkDisplay;
-struct _GdkScreen;
-struct _GdkVisual;
-
-auto gtk_widget_get_realized(_GtkWidget* widget) -> int;
-auto gtk_widget_get_screen(_GtkWidget* widget) -> _GdkScreen*;
-auto gdk_screen_get_system_visual(_GdkScreen* screen) -> _GdkVisual*;
-void gtk_widget_set_visual(_GtkWidget* widget, _GdkVisual* visual);
-void gtk_widget_realize(_GtkWidget* widget);
-auto gtk_widget_get_window(_GtkWidget* widget) -> _GdkWindow*;
-void gdk_window_resize(_GdkWindow* window, int width, int height);
-auto gdk_window_get_display(_GdkWindow* window) -> _GdkDisplay*;
-void gdk_display_sync(_GdkDisplay* display);
-auto gdk_x11_window_get_xid(_GdkWindow* window) -> unsigned long;
+struct _XDisplay;
+auto XSync(_XDisplay* display, int discard) -> int;
 }
 #endif
 
@@ -51,35 +33,17 @@ namespace morpheus::vis::test
 namespace
 {
 
-class TestWxApp final : public wxApp
-{
-public:
-    void flushPending()
-    {
-        ProcessPendingEvents();
-        DeletePendingObjects();
-    }
-};
-
-class WxTestRuntime
+class SdlTestRuntime
 {
 public:
     static auto ensureInitialized() -> bool { return instance().initialize(); }
 
-    static void flushPending()
-    {
-        if (auto* const app = dynamic_cast<TestWxApp*>(wxTheApp); app != nullptr)
-        {
-            app->flushPending();
-        }
-    }
-
     static void shutdown() noexcept { instance().cleanup(); }
 
 private:
-    static auto instance() -> WxTestRuntime&
+    static auto instance() -> SdlTestRuntime&
     {
-        static WxTestRuntime runtime;
+        static SdlTestRuntime runtime;
         return runtime;
     }
 
@@ -100,26 +64,12 @@ private:
         {
             return false; // LCOV_EXCL_LINE
         }
-        ::setenv("GDK_BACKEND", "x11", 0);
-        ::setenv("NO_AT_BRIDGE", "1", 0);
+        SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11");
 #endif
 
-        auto* const app = new TestWxApp();
-        wxApp::SetInstance(app);
-        if (!wxInitialize())
+        if (!SDL_Init(SDL_INIT_VIDEO))
         {
-            // LCOV_EXCL_START
-            if (wxTheApp == app)
-            {
-                wxApp::SetInstance(nullptr);
-                delete app;
-            }
-            return false;
-            // LCOV_EXCL_STOP
-        }
-        if (wxTheApp != nullptr)
-        {
-            wxTheApp->SetExitOnFrameDelete(false);
+            return false; // LCOV_EXCL_LINE
         }
         mInitialized = true;
         return true;
@@ -131,8 +81,7 @@ private:
         {
             return; // LCOV_EXCL_LINE
         }
-        flushPending();
-        wxUninitialize();
+        SDL_Quit();
         mInitialized = false;
     }
 
@@ -140,137 +89,130 @@ private:
     bool mInitialized = false;
 };
 
-class WxTestSessionListener final : public Catch::EventListenerBase
+class SdlTestSessionListener final : public Catch::EventListenerBase
 {
 public:
     using Catch::EventListenerBase::EventListenerBase;
 
-    void testRunEnded(Catch::TestRunStats const& /*stats*/) override { WxTestRuntime::shutdown(); }
+    void testRunEnded(Catch::TestRunStats const& /*stats*/) override { SdlTestRuntime::shutdown(); }
 };
 
-CATCH_REGISTER_LISTENER(WxTestSessionListener)
+CATCH_REGISTER_LISTENER(SdlTestSessionListener)
 
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-void realizeWithSystemVisual(_GtkWidget* const widget)
+[[nodiscard]] auto extractNativeHandle(SDL_Window* const window, _XDisplay** const outDisplay = nullptr) -> gfx::os::RenderWindow::WindowHandle
 {
-    if (widget == nullptr)
+    if (window == nullptr)
     {
-        return; // LCOV_EXCL_LINE
+        return {}; // LCOV_EXCL_LINE
     }
-    if (gtk_widget_get_realized(widget) == 0)
+    SDL_PropertiesID const props = SDL_GetWindowProperties(window);
+    if (props == 0)
     {
-        // Use the X11 screen's default system visual rather than GTK3's 32-bit RGBA Composite visual,
-        // which under Xvfb does not have a matching GLX FBConfig.
-        if (_GdkScreen* const screen = gtk_widget_get_screen(widget); screen != nullptr)
+        return {}; // LCOV_EXCL_LINE
+    }
+    if (auto* const dpy = static_cast<_XDisplay*>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, nullptr)); dpy != nullptr)
+    {
+        if (outDisplay != nullptr)
         {
-            if (_GdkVisual* const visual = gdk_screen_get_system_visual(screen); visual != nullptr)
-            {
-                gtk_widget_set_visual(widget, visual);
-            }
+            *outDisplay = dpy;
         }
-        gtk_widget_realize(widget);
+        ::XSync(dpy, 0);
     }
-}
-
-[[nodiscard]] auto extractNativeHandle(wxWindow* const window, _GdkDisplay** const outDisplay = nullptr) -> gfx::os::RenderWindow::WindowHandle
-{
-    if (auto* const gtkWidget = reinterpret_cast<_GtkWidget*>(window->GetHandle()); gtkWidget != nullptr)
-    {
-        realizeWithSystemVisual(gtkWidget);
-        if (_GdkWindow* const gdkWindow = gtk_widget_get_window(gtkWidget); gdkWindow != nullptr)
-        {
-            if (_GdkDisplay* const dpy = gdk_window_get_display(gdkWindow); dpy != nullptr)
-            {
-                if (outDisplay != nullptr)
-                {
-                    *outDisplay = dpy;
-                }
-                gdk_display_sync(dpy);
-            }
-            return static_cast<gfx::os::RenderWindow::WindowHandle>(gdk_x11_window_get_xid(gdkWindow));
-        }
-    }
-    return {}; // LCOV_EXCL_LINE
+    return static_cast<gfx::os::RenderWindow::WindowHandle>(SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0));
 }
 #else
-[[nodiscard]] auto extractNativeHandle(wxWindow* const window) -> gfx::os::RenderWindow::WindowHandle
+[[nodiscard]] auto extractNativeHandle(SDL_Window* const window) -> gfx::os::RenderWindow::WindowHandle
 {
-    return static_cast<gfx::os::RenderWindow::WindowHandle>(window->GetHandle());
+    if (window == nullptr)
+    {
+        return {}; // LCOV_EXCL_LINE
+    }
+    SDL_PropertiesID const props = SDL_GetWindowProperties(window);
+    if (props == 0)
+    {
+        return {}; // LCOV_EXCL_LINE
+    }
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
+    return static_cast<gfx::os::RenderWindow::WindowHandle>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+#elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
+    return static_cast<gfx::os::RenderWindow::WindowHandle>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr));
+#else
+    return {};
+#endif
 }
 #endif
 
-struct WxHostWindow
+struct SdlHostWindow
 {
-    wxFrame* frame = nullptr;
+    SDL_Window* window = nullptr;
     gfx::os::RenderWindow::WindowHandle nativeHandle{};
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-    _GdkDisplay* gdkDisplay = nullptr;
+    _XDisplay* x11Display = nullptr;
 #endif
 
-    WxHostWindow(std::string const& title, int const width, int const height)
+    SdlHostWindow(std::string const& title, int const width, int const height)
     {
-        frame = new wxFrame(nullptr, wxID_ANY, wxString::FromUTF8(title.data(), title.size()), wxDefaultPosition, wxDefaultSize);
-        frame->SetClientSize(width, height);
-
+        window = SDL_CreateWindow(title.c_str(), width, height, SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
+        if (window != nullptr)
+        {
+            SDL_SyncWindow(window);
+            SDL_PumpEvents();
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-        nativeHandle = extractNativeHandle(frame, &gdkDisplay);
+            nativeHandle = extractNativeHandle(window, &x11Display);
 #else
-        nativeHandle = extractNativeHandle(frame);
+            nativeHandle = extractNativeHandle(window);
 #endif
+        }
     }
 
-    WxHostWindow(WxHostWindow const&) = delete;
-    auto operator=(WxHostWindow const&) -> WxHostWindow& = delete;
+    SdlHostWindow(SdlHostWindow const&) = delete;
+    auto operator=(SdlHostWindow const&) -> SdlHostWindow& = delete;
 
-    ~WxHostWindow() { destroy(); }
+    ~SdlHostWindow() { destroy(); }
 
     void resizeClient(int const width, int const height)
     {
-        if (frame == nullptr)
+        if (window == nullptr)
         {
             return; // LCOV_EXCL_LINE
         }
-        frame->SetClientSize(width, height);
-        if (wxTheApp != nullptr)
-        {
-            wxTheApp->ProcessPendingEvents();
-            wxTheApp->Yield(true);
-        }
+        SDL_SetWindowSize(window, width, height);
+        SDL_SyncWindow(window);
+        SDL_PumpEvents();
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-        // GTK3 defers X11 ConfigureWindow updates for unmapped top-level windows until shown;
-        // resize the realized GdkWindow directly so XGetWindowAttributes reflects the new size under Xvfb.
-        if (auto* const gtkWidget = reinterpret_cast<_GtkWidget*>(frame->GetHandle()); gtkWidget != nullptr)
+        if (x11Display != nullptr)
         {
-            if (_GdkWindow* const gdkWindow = gtk_widget_get_window(gtkWidget); gdkWindow != nullptr)
-            {
-                auto const clientSize = frame->GetClientSize();
-                if (clientSize.GetWidth() > 0 && clientSize.GetHeight() > 0)
-                {
-                    gdk_window_resize(gdkWindow, clientSize.GetWidth(), clientSize.GetHeight());
-                }
-            }
-        }
-        if (gdkDisplay != nullptr)
-        {
-            gdk_display_sync(gdkDisplay);
+            ::XSync(x11Display, 0);
         }
 #endif
+    }
+
+    [[nodiscard]] auto clientSize() const -> std::pair<int, int>
+    {
+        int width = 0;
+        int height = 0;
+        if (window != nullptr)
+        {
+            SDL_GetWindowSize(window, &width, &height);
+        }
+        return {width, height};
     }
 
     [[nodiscard]] auto isNativeHandleAlive() const -> bool
     {
-        if (frame == nullptr || nativeHandle == gfx::os::RenderWindow::WindowHandle{})
+        if (window == nullptr || nativeHandle == gfx::os::RenderWindow::WindowHandle{})
         {
             return false;
         }
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS)
-        return ::IsWindow(nativeHandle) != 0 && static_cast<HWND>(frame->GetHandle()) == nativeHandle;
+        return ::IsWindow(nativeHandle) != 0 && extractNativeHandle(window) == nativeHandle;
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
-        return static_cast<gfx::os::RenderWindow::WindowHandle>(frame->GetHandle()) == nativeHandle;
+        return extractNativeHandle(window) == nativeHandle;
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-        if (gdkDisplay != nullptr)
+        if (x11Display != nullptr)
         {
-            gdk_display_sync(gdkDisplay);
+            ::XSync(x11Display, 0);
         }
         auto check = gfx::x11::RenderWindow::attach(nativeHandle);
         return check.has_value();
@@ -281,18 +223,18 @@ struct WxHostWindow
 
     void destroy()
     {
-        if (frame != nullptr)
+        if (window != nullptr)
         {
-            frame->Destroy();
-            frame = nullptr;
+            SDL_DestroyWindow(window);
+            window = nullptr;
             nativeHandle = gfx::os::RenderWindow::WindowHandle{};
-            WxTestRuntime::flushPending();
+            SDL_PumpEvents();
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-            if (gdkDisplay != nullptr)
+            if (x11Display != nullptr)
             {
-                gdk_display_sync(gdkDisplay);
+                ::XSync(x11Display, 0);
             }
-            gdkDisplay = nullptr;
+            x11Display = nullptr;
 #endif
         }
     }
@@ -338,7 +280,7 @@ template <gfx::concepts::RenderSystem RS>
 }
 
 template <gfx::concepts::RenderWindow Window>
-void verifyWrappedWindowLifecycle(Window& window, WxHostWindow& host)
+void verifyWrappedWindowLifecycle(Window& window, SdlHostWindow& host)
 {
     REQUIRE(window.getHandle() == host.nativeHandle);
     REQUIRE(window.width() > 0u);
@@ -360,9 +302,9 @@ void verifyWrappedWindowLifecycle(Window& window, WxHostWindow& host)
     {
         host.resizeClient(420, 260);
         window.resize();
-        auto const clientSize = host.frame->GetClientSize();
-        REQUIRE(window.width() == static_cast<std::uint16_t>(clientSize.GetWidth()));
-        REQUIRE(window.height() == static_cast<std::uint16_t>(clientSize.GetHeight()));
+        auto const [clientWidth, clientHeight] = host.clientSize();
+        REQUIRE(window.width() == static_cast<std::uint16_t>(clientWidth));
+        REQUIRE(window.height() == static_cast<std::uint16_t>(clientHeight));
         REQUIRE(window.drawableWidth() >= window.width());
         REQUIRE(window.drawableHeight() >= window.height());
     };
@@ -402,15 +344,15 @@ void verifyWrappedWindowLifecycle(Window& window, WxHostWindow& host)
 
 } // namespace
 
-TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets window across platforms", "[morpheus.external_window.wx.platform]")
+TEST_CASE("Morpheus platform RenderWindow wraps an externally owned SDL3 window across platforms", "[morpheus.external_window.sdl.platform]")
 {
-    if (!WxTestRuntime::ensureInitialized())
+    if (!SdlTestRuntime::ensureInitialized())
     {
-        SKIP("wxWidgets runtime could not be initialised"); // LCOV_EXCL_LINE
+        SKIP("SDL3 video runtime could not be initialised"); // LCOV_EXCL_LINE
     }
 
-    WxHostWindow host("Morpheus wxWidgets Host", 320, 200);
-    REQUIRE(host.frame != nullptr);
+    SdlHostWindow host("Morpheus SDL3 Host", 320, 200);
+    REQUIRE(host.window != nullptr);
     REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
     REQUIRE(host.isNativeHandleAlive());
 
@@ -435,7 +377,7 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
         REQUIRE(window.drawableHeight() == 0u);
         window.resize();
 
-        // Resizing the wxWidgets host window is picked up by Morpheus::resize()
+        // Resizing the SDL3 host window is picked up by Morpheus::resize()
         host.resizeClient(480, 270);
         moved.resize();
         REQUIRE(moved.width() > 0u);
@@ -443,15 +385,16 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
         REQUIRE(moved.drawableWidth() >= moved.width());
         REQUIRE(moved.drawableHeight() >= moved.height());
 
-        auto const clientSize = host.frame->GetClientSize();
-        REQUIRE(moved.width() == static_cast<std::uint16_t>(clientSize.GetWidth()));
-        REQUIRE(moved.height() == static_cast<std::uint16_t>(clientSize.GetHeight()));
+        auto const [clientWidth, clientHeight] = host.clientSize();
+        REQUIRE(moved.width() == static_cast<std::uint16_t>(clientWidth));
+        REQUIRE(moved.height() == static_cast<std::uint16_t>(clientHeight));
     }
 
-    // Destroying the Morpheus RenderWindow must NOT destroy the wxWidgets-owned native window
+    // Destroying the Morpheus RenderWindow must NOT destroy the SDL3-owned native window
     REQUIRE(host.isNativeHandleAlive());
-    REQUIRE(host.frame->GetClientSize().GetWidth() > 0);
-    REQUIRE(host.frame->GetClientSize().GetHeight() > 0);
+    auto const [aliveWidth, aliveHeight] = host.clientSize();
+    REQUIRE(aliveWidth > 0);
+    REQUIRE(aliveHeight > 0);
 
     // Re-wrapping the exact same external handle proves it remained completely intact
     {
@@ -461,20 +404,21 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
     }
     REQUIRE(host.isNativeHandleAlive());
 
-    // Also verify wrapping an embedded child wxPanel inside a wxFrame (typical viewport widget layout)
+    // Also verify wrapping a second independent SDL3 window alongside the primary host window
     {
-        auto* const panel = new wxPanel(host.frame, wxID_ANY, wxDefaultPosition, wxSize(200, 120));
-        REQUIRE(panel != nullptr);
-        auto const panelHandle = extractNativeHandle(panel);
-        REQUIRE(panelHandle != gfx::os::RenderWindow::WindowHandle{});
+        SdlHostWindow secondary("Morpheus SDL3 Secondary", 200, 120);
+        REQUIRE(secondary.window != nullptr);
+        REQUIRE(secondary.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
+        REQUIRE(secondary.nativeHandle != host.nativeHandle);
         {
-            auto wrappedPanel = gfx::os::RenderWindow::attach(panelHandle);
-            REQUIRE(wrappedPanel.has_value());
-            REQUIRE(wrappedPanel->getHandle() == panelHandle);
-            REQUIRE(wrappedPanel->width() > 0u);
-            REQUIRE(wrappedPanel->height() > 0u);
+            auto wrappedSecondary = gfx::os::RenderWindow::attach(secondary.nativeHandle);
+            REQUIRE(wrappedSecondary.has_value());
+            REQUIRE(wrappedSecondary->getHandle() == secondary.nativeHandle);
+            REQUIRE(wrappedSecondary->width() > 0u);
+            REQUIRE(wrappedSecondary->height() > 0u);
         }
-        // Destroying Morpheus wrapper leaves both the wxPanel and its parent wxFrame intact
+        // Destroying Morpheus wrapper leaves both SDL3 windows intact
+        REQUIRE(secondary.isNativeHandleAlive());
         REQUIRE(host.isNativeHandleAlive());
     }
 
@@ -482,8 +426,8 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
     REQUIRE_FALSE(host.isNativeHandleAlive());
 }
 
-TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externally owned wxWidgets window",
-                        "[morpheus.external_window.wx.render_system]",
+TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externally owned SDL3 window",
+                        "[morpheus.external_window.sdl.render_system]",
                         AvailableRenderSystems)
 {
     using RenderSystem = TestType;
@@ -492,9 +436,9 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
     STATIC_REQUIRE(gfx::concepts::RenderSystem<RenderSystem>);
     STATIC_REQUIRE(gfx::concepts::RenderWindow<Window>);
 
-    if (!WxTestRuntime::ensureInitialized())
+    if (!SdlTestRuntime::ensureInitialized())
     {
-        SKIP("wxWidgets runtime could not be initialised"); // LCOV_EXCL_LINE
+        SKIP("SDL3 video runtime could not be initialised"); // LCOV_EXCL_LINE
     }
 
     constexpr bool canConstructRenderSystem =
@@ -508,8 +452,8 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
             SKIP("No usable graphics adapter available for " << RenderSystem::getGraphicsApi()); // LCOV_EXCL_LINE
         }
 
-        WxHostWindow host(std::string{"Morpheus wxWidgets "} + std::string{RenderSystem::getGraphicsApi()} + " Host", 320, 200);
-        REQUIRE(host.frame != nullptr);
+        SdlHostWindow host(std::string{"Morpheus SDL3 "} + std::string{RenderSystem::getGraphicsApi()} + " Host", 320, 200);
+        REQUIRE(host.window != nullptr);
         REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
 
         {
@@ -521,10 +465,10 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
             verifyWrappedWindowLifecycle(window, host);
         }
 
-        // External wxWidgets window must still be alive after Morpheus window teardown
+        // External SDL3 window must still be alive after Morpheus window teardown
         REQUIRE(host.isNativeHandleAlive());
 
-        // Wrap the same wxWidgets window through the high-level Visualisation facade
+        // Wrap the same SDL3 window through the high-level Visualisation facade
         {
             auto visRenderSystem = tryCreateRenderSystem<RenderSystem>();
             REQUIRE(visRenderSystem.has_value());
@@ -550,14 +494,14 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
     else
     {
         // RenderSystem::create() is not yet implemented for this backend (e.g. OpenGL 4);
-        // exercise its RenderWindow directly against the externally owned wxWidgets handle.
-        WxHostWindow host(std::string{"Morpheus wxWidgets "} + std::string{RenderSystem::getGraphicsApi()} + " Host", 280, 180);
-        REQUIRE(host.frame != nullptr);
+        // exercise its RenderWindow directly against the externally owned SDL3 handle.
+        SdlHostWindow host(std::string{"Morpheus SDL3 "} + std::string{RenderSystem::getGraphicsApi()} + " Host", 280, 180);
+        REQUIRE(host.window != nullptr);
         REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
 
         {
             auto windowResult = Window::attach(host.nativeHandle);
-            INFO(RenderSystem::getGraphicsApi() << " Window::attach(external) error: " << (windowResult ? std::string{} : windowResult.error()));
+            INFO(RenderSystem::getGraphicsApi() << " RenderWindow::attach(external) error: " << (windowResult ? std::string{} : windowResult.error()));
             REQUIRE(windowResult.has_value());
 
             Window window(std::move(windowResult).value());
