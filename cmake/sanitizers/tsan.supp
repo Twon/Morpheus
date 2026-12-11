@@ -1,5 +1,43 @@
 # ThreadSanitizer suppressions for Linux TSan test runs.
 #
-# Add third-party ThreadSanitizer suppression rules here (e.g. race:<pattern> or
-# called_from_lib:<library>). These are embedded into test executables via
-# __tsan_default_suppressions() so both CTest and standalone runs pick them up automatically.
+# Suppresses false-positive data races inside uninstrumented third-party GLib/GIO/GObject/Pango/GTK3
+# libraries linked via Conan (used by wxWidgets on Linux). GLib spawns internal background threads
+# (e.g. gdbus, pool-spawner, [pango] fontconfig) whose internal synchronisation primitives are not
+# TSan-instrumented, causing TSan to miss happens-before edges around GLib allocator/wakeup calls.
+
+# Statically-linked Conan GLib/GIO/GObject/Pango/GTK3 source paths
+race:src/glib/
+race:src/gio/
+race:src/gobject/
+race:src/pango/
+race:src/gtk/
+race:src/gdk/
+
+# GLib/GIO/GTK/Pango entry points (in case source paths are unavailable)
+race:g_free
+race:g_malloc
+race:g_realloc
+race:g_slice_
+race:g_wakeup_
+race:g_dbus_
+race:g_str_equal
+race:g_strcmp0
+race:g_strdup
+race:g_vasprintf
+race:g_memory_buffer_
+race:g_main_
+race:g_hash_table_
+race:g_task_
+race:g_source_
+race:gtk_
+race:gdk_
+race:pango_
+
+# Dynamically loaded GLib/GTK/Pango/Fontconfig shared libraries
+called_from_lib:libglib-2.0.so
+called_from_lib:libgio-2.0.so
+called_from_lib:libgobject-2.0.so
+called_from_lib:libgtk-3.so
+called_from_lib:libgdk-3.so
+called_from_lib:libpango-1.0.so
+called_from_lib:libfontconfig.so
