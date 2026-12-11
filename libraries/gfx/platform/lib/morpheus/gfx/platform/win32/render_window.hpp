@@ -5,6 +5,8 @@
 #include <morpheus/core/functional/function_ref.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
+#include <wil/resource.h>
+
 #include <optional>
 #include <string>
 
@@ -132,17 +134,16 @@ private:
     {}
 
     void onNativeWindowDestroyed(HWND hWnd) noexcept;
-    void releaseHandle() noexcept;
 
     friend LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
     // Declaration order guarantees reverse-order teardown:
-    // mResizeCallback -> mWindow (DestroyWindow) -> mWindowClass (UnregisterClass) -> mHInstance.
+    // mResizeCallback -> mOwnedWindow (DestroyWindow) -> mWindow -> mWindowClass (UnregisterClass) -> mHInstance.
     std::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
     detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
-    wil::unique_hwnd mWindow;                      ///< OS window handle.
+    HWND mWindow = nullptr;                        ///< Active OS window handle (owned or external).
+    wil::unique_hwnd mOwnedWindow;                 ///< Owned OS window handle (destroyed on teardown when created internally).
     std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
-    bool mOwnsHandle = false;                      ///< True when this RenderWindow created and owns mWindow.
 };
 
 } // namespace morpheus::gfx::win32

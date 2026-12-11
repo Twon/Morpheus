@@ -339,13 +339,13 @@ RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     : gfx::RenderWindow(std::move(rhs))
     , mHInstance(std::exchange(rhs.mHInstance, std::nullopt))
     , mWindowClass(std::move(rhs.mWindowClass))
-    , mWindow(std::move(rhs.mWindow))
+    , mWindow(std::exchange(rhs.mWindow, nullptr))
+    , mOwnedWindow(std::move(rhs.mOwnedWindow))
     , mResizeCallback(std::exchange(rhs.mResizeCallback, std::nullopt))
-    , mOwnsHandle(std::exchange(rhs.mOwnsHandle, false))
 {
-    if (mOwnsHandle && mWindow != nullptr)
+    if (mOwnedWindow)
     {
-        ::SetWindowLongPtr(mWindow, 0, reinterpret_cast<LONG_PTR>(this));
+        ::SetWindowLongPtr(mOwnedWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
     }
 }
 
@@ -353,17 +353,17 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
 {
     if (this != &rhs)
     {
-        releaseHandle();
-        gfx::RenderWindow::operator=(std::move(rhs));
-        mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
-        // Replace mWindow before mWindowClass so the old HWND is destroyed before its class is unregistered.
-        mWindow = std::move(rhs.mWindow);
+        mResizeCallback.reset();
+        // Replace mOwnedWindow before mWindowClass so any previously owned HWND is destroyed before its class is unregistered.
+        mOwnedWindow = std::move(rhs.mOwnedWindow);
+        mWindow = std::exchange(rhs.mWindow, nullptr);
         mWindowClass = std::move(rhs.mWindowClass);
+        mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
+        gfx::RenderWindow::operator=(std::move(rhs));
         mResizeCallback = std::exchange(rhs.mResizeCallback, std::nullopt);
-        mOwnsHandle = std::exchange(rhs.mOwnsHandle, false);
-        if (mOwnsHandle && mWindow != nullptr)
+        if (mOwnedWindow)
         {
-            ::SetWindowLongPtr(mWindow, 0, reinterpret_cast<LONG_PTR>(this));
+            ::SetWindowLongPtr(mOwnedWindow.get(), 0, reinterpret_cast<LONG_PTR>(this));
         }
     }
     return *this;
@@ -371,28 +371,14 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
 
 void RenderWindow::onNativeWindowDestroyed(HWND const hWnd) noexcept
 {
-    if (mWindow.get() == hWnd)
+    if (mOwnedWindow.get() == hWnd)
     {
-        (void)mWindow.release();
+        (void)mOwnedWindow.release();
     }
-}
-
-void RenderWindow::releaseHandle() noexcept
-{
-    if (mOwnsHandle)
+    if (mWindow == hWnd)
     {
-        if (HWND const hWnd = std::exchange(mWindow, nullptr); hWnd != nullptr)
-        {
-            ::DestroyWindow(hWnd);
-        }
-        if (mHInstance && !mWindowName.empty())
-        {
-            ::UnregisterClass(mWindowName.c_str(), *mHInstance);
-        }
+        mWindow = nullptr;
     }
-    mWindow = nullptr;
-    mHInstance.reset();
-    mOwnsHandle = false;
 }
 
 auto RenderWindow::create(Config const& config) -> Expected
@@ -442,8 +428,8 @@ auto RenderWindow::create(Config const& config) -> Expected
     thisWindow.mMonitor = std::move(placement.monitor);
     thisWindow.mHInstance = hInstance;
     thisWindow.mWindowClass = std::move(classAtom);
-    thisWindow.mWindow.reset(hWnd);
-    thisWindow.mOwnsHandle = true;
+    thisWindow.mWindow = hWnd;
+    thisWindow.mOwnedWindow.reset(hWnd);
     return Expected(std::move(thisWindow));
 }
 
@@ -515,7 +501,6 @@ auto RenderWindow::create(WindowHandle const window, Config const& config) -> Ex
     thisWindow.mMonitor = std::move(resolvedMonitor);
     thisWindow.mHInstance = hInstance;
     thisWindow.mWindow = window;
-    thisWindow.mOwnsHandle = false;
     return Expected(std::move(thisWindow));
 }
 
@@ -573,7 +558,7 @@ void RenderWindow::show()
 
 void RenderWindow::resize()
 {
-    if (!mWindow || ::IsIconic(mWindow.get()) != FALSE)
+    if (mWindow == nullptr || ::IsIconic(mWindow) != FALSE)
     {
         return;
     }
@@ -598,7 +583,7 @@ void RenderWindow::resize()
     mStartY = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.top - originY, 0, maxCoord));
 
     // Get the width and height of the drawable area
-    ::GetClientRect(mWindow.get(), &windowRect);
+    ::GetClientRect(mWindow, &windowRect);
     auto const newWidth = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.right - windowRect.left, 0, maxCoord));
     auto const newHeight = static_cast<std::uint16_t>(std::clamp<LONG>(windowRect.bottom - windowRect.top, 0, maxCoord));
 
@@ -623,7 +608,7 @@ void RenderWindow::resize()
 // LCOV_EXCL_START
 void RenderWindow::run()
 {
-    HWND const hWnd = mWindow.get();
+    HWND const hWnd = mWindow;
     if (hWnd == nullptr)
     {
         return;

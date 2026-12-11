@@ -26,7 +26,7 @@ public:
     using Expected = conf::exp::expected<RenderWindow, std::string>;
 
     explicit RenderWindow(RenderWindow const&) = delete;
-    RenderWindow& operator=(RenderWindow const&) = delete;
+    auto operator=(RenderWindow const&) -> RenderWindow& = delete;
 
     explicit RenderWindow(RenderWindow&&) noexcept = default;
     auto operator=(RenderWindow&& rhs) noexcept -> RenderWindow&;
