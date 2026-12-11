@@ -356,7 +356,7 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
         mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
         gfx::RenderWindow::operator=(std::move(rhs));
         mResizeCallback = std::exchange(rhs.mResizeCallback, std::nullopt);
-        SetPtrIfOwnedWindow();
+        setWindowLongPtrIfOwned();
     }
     return *this;
 }
