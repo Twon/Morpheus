@@ -201,7 +201,8 @@ private:
     [[nodiscard]] static auto attachContext(gfx::x11::RenderWindow&& window,
                                             std::span<Context::PixelFormatAttribute const> fbAttributes,
                                             Context::Attributes const& contextAttributes,
-                                            Context::GLContextHandle shareContext) -> Expected;
+                                            Context::GLContextHandle shareContext,
+                                            bool allowRelaxedFallback = false) -> Expected;
 
     explicit RenderWindow(gfx::x11::RenderWindow&& window, Context&& context) noexcept;
 

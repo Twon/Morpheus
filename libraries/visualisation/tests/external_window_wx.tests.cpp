@@ -29,7 +29,13 @@ extern "C" {
 struct _GtkWidget;
 struct _GdkWindow;
 struct _GdkDisplay;
+struct _GdkScreen;
+struct _GdkVisual;
 
+auto gtk_widget_get_realized(_GtkWidget* widget) -> int;
+auto gtk_widget_get_screen(_GtkWidget* widget) -> _GdkScreen*;
+auto gdk_screen_get_system_visual(_GdkScreen* screen) -> _GdkVisual*;
+void gtk_widget_set_visual(_GtkWidget* widget, _GdkVisual* visual);
 void gtk_widget_realize(_GtkWidget* widget);
 auto gtk_widget_get_window(_GtkWidget* widget) -> _GdkWindow*;
 void gdk_window_resize(_GdkWindow* window, int width, int height);
@@ -145,11 +151,32 @@ public:
 CATCH_REGISTER_LISTENER(WxTestSessionListener)
 
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+void realizeWithSystemVisual(_GtkWidget* const widget)
+{
+    if (widget == nullptr)
+    {
+        return; // LCOV_EXCL_LINE
+    }
+    if (gtk_widget_get_realized(widget) == 0)
+    {
+        // Use the X11 screen's default system visual rather than GTK3's 32-bit RGBA Composite visual,
+        // which under Xvfb does not have a matching GLX FBConfig.
+        if (_GdkScreen* const screen = gtk_widget_get_screen(widget); screen != nullptr)
+        {
+            if (_GdkVisual* const visual = gdk_screen_get_system_visual(screen); visual != nullptr)
+            {
+                gtk_widget_set_visual(widget, visual);
+            }
+        }
+        gtk_widget_realize(widget);
+    }
+}
+
 [[nodiscard]] auto extractNativeHandle(wxWindow* const window, _GdkDisplay** const outDisplay = nullptr) -> gfx::os::RenderWindow::WindowHandle
 {
     if (auto* const gtkWidget = reinterpret_cast<_GtkWidget*>(window->GetHandle()); gtkWidget != nullptr)
     {
-        gtk_widget_realize(gtkWidget);
+        realizeWithSystemVisual(gtkWidget);
         if (_GdkWindow* const gdkWindow = gtk_widget_get_window(gtkWidget); gdkWindow != nullptr)
         {
             if (_GdkDisplay* const dpy = gdk_window_get_display(gdkWindow); dpy != nullptr)

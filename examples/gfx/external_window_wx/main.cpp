@@ -42,7 +42,13 @@ extern "C" {
 struct _GtkWidget;
 struct _GdkWindow;
 struct _GdkDisplay;
+struct _GdkScreen;
+struct _GdkVisual;
 
+auto gtk_widget_get_realized(_GtkWidget* widget) -> int;
+auto gtk_widget_get_screen(_GtkWidget* widget) -> _GdkScreen*;
+auto gdk_screen_get_system_visual(_GdkScreen* screen) -> _GdkVisual*;
+void gtk_widget_set_visual(_GtkWidget* widget, _GdkVisual* visual);
 void gtk_widget_realize(_GtkWidget* widget);
 auto gtk_widget_get_window(_GtkWidget* widget) -> _GdkWindow*;
 auto gdk_window_get_display(_GdkWindow* window) -> _GdkDisplay*;
@@ -81,19 +87,32 @@ struct ExampleOptions
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_PC_WINDOWS) || (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_APPLE)
     return static_cast<morpheus::gfx::os::RenderWindow::WindowHandle>(window->GetHandle());
 #elif (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+    auto const realizeWithSystemVisual = [](_GtkWidget* const widget)
+    {
+        if (widget == nullptr || gtk_widget_get_realized(widget) != 0)
+        {
+            return;
+        }
+        if (_GdkScreen* const screen = gtk_widget_get_screen(widget); screen != nullptr)
+        {
+            if (_GdkVisual* const visual = gdk_screen_get_system_visual(screen); visual != nullptr)
+            {
+                gtk_widget_set_visual(widget, visual);
+            }
+        }
+        gtk_widget_realize(widget);
+    };
+
     if (wxWindow* const topLevel = wxGetTopLevelParent(window); topLevel != nullptr && topLevel != window)
     {
-        if (auto* const topWidget = reinterpret_cast<_GtkWidget*>(topLevel->GetHandle()); topWidget != nullptr)
-        {
-            gtk_widget_realize(topWidget);
-        }
+        realizeWithSystemVisual(reinterpret_cast<_GtkWidget*>(topLevel->GetHandle()));
     }
     auto* const gtkWidget = reinterpret_cast<_GtkWidget*>(window->GetHandle());
     if (gtkWidget == nullptr)
     {
         return {};
     }
-    gtk_widget_realize(gtkWidget);
+    realizeWithSystemVisual(gtkWidget);
     _GdkWindow* const gdkWindow = gtk_widget_get_window(gtkWidget);
     if (gdkWindow == nullptr)
     {
@@ -265,6 +284,20 @@ private:
             {
                 mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system)), std::move(window).value());
                 return true;
+            }
+        }
+        else if constexpr (requires(RS const& rs) {
+                               RS::create();
+                               rs.createWindow(handle, config);
+                           })
+        {
+            if (auto system = RS::create(); system)
+            {
+                if (auto window = system->createWindow(handle, config); window)
+                {
+                    mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system).value()), std::move(window).value());
+                    return true;
+                }
             }
         }
         else if constexpr (requires(RS const& rs) {

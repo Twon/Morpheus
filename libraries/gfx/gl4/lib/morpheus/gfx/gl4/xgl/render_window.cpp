@@ -4,6 +4,7 @@
 #include <morpheus/gfx/gl4/xgl/render_window.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
+#include <array>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -102,9 +103,30 @@ struct SelectedVisual
 auto RenderWindow::attachContext(gfx::x11::RenderWindow&& window,
                                  std::span<Context::PixelFormatAttribute const> const fbAttributes,
                                  Context::Attributes const& contextAttributes,
-                                 Context::GLContextHandle shareContext) -> Expected
+                                 Context::GLContextHandle shareContext,
+                                 bool const allowRelaxedFallback) -> Expected
 {
     auto contextResult = Context::create(window.getDisplay(), window.getHandle(), fbAttributes, contextAttributes, shareContext);
+    if (!contextResult && allowRelaxedFallback)
+    {
+        // External X11 windows (e.g. GTK/wxWidgets) may use a visual whose GLX FBConfig does not match
+        // default depth/stencil/double-buffer requirements; retry with minimal window-capable RGBA attributes
+        // while still matching the window's exact X11 VisualID.
+        static constexpr std::array<Context::PixelFormatAttribute, 7> kRelaxedExternalFBAttributes{
+            GLX_X_RENDERABLE,
+            True,
+            GLX_DRAWABLE_TYPE,
+            GLX_WINDOW_BIT,
+            GLX_RENDER_TYPE,
+            GLX_RGBA_BIT,
+            None,
+        };
+        auto relaxedResult = Context::create(window.getDisplay(), window.getHandle(), kRelaxedExternalFBAttributes, contextAttributes, shareContext);
+        if (relaxedResult)
+        {
+            contextResult = std::move(relaxedResult);
+        }
+    }
     if (!contextResult)
     {
         return conf::exp::unexpected(std::move(contextResult).error());
@@ -169,7 +191,7 @@ auto RenderWindow::create(WindowHandle const window, Config const& config, Conte
         return conf::exp::unexpected(std::move(windowResult).error());
     }
 
-    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
+    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr, true);
 }
 
 auto RenderWindow::create(WindowHandle const window,
@@ -198,7 +220,7 @@ auto RenderWindow::create(DisplayHandle display,
         return conf::exp::unexpected(std::move(windowResult).error());
     }
 
-    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, shareContext);
+    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, shareContext, true);
 }
 
 auto RenderWindow::create(DisplayHandle display,
