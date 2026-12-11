@@ -1,12 +1,14 @@
 #include <morpheus/gfx/gl4/wgl/render_window.hpp>
 
+#include <utility>
+
 namespace morpheus::gfx::gl4::wgl
 {
 
 namespace
 {
 
-auto calculatePixedlFormatDescriptor(RenderWindow::Config const& config)
+auto calculatePixelFormatDescriptor(RenderWindow::Config const& config)
 {
     ::PIXELFORMATDESCRIPTOR pxlFmtDescriptor{
         .nSize = sizeof(PIXELFORMATDESCRIPTOR),
@@ -23,22 +25,38 @@ auto calculatePixedlFormatDescriptor(RenderWindow::Config const& config)
 
 } // namespace
 
+RenderWindow::RenderWindow(gfx::win32::RenderWindow&& window, Context&& context) noexcept
+    : mWindow(std::move(window))
+    , mContext(std::move(context))
+{}
+
+auto RenderWindow::operator=(RenderWindow&& rhs) noexcept -> RenderWindow&
+{
+    if (this != &rhs)
+    {
+        // Destroy or replace the OpenGL context before releasing the old Win32 window so
+        // wglDeleteContext and ReleaseDC execute while the old HWND is still alive.
+        mContext = std::move(rhs.mContext);
+        mWindow = std::move(rhs.mWindow);
+    }
+    return *this;
+}
+
 auto RenderWindow::create(Config const& config) -> conf::exp::expected<RenderWindow, std::string>
 {
-    RenderWindow thisWindow;
+    auto windowResult = gfx::win32::RenderWindow::create(config);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
 
-    auto const createOpenGLContext = [&config](auto&& window) { return Context::create(window.getHandle(), calculatePixedlFormatDescriptor(config)); };
-    auto parent = gfx::win32::RenderWindow::create(config).and_then(createOpenGLContext);
+    auto contextResult = Context::create(windowResult.value().getHandle(), calculatePixelFormatDescriptor(config));
+    if (!contextResult)
+    {
+        return conf::exp::unexpected(std::move(contextResult).error());
+    }
 
-    // if (!parent)
-    //     return conf::exp::unexpected(parent.error());
-    // else
-
-    // auto context = Context::create(thisWindow.mWindow.getHandle(), pxlFmtDescriptor);
-    // if (!context)
-    //     return conf::exp::unexpected(context.error());
-
-    return conf::exp::expected<RenderWindow, std::string>{std::move(thisWindow)};
+    return conf::exp::expected<RenderWindow, std::string>{RenderWindow(std::move(windowResult).value(), std::move(contextResult).value())};
 }
 
 } // namespace morpheus::gfx::gl4::wgl

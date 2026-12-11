@@ -161,10 +161,68 @@ concept ExposesRenderSystem = requires(T v) { v.renderSystem(); };
 template <typename T>
 concept ExposesWindow = requires(T v) { v.window(); };
 
+struct StubRenderSystem
+{
+    struct Window
+    {
+        using Config = gfx::WindowConfig;
+        int runCount = 0;
+
+        auto run() -> void { ++runCount; }
+    };
+
+    using Adapter = gfx::Adapter<std::string>;
+
+    [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Stub"; }
+    [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view { return "Stub test backend"; }
+    [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
+    [[nodiscard]] static auto create() -> conf::exp::expected<StubRenderSystem, std::string> { return StubRenderSystem{}; }
+    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string> { return Window{}; }
+};
+
+struct FailingRenderSystem
+{
+    struct Window
+    {
+        using Config = gfx::WindowConfig;
+    };
+
+    using Adapter = gfx::Adapter<std::string>;
+
+    [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Failing"; }
+    [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view { return "Failing test backend"; }
+    [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
+    [[nodiscard]] static auto create() -> conf::exp::expected<FailingRenderSystem, std::string>
+    {
+        return conf::exp::unexpected(std::string("simulated render system failure"));
+    }
+    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    {
+        return conf::exp::unexpected(std::string("simulated window failure"));
+    }
+};
+
 } // namespace
 
 TEST_CASE("Test Visualisation facade encapsulates render system and window creation", "[morpheus.vis.visualisation]")
 {
+    SECTION("Visualisation::create(config) creates render system and propagates errors")
+    {
+        STATIC_REQUIRE(gfx::concepts::RenderSystem<StubRenderSystem>);
+        auto succeeded = Visualisation<StubRenderSystem>::create(gfx::WindowConfig{});
+        REQUIRE(succeeded.has_value());
+        succeeded->run();
+
+        STATIC_REQUIRE(gfx::concepts::RenderSystem<FailingRenderSystem>);
+        auto failed = Visualisation<FailingRenderSystem>::create(gfx::WindowConfig{});
+        REQUIRE_FALSE(failed.has_value());
+        REQUIRE(failed.error() == "simulated render system failure");
+
+        auto failedWindow = Visualisation<FailingRenderSystem>::create(FailingRenderSystem{}, gfx::WindowConfig{});
+        REQUIRE_FALSE(failedWindow.has_value());
+        REQUIRE(failedWindow.error() == "simulated window failure");
+    }
+
     SECTION("Visualisation hides internal render system and window details")
     {
 #if (MORPHEUS_RENDER_SYSTEM_METAL)
@@ -181,6 +239,9 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
 
         auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
         REQUIRE(metalVis.has_value());
+
+        auto metalDefaultVis = Visualisation<gfx::metal::RenderSystem>::create(metalConfig);
+        REQUIRE(metalDefaultVis.has_value());
 
         gfx::WindowConfig badMonitorConfig = metalConfig;
         badMonitorConfig.monitor = gfx::Monitor{"NonExistentVisualisationDisplay", 0, 0, 800, 600, false};
@@ -213,12 +274,31 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
 
                 auto vulkanVis = Visualisation<gfx::vulkan::RenderSystem>::create(std::move(renderSystem).value(), vulkanConfig);
                 REQUIRE(vulkanVis.has_value());
+
+                auto vulkanDefaultVis = Visualisation<gfx::vulkan::RenderSystem>::create(vulkanConfig);
+                REQUIRE(vulkanDefaultVis.has_value());
             }
         }
 #endif
 #if (MORPHEUS_RENDER_SYSTEM_OPENGL4)
         STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::gl4::RenderSystem<gfx::gl4::GL4Traits>>>);
         STATIC_REQUIRE_FALSE(ExposesWindow<Visualisation<gfx::gl4::RenderSystem<gfx::gl4::GL4Traits>>>);
+        REQUIRE(gfx::gl4::RenderSystem<gfx::gl4::GL4Traits>::create().has_value());
+#endif
+#if (MORPHEUS_RENDER_SYSTEM_DIRECT_X12)
+        STATIC_REQUIRE_FALSE(ExposesRenderSystem<Visualisation<gfx::d3d12::RenderSystem>>);
+        STATIC_REQUIRE_FALSE(ExposesWindow<Visualisation<gfx::d3d12::RenderSystem>>);
+        {
+            gfx::WindowConfig d3dConfig;
+            d3dConfig.windowName = "Visualisation D3D12 Window";
+            d3dConfig.width = 240u;
+            d3dConfig.height = 160u;
+            d3dConfig.visible = false;
+            d3dConfig.fullScreen = false;
+
+            auto d3dVis = Visualisation<gfx::d3d12::RenderSystem>::create(d3dConfig);
+            REQUIRE(d3dVis.has_value());
+        }
 #endif
     }
 }

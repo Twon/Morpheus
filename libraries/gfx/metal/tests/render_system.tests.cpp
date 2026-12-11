@@ -15,7 +15,10 @@ TEST_CASE("Verify the Graphics API", "[morpheus.gfx.metal.render_system.api]")
 
 TEST_CASE("Metal RenderSystem creates an encapsulated RenderWindow backed by the common macOS window", "[morpheus.gfx.metal.render_system.window]")
 {
-    RenderSystem const renderSystem;
+    auto createdSystem = RenderSystem::create();
+    REQUIRE(createdSystem.has_value());
+
+    RenderSystem const renderSystem(std::move(createdSystem).value());
 
     RenderWindow::Config config;
     config.windowName = "Metal Platform Window";

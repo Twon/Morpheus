@@ -6,6 +6,7 @@
 #include <morpheus/vis/render_system_factory.hpp>
 #include <morpheus/vis/tui.hpp>
 
+#include <string>
 #include <utility>
 
 namespace morpheus::vis
@@ -36,6 +37,13 @@ public:
     ///     The configuration parameters for creating the internal render window.
     /// \return An expected containing the created Visualisation or an error message.
     [[nodiscard]] static auto create(R&& renderSystem, gfx::WindowConfig const& config = {}) -> conf::exp::expected<Visualisation, std::string>;
+
+    /// Create a visualisation instance by instantiating the render system via `R::create()` and creating its window.
+    /// \param[in] config
+    ///     The configuration parameters for creating the internal render window.
+    /// \return An expected containing the created Visualisation or an error message.
+    [[nodiscard]] static auto create(gfx::WindowConfig const& config = {}) -> conf::exp::expected<Visualisation, std::string>
+    requires requires { R::create(); };
 
     /// Register program options for command-line parsing.
     /// \param[in,out] options
@@ -80,6 +88,18 @@ auto Visualisation<R>::create(R&& renderSystem, gfx::WindowConfig const& config)
         return conf::exp::unexpected(std::move(window).error());
     }
     return conf::exp::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(window).value()));
+}
+
+template <gfx::concepts::RenderSystem R>
+auto Visualisation<R>::create(gfx::WindowConfig const& config) -> conf::exp::expected<Visualisation<R>, std::string>
+requires requires { R::create(); }
+{
+    auto renderSystem = R::create();
+    if (!renderSystem)
+    {
+        return conf::exp::unexpected(std::move(renderSystem).error());
+    }
+    return create(std::move(renderSystem).value(), config);
 }
 
 template <gfx::concepts::RenderSystem R>

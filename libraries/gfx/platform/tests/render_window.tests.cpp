@@ -42,6 +42,23 @@ TEST_CASE_METHOD(LoggingFixture, "Test parsing of WindowConfig options", "[morph
     REQUIRE(config.visible == true);
     REQUIRE_FALSE(config.monitor.has_value());
 
+    SECTION("Uses WindowConfig defaults when optional CLI arguments are omitted")
+    {
+        std::array const emptyCliOptions = {"dummyProgram.exe"};
+        WindowConfig defaultConfig;
+        defaultConfig.windowName = "Custom Default";
+        auto const defaultResult = application::po::parseProgramOptions(emptyCliOptions, application::po::HelpDocumentation{}, defaultConfig);
+        REQUIRE(!defaultResult);
+        REQUIRE(defaultConfig.windowName == "Custom Default");
+        REQUIRE(defaultConfig.width == 800);
+        REQUIRE(defaultConfig.height == 600);
+        REQUIRE(defaultConfig.colourDepth == 32);
+        REQUIRE(defaultConfig.startX == 0);
+        REQUIRE(defaultConfig.startY == 0);
+        REQUIRE_FALSE(defaultConfig.fullScreen);
+        REQUIRE(defaultConfig.visible);
+    }
+
     SECTION("Parses optional --monitor CLI argument")
     {
         // clang-format off

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/metal/adapter.hpp>
 #include <morpheus/gfx/metal/render_window.hpp>
 
+#include <string>
 #include <string_view>
 
 namespace morpheus::gfx::metal
@@ -34,6 +36,10 @@ public:
 
     /// Enumerate available Metal adapters before constructing a RenderSystem.
     [[nodiscard]] static auto enumerateAdapters() -> AdapterList { return metal::enumerateAdapters(); }
+
+    /// Creates a Metal render system.
+    /// \return An expected containing the created Metal render system, or an error message if creation failed.
+    [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
 
     /// Creates a Metal render window backed by the common macOS platform window.
     /// \param[in] config

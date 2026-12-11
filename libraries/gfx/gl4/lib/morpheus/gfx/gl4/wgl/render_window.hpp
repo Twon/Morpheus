@@ -27,8 +27,8 @@ public:
     explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;
 
-    explicit RenderWindow(RenderWindow&&) noexcept;
-    RenderWindow& operator=(RenderWindow&&) noexcept;
+    explicit RenderWindow(RenderWindow&&) noexcept = default;
+    auto operator=(RenderWindow&& rhs) noexcept -> RenderWindow&;
 
     ~RenderWindow() = default;
 
@@ -96,7 +96,7 @@ public:
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 
 private:
-    explicit RenderWindow() = default;
+    explicit RenderWindow(gfx::win32::RenderWindow&& window, Context&& context) noexcept;
 
     gfx::win32::RenderWindow mWindow;
     Context mContext;

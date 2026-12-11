@@ -10,9 +10,9 @@ target_include_directories(MacOSWindow
 
 target_link_libraries(MacOSWindow
     PRIVATE
+        morpheus::application
         morpheus::gfx::metal
         morpheus::gfx::platform
-        morpheus::vis
 )
 
 target_sources(MacOSWindow
