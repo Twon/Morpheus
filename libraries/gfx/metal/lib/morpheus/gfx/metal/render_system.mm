@@ -13,9 +13,9 @@ auto RenderSystem::createWindow(Window::Config const& config) const -> Window::E
     return Window::create(config);
 }
 
-auto RenderSystem::createWindow(Window::WindowHandle const handle, Window::Config const& config) const -> Window::Expected
+auto RenderSystem::attachWindow(Window::WindowHandle const handle, Window::Config const& config) const -> Window::Expected
 {
-    return Window::create(handle, config);
+    return Window::attach(handle, config);
 }
 
 } // namespace morpheus::gfx::metal

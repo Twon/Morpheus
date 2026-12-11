@@ -223,7 +223,7 @@ public:
             return {};
         }
 
-        auto osWindow = morpheus::gfx::os::RenderWindow::create(handle, config);
+        auto osWindow = morpheus::gfx::os::RenderWindow::attach(handle, config);
         if (!osWindow)
         {
             return morpheus::conf::exp::unexpected(std::move(osWindow).error());
@@ -277,10 +277,10 @@ private:
     template <SupportsExternalWindow RS>
     [[nodiscard]] auto tryAttachRenderSystem(morpheus::gfx::os::RenderWindow::WindowHandle const handle, morpheus::gfx::WindowConfig const& config) -> bool
     {
-        if constexpr (std::default_initializable<RS> && requires(RS const& rs) { rs.createWindow(handle, config); })
+        if constexpr (std::default_initializable<RS> && requires(RS const& rs) { rs.attachWindow(handle, config); })
         {
             RS system{};
-            if (auto window = system.createWindow(handle, config); window)
+            if (auto window = system.attachWindow(handle, config); window)
             {
                 mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system)), std::move(window).value());
                 return true;
@@ -288,12 +288,12 @@ private:
         }
         else if constexpr (requires(RS const& rs) {
                                RS::create();
-                               rs.createWindow(handle, config);
+                               rs.attachWindow(handle, config);
                            })
         {
             if (auto system = RS::create(); system)
             {
-                if (auto window = system->createWindow(handle, config); window)
+                if (auto window = system->attachWindow(handle, config); window)
                 {
                     mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system).value()), std::move(window).value());
                     return true;
@@ -303,14 +303,14 @@ private:
         else if constexpr (requires(RS const& rs) {
                                RS::enumerateAdapters();
                                RS::create(RS::enumerateAdapters().front());
-                               rs.createWindow(handle, config);
+                               rs.attachWindow(handle, config);
                            })
         {
             if (auto const adapters = RS::enumerateAdapters(); !adapters.empty())
             {
                 if (auto system = RS::create(adapters.front()); system)
                 {
-                    if (auto window = system->createWindow(handle, config); window)
+                    if (auto window = system->attachWindow(handle, config); window)
                     {
                         mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system).value()), std::move(window).value());
                         return true;
@@ -318,9 +318,9 @@ private:
                 }
             }
         }
-        else if constexpr (requires { RS::Window::create(handle, config); })
+        else if constexpr (requires { RS::Window::attach(handle, config); })
         {
-            if (auto window = RS::Window::create(handle, config); window)
+            if (auto window = RS::Window::attach(handle, config); window)
             {
                 mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>{}, std::move(window).value());
                 return true;

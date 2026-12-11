@@ -391,8 +391,12 @@ TEST_CASE("D3D12 RenderWindow wraps an externally owned Win32 HWND without takin
     REQUIRE(renderSystemResult.has_value());
     RenderSystem renderSystem(std::move(renderSystemResult).value());
 
+    // Empty-brace argument selects the Config overload cleanly
+    REQUIRE(renderSystem.createWindow({}).has_value());
+    REQUIRE(RenderWindow::create(renderSystem.factory(), renderSystem.device(), renderSystem.commandQueue(), {}).has_value());
+
     // Null/invalid external handles and null D3D12 inputs are rejected cleanly
-    auto const nullHandleResult = renderSystem.createWindow(HWND{nullptr});
+    auto const nullHandleResult = renderSystem.attachWindow(HWND{nullptr});
     REQUIRE_FALSE(nullHandleResult.has_value());
     REQUIRE_FALSE(nullHandleResult.error().empty());
 
@@ -404,13 +408,13 @@ TEST_CASE("D3D12 RenderWindow wraps an externally owned Win32 HWND without takin
     REQUIRE(hostHandle != nullptr);
     REQUIRE(::IsWindow(hostHandle) != 0);
 
-    auto const nullFactoryResult = RenderWindow::create(nullptr, renderSystem.device(), renderSystem.commandQueue(), hostHandle);
+    auto const nullFactoryResult = RenderWindow::attach(nullptr, renderSystem.device(), renderSystem.commandQueue(), hostHandle);
     REQUIRE_FALSE(nullFactoryResult.has_value());
     REQUIRE_FALSE(nullFactoryResult.error().empty());
 
     {
-        auto wrappedResult = renderSystem.createWindow(hostHandle);
-        INFO("createWindow(external) error: " << (wrappedResult ? std::string{} : wrappedResult.error()));
+        auto wrappedResult = renderSystem.attachWindow(hostHandle);
+        INFO("attachWindow(external) error: " << (wrappedResult ? std::string{} : wrappedResult.error()));
         REQUIRE(wrappedResult.has_value());
 
         RenderWindow wrapped(std::move(wrappedResult).value());

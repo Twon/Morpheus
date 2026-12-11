@@ -181,7 +181,7 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
         REQUIRE_FALSE(badWindow.error().empty());
 
         // Null external window handle fails cleanly across all platforms
-        auto nullExternalWindow = renderSystem->createWindow(RenderWindow::WindowHandle{});
+        auto nullExternalWindow = renderSystem->attachWindow(RenderWindow::WindowHandle{});
         REQUIRE_FALSE(nullExternalWindow.has_value());
         REQUIRE_FALSE(nullExternalWindow.error().empty());
     }

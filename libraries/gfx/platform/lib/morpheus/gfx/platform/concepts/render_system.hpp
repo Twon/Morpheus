@@ -32,7 +32,7 @@ concept RenderSystem = requires {
     { T::enumerateAdapters() } -> AdapterRange;
 
     { t.createWindow(config) } -> std::same_as<conf::exp::expected<typename T::Window, std::string>>;
-    { t.createWindow(handle, config) } -> std::same_as<conf::exp::expected<typename T::Window, std::string>>;
+    { t.attachWindow(handle, config) } -> std::same_as<conf::exp::expected<typename T::Window, std::string>>;
 
     //    requires !meta::Copyable<T>;
     //    { t.adapters() } -> AdapterRange;

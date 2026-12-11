@@ -199,7 +199,7 @@ struct StubRenderSystem
     {
         return conf::exp::expected<Window, std::string>(Window{});
     }
-    [[nodiscard]] static auto createWindow(Window::WindowHandle const handle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    [[nodiscard]] static auto attachWindow(Window::WindowHandle const handle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
     {
         if (handle == nullptr)
         {
@@ -225,7 +225,7 @@ struct FailingRenderSystem
     {
         return conf::exp::unexpected(std::string("simulated window failure"));
     }
-    [[nodiscard]] static auto createWindow(Window::WindowHandle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    [[nodiscard]] static auto attachWindow(Window::WindowHandle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
     {
         return conf::exp::unexpected(std::string("simulated window failure"));
     }
@@ -242,15 +242,15 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         REQUIRE(succeeded.has_value());
         succeeded->run();
 
-        // Empty-brace second argument must select the WindowConfig overload, not the external-handle overload.
+        // Empty-brace second argument selects the WindowConfig overload cleanly.
         auto defaultConfigVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, {});
         REQUIRE(defaultConfigVis.has_value());
 
         int dummyNativeWindow = 0;
-        auto externalVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, static_cast<StubRenderSystem::Window::WindowHandle>(&dummyNativeWindow));
+        auto externalVis = Visualisation<StubRenderSystem>::attach(StubRenderSystem{}, static_cast<StubRenderSystem::Window::WindowHandle>(&dummyNativeWindow));
         REQUIRE(externalVis.has_value());
 
-        auto nullExternalVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, StubRenderSystem::Window::WindowHandle{nullptr});
+        auto nullExternalVis = Visualisation<StubRenderSystem>::attach(StubRenderSystem{}, StubRenderSystem::Window::WindowHandle{nullptr});
         REQUIRE_FALSE(nullExternalVis.has_value());
         REQUIRE(nullExternalVis.error() == "simulated null external handle failure");
 

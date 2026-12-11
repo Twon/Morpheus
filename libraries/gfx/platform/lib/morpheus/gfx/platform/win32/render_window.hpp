@@ -67,7 +67,7 @@ public:
     ///     Optional configuration supplying defaults such as colour depth.
     /// \return
     ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
-    [[nodiscard]] static auto create(WindowHandle window, Config const& config = Config{}) -> Expected;
+    [[nodiscard]] static auto attach(WindowHandle window, Config const& config = Config{}) -> Expected;
 
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }

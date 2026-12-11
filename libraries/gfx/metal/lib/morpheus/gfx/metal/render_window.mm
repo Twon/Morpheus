@@ -59,9 +59,9 @@ auto RenderWindow::create(Config const& config) -> Expected
     return Expected(RenderWindow(std::move(windowResult).value()));
 }
 
-auto RenderWindow::create(WindowHandle const handle, Config const& config) -> Expected
+auto RenderWindow::attach(WindowHandle const handle, Config const& config) -> Expected
 {
-    auto windowResult = gfx::macos::RenderWindow::create(handle, config);
+    auto windowResult = gfx::macos::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());

@@ -310,7 +310,7 @@ auto RenderWindow::create(Config const& config) -> Expected
     }
 }
 
-auto RenderWindow::create(WindowHandle const window, Config const& config) -> Expected
+auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Expected
 {
     auto viewResult = resolveViewHandle(window);
     if (!viewResult)

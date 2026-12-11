@@ -61,14 +61,18 @@ TEST_CASE("Ensure default construction of a win32 render window by defaulted con
 
 TEST_CASE("Wrap an externally owned Win32 HWND without taking ownership", "[morpheus.gfx.win32.render_window.external]")
 {
-    SECTION("Rejects null and invalid window handles")
+    SECTION("Rejects null and invalid window handles while preserving empty-brace Config creation")
     {
-        auto nullResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nullptr));
+        auto defaultConfigResult = RenderWindow::create({});
+        REQUIRE(defaultConfigResult.has_value());
+        REQUIRE(defaultConfigResult->getHandle() != nullptr);
+
+        auto nullResult = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(nullptr));
         REQUIRE_FALSE(nullResult.has_value());
         REQUIRE_FALSE(nullResult.error().empty());
 
         auto invalidHandle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(0xDEADBEEFu));
-        auto invalidResult = RenderWindow::create(invalidHandle);
+        auto invalidResult = RenderWindow::attach(invalidHandle);
         REQUIRE_FALSE(invalidResult.has_value());
         REQUIRE_FALSE(invalidResult.error().empty());
     }
@@ -107,7 +111,7 @@ TEST_CASE("Wrap an externally owned Win32 HWND without taking ownership", "[morp
         REQUIRE(::GetWindowLongPtr(externalHwnd, 0) == sentinel);
 
         {
-            auto wrappedResult = RenderWindow::create(externalHwnd);
+            auto wrappedResult = RenderWindow::attach(externalHwnd);
             REQUIRE(wrappedResult.has_value());
 
             RenderWindow wrapped(std::move(wrappedResult).value());

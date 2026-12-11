@@ -91,11 +91,11 @@ TEST_CASE("Ensure move construction of a x11 render window", "[morpheus.gfx.x11.
 
 TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morpheus.gfx.x11.render_window.external]")
 {
-    auto const nullHandleOnlyResult = RenderWindow::create(RenderWindow::WindowHandle{});
+    auto const nullHandleOnlyResult = RenderWindow::attach(RenderWindow::WindowHandle{});
     REQUIRE_FALSE(nullHandleOnlyResult.has_value());
     REQUIRE_FALSE(nullHandleOnlyResult.error().empty());
 
-    auto const nullDisplayResult = RenderWindow::create(nullptr, RenderWindow::WindowHandle{1ul});
+    auto const nullDisplayResult = RenderWindow::attach(nullptr, RenderWindow::WindowHandle{1ul});
     REQUIRE_FALSE(nullDisplayResult.has_value());
     REQUIRE_FALSE(nullDisplayResult.error().empty());
 
@@ -104,7 +104,7 @@ TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morph
         return; // LCOV_EXCL_LINE
     }
 
-    auto const bogusHandleOnlyResult = RenderWindow::create(RenderWindow::WindowHandle{0x7FFFFFFFul});
+    auto const bogusHandleOnlyResult = RenderWindow::attach(RenderWindow::WindowHandle{0x7FFFFFFFul});
     REQUIRE_FALSE(bogusHandleOnlyResult.has_value());
     REQUIRE_FALSE(bogusHandleOnlyResult.error().empty());
 
@@ -119,19 +119,19 @@ TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morph
     REQUIRE(ownerResult.has_value());
     auto& owner = ownerResult.value();
 
-    auto const zeroHandleResult = RenderWindow::create(owner.getDisplay(), RenderWindow::WindowHandle{});
+    auto const zeroHandleResult = RenderWindow::attach(owner.getDisplay(), RenderWindow::WindowHandle{});
     REQUIRE_FALSE(zeroHandleResult.has_value());
     REQUIRE_FALSE(zeroHandleResult.error().empty());
 
-    auto const bogusHandleResult = RenderWindow::create(owner.getDisplay(), RenderWindow::WindowHandle{0x7FFFFFFFul});
+    auto const bogusHandleResult = RenderWindow::attach(owner.getDisplay(), RenderWindow::WindowHandle{0x7FFFFFFFul});
     REQUIRE_FALSE(bogusHandleResult.has_value());
     REQUIRE_FALSE(bogusHandleResult.error().empty());
 
     // 1. Wrap by WindowHandle alone (opens an internal owned Display connection, does not own the Window).
     {
         XSync(owner.getDisplay(), False);
-        auto wrappedResult = RenderWindow::create(owner.getHandle());
-        INFO("Wrapped by handle RenderWindow::create error: " << (wrappedResult.has_value() ? std::string_view{} : std::string_view{wrappedResult.error()}));
+        auto wrappedResult = RenderWindow::attach(owner.getHandle());
+        INFO("Wrapped by handle RenderWindow::attach error: " << (wrappedResult.has_value() ? std::string_view{} : std::string_view{wrappedResult.error()}));
         REQUIRE(wrappedResult.has_value());
 
         auto& wrapped = wrappedResult.value();
@@ -169,8 +169,8 @@ TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morph
 
     // 2. Wrap by borrowed Display* + WindowHandle (owns neither).
     {
-        auto wrappedResult = RenderWindow::create(owner.getDisplay(), owner.getHandle());
-        INFO("Wrapped RenderWindow::create error: " << (wrappedResult.has_value() ? std::string_view{} : std::string_view{wrappedResult.error()}));
+        auto wrappedResult = RenderWindow::attach(owner.getDisplay(), owner.getHandle());
+        INFO("Wrapped RenderWindow::attach error: " << (wrappedResult.has_value() ? std::string_view{} : std::string_view{wrappedResult.error()}));
         REQUIRE(wrappedResult.has_value());
 
         auto& wrapped = wrappedResult.value();
@@ -221,7 +221,7 @@ TEST_CASE("ScopedXErrorHandler supports nested and sequential scopes and restore
     {
         ScopedXErrorHandler outer(rawDisplay);
         {
-            auto const bogusResult = RenderWindow::create(rawDisplay, RenderWindow::WindowHandle{0x7FFFFFFFul});
+            auto const bogusResult = RenderWindow::attach(rawDisplay, RenderWindow::WindowHandle{0x7FFFFFFFul});
             REQUIRE_FALSE(bogusResult.has_value());
             REQUIRE_FALSE(bogusResult.error().empty());
         }
@@ -276,9 +276,9 @@ TEST_CASE("Shared-display RenderWindow::run filters queued events by wrapped win
     WindowPtr ownedWindowB(rawWindowB, detail::XDestroyWindowDispatch(rawDisplay));
     XSync(rawDisplay, False);
 
-    auto wrappedAResult = RenderWindow::create(rawDisplay, rawWindowA);
+    auto wrappedAResult = RenderWindow::attach(rawDisplay, rawWindowA);
     REQUIRE(wrappedAResult.has_value());
-    auto wrappedBResult = RenderWindow::create(rawDisplay, rawWindowB);
+    auto wrappedBResult = RenderWindow::attach(rawDisplay, rawWindowB);
     REQUIRE(wrappedBResult.has_value());
 
     Atom const wmProtocols = XInternAtom(rawDisplay, "WM_PROTOCOLS", False);

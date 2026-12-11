@@ -272,7 +272,7 @@ struct WxHostWindow
         {
             gdk_display_sync(gdkDisplay);
         }
-        auto check = gfx::x11::RenderWindow::create(nativeHandle);
+        auto check = gfx::x11::RenderWindow::attach(nativeHandle);
         return check.has_value();
 #else
         return false;
@@ -402,8 +402,8 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
     REQUIRE(host.isNativeHandleAlive());
 
     {
-        auto wrappedResult = gfx::os::RenderWindow::create(host.nativeHandle);
-        INFO("gfx::os::RenderWindow::create(external) error: " << (wrappedResult ? std::string{} : wrappedResult.error()));
+        auto wrappedResult = gfx::os::RenderWindow::attach(host.nativeHandle);
+        INFO("gfx::os::RenderWindow::attach(external) error: " << (wrappedResult ? std::string{} : wrappedResult.error()));
         REQUIRE(wrappedResult.has_value());
 
         gfx::os::RenderWindow window(std::move(wrappedResult).value());
@@ -442,7 +442,7 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
 
     // Re-wrapping the exact same external handle proves it remained completely intact
     {
-        auto rewrapped = gfx::os::RenderWindow::create(host.nativeHandle);
+        auto rewrapped = gfx::os::RenderWindow::attach(host.nativeHandle);
         REQUIRE(rewrapped.has_value());
         REQUIRE(rewrapped->getHandle() == host.nativeHandle);
     }
@@ -455,7 +455,7 @@ TEST_CASE("Morpheus platform RenderWindow wraps an externally owned wxWidgets wi
         auto const panelHandle = extractNativeHandle(panel);
         REQUIRE(panelHandle != gfx::os::RenderWindow::WindowHandle{});
         {
-            auto wrappedPanel = gfx::os::RenderWindow::create(panelHandle);
+            auto wrappedPanel = gfx::os::RenderWindow::attach(panelHandle);
             REQUIRE(wrappedPanel.has_value());
             REQUIRE(wrappedPanel->getHandle() == panelHandle);
             REQUIRE(wrappedPanel->width() > 0u);
@@ -500,8 +500,8 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
         REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
 
         {
-            auto windowResult = renderSystem->createWindow(host.nativeHandle);
-            INFO(RenderSystem::getGraphicsApi() << " createWindow(external) error: " << (windowResult ? std::string{} : windowResult.error()));
+            auto windowResult = renderSystem->attachWindow(host.nativeHandle);
+            INFO(RenderSystem::getGraphicsApi() << " attachWindow(external) error: " << (windowResult ? std::string{} : windowResult.error()));
             REQUIRE(windowResult.has_value());
 
             Window window(std::move(windowResult).value());
@@ -516,9 +516,9 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
             auto visRenderSystem = tryCreateRenderSystem<RenderSystem>();
             REQUIRE(visRenderSystem.has_value());
 
-            auto visualisation = Visualisation<RenderSystem>::create(std::move(*visRenderSystem), host.nativeHandle);
+            auto visualisation = Visualisation<RenderSystem>::attach(std::move(*visRenderSystem), host.nativeHandle);
             INFO("Visualisation<" << RenderSystem::getGraphicsApi()
-                                  << ">::create(external) error: " << (visualisation ? std::string{} : visualisation.error()));
+                                  << ">::attach(external) error: " << (visualisation ? std::string{} : visualisation.error()));
             REQUIRE(visualisation.has_value());
         }
 
@@ -527,7 +527,7 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
             auto visRenderSystem = tryCreateRenderSystem<RenderSystem>();
             REQUIRE(visRenderSystem.has_value());
 
-            auto invalidVis = Visualisation<RenderSystem>::create(std::move(*visRenderSystem), typename Window::WindowHandle{});
+            auto invalidVis = Visualisation<RenderSystem>::attach(std::move(*visRenderSystem), typename Window::WindowHandle{});
             REQUIRE_FALSE(invalidVis.has_value());
             REQUIRE_FALSE(invalidVis.error().empty());
         }
@@ -543,8 +543,8 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
         REQUIRE(host.nativeHandle != gfx::os::RenderWindow::WindowHandle{});
 
         {
-            auto windowResult = Window::create(host.nativeHandle);
-            INFO(RenderSystem::getGraphicsApi() << " Window::create(external) error: " << (windowResult ? std::string{} : windowResult.error()));
+            auto windowResult = Window::attach(host.nativeHandle);
+            INFO(RenderSystem::getGraphicsApi() << " Window::attach(external) error: " << (windowResult ? std::string{} : windowResult.error()));
             REQUIRE(windowResult.has_value());
 
             Window window(std::move(windowResult).value());

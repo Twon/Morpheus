@@ -63,17 +63,17 @@ public:
     ///     An expected containing the newly created render window, or an error message on failure.
     [[nodiscard]] auto createWindow(Window::Config const& config, Window::SwapChainOptions const& swapChainOptions) const -> Window::Expected;
 
-    /// Creates a DirectX 12 render window attached to an externally owned Win32 HWND handle.
+    /// Attaches a DirectX 12 render window to an externally owned Win32 HWND handle.
     /// \note The caller retains ownership of the external Win32 handle.
     /// \param[in] handle
     ///     Existing Win32 HWND handle.
     /// \param[in] config
     ///     Optional settings supplying defaults such as colour depth.
     /// \return
-    ///     An expected containing the wrapped render window, or an error message on failure.
-    [[nodiscard]] auto createWindow(Window::WindowHandle handle, Window::Config const& config = {}) const -> Window::Expected;
+    ///     An expected containing the attached render window, or an error message on failure.
+    [[nodiscard]] auto attachWindow(Window::WindowHandle handle, Window::Config const& config = {}) const -> Window::Expected;
 
-    /// Creates a DirectX 12 render window attached to an externally owned Win32 HWND handle with explicit DXGI swap chain options.
+    /// Attaches a DirectX 12 render window to an externally owned Win32 HWND handle with explicit DXGI swap chain options.
     /// \note The caller retains ownership of the external Win32 handle.
     /// \param[in] handle
     ///     Existing Win32 HWND handle.
@@ -82,8 +82,8 @@ public:
     /// \param[in] swapChainOptions
     ///     Options controlling swap chain buffer count, pixel format, vsync, and tearing support.
     /// \return
-    ///     An expected containing the wrapped render window, or an error message on failure.
-    [[nodiscard]] auto createWindow(Window::WindowHandle handle, Window::Config const& config, Window::SwapChainOptions const& swapChainOptions) const
+    ///     An expected containing the attached render window, or an error message on failure.
+    [[nodiscard]] auto attachWindow(Window::WindowHandle handle, Window::Config const& config, Window::SwapChainOptions const& swapChainOptions) const
         -> Window::Expected;
 
     /// Access the underlying DXGI factory (non-owning).

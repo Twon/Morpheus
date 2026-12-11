@@ -63,10 +63,10 @@ auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAt
                                  { return Expected(RenderWindow(std::move(window), std::move(context))); });
 }
 
-auto RenderWindow::create(WindowHandle const handle, Config const& config, CGLContextObj const shareContext) -> Expected
+auto RenderWindow::attach(WindowHandle const handle, Config const& config, CGLContextObj const shareContext) -> Expected
 {
     auto const attributes = detail::buildPixelFormatAttributes(config);
-    auto windowResult = gfx::macos::RenderWindow::create(handle, config);
+    auto windowResult = gfx::macos::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());
@@ -79,10 +79,10 @@ auto RenderWindow::create(WindowHandle const handle, Config const& config, CGLCo
                                  { return Expected(RenderWindow(std::move(window), std::move(context))); });
 }
 
-auto RenderWindow::create(WindowHandle const handle, std::span<Context::PixelFormatAttribute const> const attributes, CGLContextObj const shareContext)
+auto RenderWindow::attach(WindowHandle const handle, std::span<Context::PixelFormatAttribute const> const attributes, CGLContextObj const shareContext)
     -> Expected
 {
-    auto windowResult = gfx::macos::RenderWindow::create(handle);
+    auto windowResult = gfx::macos::RenderWindow::attach(handle);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());

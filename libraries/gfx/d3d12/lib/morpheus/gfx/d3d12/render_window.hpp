@@ -75,7 +75,7 @@ public:
     ///     Options controlling swap chain buffer count, format, scaling, vsync, and tearing support.
     /// \return
     ///     An expected containing the wrapped DirectX 12 render window, or an error message if creation failed.
-    [[nodiscard]] static auto create(IDXGIFactory4* factory,
+    [[nodiscard]] static auto attach(IDXGIFactory4* factory,
                                      ID3D12Device* device,
                                      ID3D12CommandQueue* commandQueue,
                                      WindowHandle handle,

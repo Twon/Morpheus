@@ -182,10 +182,10 @@ auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAt
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
 }
 
-auto RenderWindow::create(WindowHandle const window, Config const& config, Context::Attributes const& contextAttributes) -> Expected
+auto RenderWindow::attach(WindowHandle const window, Config const& config, Context::Attributes const& contextAttributes) -> Expected
 {
     auto const fbAttributes = detail::buildFBConfigAttributes(config);
-    auto windowResult = gfx::x11::RenderWindow::create(window, config);
+    auto windowResult = gfx::x11::RenderWindow::attach(window, config);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());
@@ -194,11 +194,11 @@ auto RenderWindow::create(WindowHandle const window, Config const& config, Conte
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr, true);
 }
 
-auto RenderWindow::create(WindowHandle const window,
+auto RenderWindow::attach(WindowHandle const window,
                           std::span<Context::PixelFormatAttribute const> const fbAttributes,
                           Context::Attributes const& contextAttributes) -> Expected
 {
-    auto windowResult = gfx::x11::RenderWindow::create(window);
+    auto windowResult = gfx::x11::RenderWindow::attach(window);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());
@@ -207,14 +207,14 @@ auto RenderWindow::create(WindowHandle const window,
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
 }
 
-auto RenderWindow::create(DisplayHandle display,
+auto RenderWindow::attach(DisplayHandle display,
                           WindowHandle const window,
                           Config const& config,
                           Context::Attributes const& contextAttributes,
                           Context::GLContextHandle shareContext) -> Expected
 {
     auto const fbAttributes = detail::buildFBConfigAttributes(config);
-    auto windowResult = gfx::x11::RenderWindow::create(display, window, config);
+    auto windowResult = gfx::x11::RenderWindow::attach(display, window, config);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());
@@ -223,13 +223,13 @@ auto RenderWindow::create(DisplayHandle display,
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, shareContext, true);
 }
 
-auto RenderWindow::create(DisplayHandle display,
+auto RenderWindow::attach(DisplayHandle display,
                           WindowHandle const window,
                           std::span<Context::PixelFormatAttribute const> const fbAttributes,
                           Context::Attributes const& contextAttributes,
                           Context::GLContextHandle shareContext) -> Expected
 {
-    auto windowResult = gfx::x11::RenderWindow::create(display, window);
+    auto windowResult = gfx::x11::RenderWindow::attach(display, window);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());

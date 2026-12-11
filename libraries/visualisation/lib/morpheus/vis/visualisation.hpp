@@ -6,7 +6,6 @@
 #include <morpheus/vis/render_system_factory.hpp>
 #include <morpheus/vis/tui.hpp>
 
-#include <concepts>
 #include <string>
 #include <utility>
 
@@ -47,7 +46,7 @@ public:
     [[nodiscard]] static auto create(gfx::WindowConfig const& config = {}) -> conf::exp::expected<Visualisation, std::string>
     requires requires { R::create(); };
 
-    /// Create a visualisation instance encapsulating the given render system and wrapping an externally owned native window handle.
+    /// Attach a visualisation instance encapsulating the given render system to an externally owned native window handle.
     /// \note The caller retains ownership of the external OS window handle.
     /// \param[in] renderSystem
     ///     The render system to own.
@@ -55,9 +54,8 @@ public:
     ///     Existing native OS window handle (HWND on Windows, NSWindow*/NSView* on macOS, X11 Window on Linux).
     /// \param[in] config
     ///     Optional configuration parameters supplying defaults such as colour depth.
-    /// \return An expected containing the created Visualisation or an error message.
-    template <std::same_as<typename R::Window::WindowHandle> Handle>
-    [[nodiscard]] static auto create(R&& renderSystem, Handle externalWindowHandle, gfx::WindowConfig const& config = {})
+    /// \return An expected containing the attached Visualisation or an error message.
+    [[nodiscard]] static auto attach(R&& renderSystem, WindowHandle externalWindowHandle, gfx::WindowConfig const& config = {})
         -> conf::exp::expected<Visualisation, std::string>;
 
     /// Register program options for command-line parsing.
@@ -108,11 +106,10 @@ requires requires { R::create(); }
 }
 
 template <gfx::concepts::RenderSystem R>
-template <std::same_as<typename R::Window::WindowHandle> Handle>
-auto Visualisation<R>::create(R&& renderSystem, Handle const externalWindowHandle, gfx::WindowConfig const& config)
+auto Visualisation<R>::attach(R&& renderSystem, WindowHandle const externalWindowHandle, gfx::WindowConfig const& config)
     -> conf::exp::expected<Visualisation<R>, std::string>
 {
-    auto window = renderSystem.createWindow(externalWindowHandle, config);
+    auto window = renderSystem.attachWindow(externalWindowHandle, config);
     if (!window)
     {
         return conf::exp::unexpected(std::move(window).error());

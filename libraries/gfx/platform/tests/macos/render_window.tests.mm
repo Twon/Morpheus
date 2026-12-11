@@ -106,7 +106,7 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
             [nsWindow setTitle:@"Wrapped NSWindow"];
 
             {
-                auto wrapped = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nsWindow));
+                auto wrapped = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(nsWindow));
                 REQUIRE(wrapped);
                 REQUIRE(wrapped.value().name() == "Wrapped NSWindow");
                 REQUIRE(wrapped.value().width() == 140u);
@@ -120,7 +120,7 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
             NSView* const nsView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 80, 60)];
             REQUIRE(nsView != nil);
             {
-                auto wrappedView = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nsView));
+                auto wrappedView = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(nsView));
                 REQUIRE(wrappedView);
                 REQUIRE(wrappedView.value().width() == 80u);
                 REQUIRE(wrappedView.value().height() == 60u);
@@ -138,14 +138,14 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
 
     SECTION("Rejects invalid handles, missing monitors, and worker-thread creation")
     {
-        auto nullResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nullptr));
+        auto nullResult = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(nullptr));
         REQUIRE_FALSE(nullResult);
         REQUIRE_FALSE(resolveViewHandle(nullptr));
 
         @autoreleasepool
         {
             NSObject* const obj = [[NSObject alloc] init];
-            auto invalidObjResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(obj));
+            auto invalidObjResult = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(obj));
             REQUIRE_FALSE(invalidObjResult);
             REQUIRE_FALSE(resolveViewHandle(static_cast<RenderWindow::WindowHandle>(obj)));
             [obj release];

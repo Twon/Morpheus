@@ -229,7 +229,7 @@ auto RenderWindow::create(DisplayPtr&& display, RenderWindow::Config const& conf
             });
 }
 
-auto RenderWindow::create(WindowHandle const window, Config const& config) -> Expected
+auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Expected
 {
     if (window == WindowHandle{})
     {
@@ -254,7 +254,7 @@ auto RenderWindow::create(WindowHandle const window, Config const& config) -> Ex
         });
 }
 
-auto RenderWindow::create(Display* const display, WindowHandle const window, Config const& config) -> Expected
+auto RenderWindow::attach(Display* const display, WindowHandle const window, Config const& config) -> Expected
 {
     if (display == nullptr)
     {

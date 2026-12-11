@@ -42,11 +42,11 @@ public:
     /// Creates an OpenGL 4 render window backed by the platform OS window and OpenGL context.
     [[nodiscard]] auto createWindow(typename Window::Config const& config = {}) const -> typename Window::Expected { return Window::create(config); }
 
-    /// Creates an OpenGL 4 render window attached to an externally owned native OS window handle.
+    /// Attaches an OpenGL 4 render window to an externally owned native OS window handle.
     /// \note The caller retains ownership of the external OS window handle.
-    [[nodiscard]] auto createWindow(typename Window::WindowHandle handle, typename Window::Config const& config = {}) const -> typename Window::Expected
+    [[nodiscard]] auto attachWindow(typename Window::WindowHandle handle, typename Window::Config const& config = {}) const -> typename Window::Expected
     {
-        return Window::create(handle, config);
+        return Window::attach(handle, config);
     }
 
 private:

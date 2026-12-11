@@ -59,9 +59,9 @@ auto RenderWindow::create(Config const& config) -> conf::exp::expected<RenderWin
     return conf::exp::expected<RenderWindow, std::string>{RenderWindow(std::move(windowResult).value(), std::move(contextResult).value())};
 }
 
-auto RenderWindow::create(WindowHandle const handle, Config const& config) -> Expected
+auto RenderWindow::attach(WindowHandle const handle, Config const& config) -> Expected
 {
-    auto windowResult = gfx::win32::RenderWindow::create(handle, config);
+    auto windowResult = gfx::win32::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());
