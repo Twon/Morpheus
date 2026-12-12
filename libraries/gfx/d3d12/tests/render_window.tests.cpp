@@ -384,4 +384,52 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(::PeekMessage(&quitCheck, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE) == 0);
 }
 
+TEST_CASE("D3D12 RenderWindow wraps an externally owned Win32 HWND without taking ownership", "[morpheus.gfx.d3d12.render_window.external]")
+{
+    auto renderSystemResult = RenderSystem::create();
+    INFO("RenderSystem::create() error: " << (renderSystemResult ? std::string{} : renderSystemResult.error()));
+    REQUIRE(renderSystemResult.has_value());
+    RenderSystem renderSystem(std::move(renderSystemResult).value());
+
+    // Empty-brace argument selects the Config overload cleanly
+    REQUIRE(renderSystem.createWindow({}).has_value());
+    REQUIRE(RenderWindow::create(renderSystem.factory(), renderSystem.device(), renderSystem.commandQueue(), {}).has_value());
+
+    // Null/invalid external handles and null D3D12 inputs are rejected cleanly
+    auto const nullHandleResult = renderSystem.attachWindow(HWND{nullptr});
+    REQUIRE_FALSE(nullHandleResult.has_value());
+    REQUIRE_FALSE(nullHandleResult.error().empty());
+
+    auto hostResult = gfx::win32::RenderWindow::create(hiddenWindowConfig("D3D12 External Host Window", 300u, 200u));
+    INFO("Host win32::RenderWindow::create() error: " << (hostResult ? std::string{} : hostResult.error()));
+    REQUIRE(hostResult.has_value());
+    gfx::win32::RenderWindow hostWindow(std::move(hostResult).value());
+    HWND const hostHandle = hostWindow.getHandle();
+    REQUIRE(hostHandle != nullptr);
+    REQUIRE(::IsWindow(hostHandle) != 0);
+
+    auto const nullFactoryResult = RenderWindow::attach(nullptr, renderSystem.device(), renderSystem.commandQueue(), hostHandle);
+    REQUIRE_FALSE(nullFactoryResult.has_value());
+    REQUIRE_FALSE(nullFactoryResult.error().empty());
+
+    {
+        auto wrappedResult = renderSystem.attachWindow(hostHandle);
+        INFO("attachWindow(external) error: " << (wrappedResult ? std::string{} : wrappedResult.error()));
+        REQUIRE(wrappedResult.has_value());
+
+        RenderWindow wrapped(std::move(wrappedResult).value());
+        REQUIRE(wrapped.getHandle() == hostHandle);
+        REQUIRE(wrapped.swapChain() != nullptr);
+        REQUIRE(wrapped.present().has_value());
+
+        RenderWindow moved(std::move(wrapped));
+        REQUIRE(moved.getHandle() == hostHandle);
+        REQUIRE(wrapped.getHandle() == nullptr);
+        REQUIRE(moved.present().has_value());
+    }
+
+    // Destroying the D3D12 wrapper must leave the externally owned Win32 HWND intact
+    REQUIRE(::IsWindow(hostHandle) != 0);
+}
+
 } // namespace morpheus::gfx::d3d12::test

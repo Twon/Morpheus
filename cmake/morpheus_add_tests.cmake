@@ -126,6 +126,12 @@ function(morpheus_add_tests)
     endif()
 
     include(Catch)
-    catch_discover_tests(${MORPHEUS_NAME} PROPERTIES LABELS ${MORPHEUS_LABELS})
+    # Only forward LABELS when set: an empty LABELS value would swallow Catch's own SKIP_RETURN_CODE 4 property
+    # (turning it into a label), causing tests that SKIP() to be reported as failures by CTest.
+    if (MORPHEUS_LABELS)
+        catch_discover_tests(${MORPHEUS_NAME} PROPERTIES LABELS ${MORPHEUS_LABELS})
+    else()
+        catch_discover_tests(${MORPHEUS_NAME})
+    endif()
 
 endfunction()

@@ -42,7 +42,7 @@ TEST_CASE("Create an AGL RenderWindow attached to external Cocoa handles", "[mor
             [cocoaWindow setTitle:@"External Cocoa Window"];
 
             {
-                auto windowResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(cocoaWindow));
+                auto windowResult = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(cocoaWindow));
                 REQUIRE(windowResult);
 
                 auto& renderWindow = windowResult.value();
@@ -88,7 +88,7 @@ TEST_CASE("Create an AGL RenderWindow attached to external Cocoa handles", "[mor
 
             {
                 auto const attributes = defaultTestAttributes();
-                auto windowResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(view), attributes);
+                auto windowResult = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(view), attributes);
                 REQUIRE(windowResult);
 
                 auto& renderWindow = windowResult.value();
@@ -118,11 +118,11 @@ TEST_CASE("Create an AGL RenderWindow attached to external Cocoa handles", "[mor
         @autoreleasepool
         {
             NSObject* const notAWindow = [[NSObject alloc] init];
-            auto const result = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(notAWindow));
+            auto const result = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(notAWindow));
             REQUIRE_FALSE(result);
             REQUIRE_FALSE(result.error().empty());
 
-            auto const attrsResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(notAWindow), defaultTestAttributes());
+            auto const attrsResult = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(notAWindow), defaultTestAttributes());
             REQUIRE_FALSE(attrsResult);
             REQUIRE_FALSE(attrsResult.error().empty());
 

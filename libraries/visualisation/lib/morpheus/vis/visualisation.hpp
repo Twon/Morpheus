@@ -22,7 +22,8 @@ template <gfx::concepts::RenderSystem R>
 class Visualisation
 {
 public:
-    using Config = VisualisationConfig; ///< The configuration options for visualisation setup.
+    using Config = VisualisationConfig;                    ///< The configuration options for visualisation setup.
+    using WindowHandle = typename R::Window::WindowHandle; ///< Native OS window handle type for the render system.
 
     explicit Visualisation(Visualisation const&) = delete;
     Visualisation& operator=(Visualisation const&) = delete;
@@ -44,6 +45,18 @@ public:
     /// \return An expected containing the created Visualisation or an error message.
     [[nodiscard]] static auto create(gfx::WindowConfig const& config = {}) -> conf::exp::expected<Visualisation, std::string>
     requires requires { R::create(); };
+
+    /// Attach a visualisation instance encapsulating the given render system to an externally owned native window handle.
+    /// \note The caller retains ownership of the external OS window handle.
+    /// \param[in] renderSystem
+    ///     The render system to own.
+    /// \param[in] externalWindowHandle
+    ///     Existing native OS window handle (HWND on Windows, NSWindow*/NSView* on macOS, X11 Window on Linux).
+    /// \param[in] config
+    ///     Optional configuration parameters supplying defaults such as colour depth.
+    /// \return An expected containing the attached Visualisation or an error message.
+    [[nodiscard]] static auto attach(R&& renderSystem, WindowHandle externalWindowHandle, gfx::WindowConfig const& config = {})
+        -> conf::exp::expected<Visualisation, std::string>;
 
     /// Register program options for command-line parsing.
     /// \param[in,out] options
@@ -72,17 +85,7 @@ Visualisation<R>::Visualisation(RenderSystemType&& renderSystem, WindowType&& wi
 template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::create(R&& renderSystem, gfx::WindowConfig const& config) -> conf::exp::expected<Visualisation<R>, std::string>
 {
-    auto window = [&]
-    {
-        if constexpr (requires { renderSystem.createWindow(config); })
-        {
-            return renderSystem.createWindow(config);
-        }
-        else
-        {
-            return WindowType::create(config);
-        }
-    }();
+    auto window = renderSystem.createWindow(config);
     if (!window)
     {
         return conf::exp::unexpected(std::move(window).error());
@@ -103,12 +106,21 @@ requires requires { R::create(); }
 }
 
 template <gfx::concepts::RenderSystem R>
+auto Visualisation<R>::attach(R&& renderSystem, WindowHandle const externalWindowHandle, gfx::WindowConfig const& config)
+    -> conf::exp::expected<Visualisation<R>, std::string>
+{
+    auto window = renderSystem.attachWindow(externalWindowHandle, config);
+    if (!window)
+    {
+        return conf::exp::unexpected(std::move(window).error());
+    }
+    return conf::exp::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(window).value()));
+}
+
+template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::run() -> void
 {
-    if constexpr (requires { mWindow.run(); })
-    {
-        mWindow.run();
-    }
+    mWindow.run();
 }
 
 } // namespace morpheus::vis

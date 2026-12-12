@@ -63,6 +63,16 @@ public:
     ///     An expected containing the newly created Vulkan render window, or an error message on failure.
     [[nodiscard]] auto createWindow(Window::Config const& config = {}) const -> Window::Expected;
 
+    /// Attaches a Vulkan render window to an externally owned native OS window handle.
+    /// \note The caller retains ownership of the external OS window handle.
+    /// \param[in] handle
+    ///     Existing native OS window handle (HWND on Windows, NSWindow*/NSView* on macOS, X11 Window on Linux).
+    /// \param[in] config
+    ///     Optional settings supplying defaults such as colour depth.
+    /// \return
+    ///     An expected containing the attached Vulkan render window, or an error message on failure.
+    [[nodiscard]] auto attachWindow(Window::WindowHandle handle, Window::Config const& config = {}) const -> Window::Expected;
+
 private:
     RenderSystem(std::string_view appName, std::string_view engineName, std::optional<Adapter> const& requestedAdapter);
 

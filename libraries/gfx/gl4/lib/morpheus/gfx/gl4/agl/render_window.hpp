@@ -63,7 +63,7 @@ public:
     ///     Optional existing CGL context to share OpenGL resources with.
     /// \return
     ///     An expected containing the newly created render window, or an error message if creation failed.
-    [[nodiscard]] static auto create(WindowHandle handle, Config const& config = Config{}, CGLContextObj shareContext = nullptr) -> Expected;
+    [[nodiscard]] static auto attach(WindowHandle handle, Config const& config = Config{}, CGLContextObj shareContext = nullptr) -> Expected;
 
     /// Creates a render window attached to an existing Cocoa window (NSWindow*) or view (NSView*) handle using explicit CGL pixel format attributes.
     /// \note The caller retains ownership of the external Cocoa handle.
@@ -75,7 +75,7 @@ public:
     ///     Optional existing CGL context to share OpenGL resources with.
     /// \return
     ///     An expected containing the newly created render window, or an error message if creation failed.
-    [[nodiscard]] static auto create(WindowHandle handle, std::span<Context::PixelFormatAttribute const> attributes, CGLContextObj shareContext = nullptr)
+    [[nodiscard]] static auto attach(WindowHandle handle, std::span<Context::PixelFormatAttribute const> attributes, CGLContextObj shareContext = nullptr)
         -> Expected;
 
     /// \copydoc gfx::RenderWindow::name()

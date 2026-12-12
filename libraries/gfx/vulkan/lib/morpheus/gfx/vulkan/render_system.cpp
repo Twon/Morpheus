@@ -189,6 +189,11 @@ auto RenderSystem::createWindow(Window::Config const& config) const -> Window::E
 {
     return Window::create(mInstance, config);
 }
+
+auto RenderSystem::attachWindow(Window::WindowHandle const handle, Window::Config const& config) const -> Window::Expected
+{
+    return Window::attach(mInstance, handle, config);
+}
 // LCOV_EXCL_STOP
 //---------------------------------------------------------------------------------------------------------------------
 

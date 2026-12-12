@@ -416,7 +416,7 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
             gfx::x11::WindowPtr ownedDefaultWindow(defaultVisualWindow, gfx::x11::detail::XDestroyWindowDispatch(rawDisplay));
             XSync(rawDisplay, False);
 
-            auto const borrowedMismatch = RenderWindow::create(rawDisplay, defaultVisualWindow, nonDefaultAttrs);
+            auto const borrowedMismatch = RenderWindow::attach(rawDisplay, defaultVisualWindow, nonDefaultAttrs);
             REQUIRE_FALSE(borrowedMismatch);
             REQUIRE_FALSE(borrowedMismatch.error().empty());
         }
@@ -443,8 +443,8 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         XSync(rawDisplay, False);
 
         {
-            auto primaryResult = RenderWindow::create(rawDisplay, rawWindow1);
-            INFO("External primary create error: " << (primaryResult.has_value() ? std::string_view{} : std::string_view{primaryResult.error()}));
+            auto primaryResult = RenderWindow::attach(rawDisplay, rawWindow1);
+            INFO("External primary attach error: " << (primaryResult.has_value() ? std::string_view{} : std::string_view{primaryResult.error()}));
             REQUIRE(primaryResult);
 
             auto& primary = primaryResult.value();
@@ -474,8 +474,8 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
             primary.swapBuffers();
 
             auto const explicitAttrs = defaultWindowAttributes();
-            auto sharedResult = RenderWindow::create(rawDisplay, rawWindow2, explicitAttrs, Context::Attributes{}, primary.context().getGL());
-            INFO("External shared create error: " << (sharedResult.has_value() ? std::string_view{} : std::string_view{sharedResult.error()}));
+            auto sharedResult = RenderWindow::attach(rawDisplay, rawWindow2, explicitAttrs, Context::Attributes{}, primary.context().getGL());
+            INFO("External shared attach error: " << (sharedResult.has_value() ? std::string_view{} : std::string_view{sharedResult.error()}));
             REQUIRE(sharedResult);
 
             auto& shared = sharedResult.value();
@@ -504,6 +504,43 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         REQUIRE(attrs1.height == 180);
         REQUIRE(attrs2.width == 96);
         REQUIRE(attrs2.height == 64);
+
+        // Wrap external X11 windows by WindowHandle alone (opens an internal owned X11 display connection).
+        {
+            auto handleOnlyResult = RenderWindow::attach(rawWindow1);
+            INFO("External handle-only attach error: " << (handleOnlyResult.has_value() ? std::string_view{} : std::string_view{handleOnlyResult.error()}));
+            REQUIRE(handleOnlyResult);
+
+            auto& handleOnly = handleOnlyResult.value();
+            REQUIRE(handleOnly.getDisplay() != nullptr);
+            REQUIRE(handleOnly.getDisplay() != rawDisplay);
+            REQUIRE(handleOnly.getHandle() == rawWindow1);
+            REQUIRE(handleOnly.name() == "External X11 Window");
+            REQUIRE(handleOnly.width() == 320u);
+            REQUIRE(handleOnly.height() == 180u);
+            REQUIRE(handleOnly.context().getGL() != nullptr);
+
+            auto prev = handleOnly.makeCurrent();
+            REQUIRE(prev);
+            REQUIRE(glXGetCurrentContext() == handleOnly.context().getGL());
+            handleOnly.swapBuffers();
+            handleOnly.clearCurrent();
+            handleOnly.run();
+
+            auto const explicitAttrs = defaultWindowAttributes();
+            auto handleOnlyExplicitResult = RenderWindow::attach(rawWindow2, explicitAttrs);
+            INFO("External handle-only explicit attach error: " << (handleOnlyExplicitResult.has_value() ? std::string_view{}
+                                                                                                         : std::string_view{handleOnlyExplicitResult.error()}));
+            REQUIRE(handleOnlyExplicitResult);
+            REQUIRE(handleOnlyExplicitResult.value().getDisplay() != nullptr);
+            REQUIRE(handleOnlyExplicitResult.value().getDisplay() != rawDisplay);
+            REQUIRE(handleOnlyExplicitResult.value().getHandle() == rawWindow2);
+            REQUIRE(handleOnlyExplicitResult.value().context().getGL() != nullptr);
+        }
+
+        // External windows must still be alive after single-handle RenderWindow teardown.
+        REQUIRE(XGetWindowAttributes(rawDisplay, rawWindow1, &attrs1) != 0);
+        REQUIRE(XGetWindowAttributes(rawDisplay, rawWindow2, &attrs2) != 0);
     }
 
     SECTION("Move construction and move assignment transfer window and context ownership cleanly")
@@ -598,12 +635,12 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         REQUIRE_FALSE(unsupportedVersionResult);
         REQUIRE_FALSE(unsupportedVersionResult.error().empty());
 
-        auto const nullDisplayDefault = RenderWindow::create(static_cast<RenderWindow::DisplayHandle>(nullptr), RenderWindow::WindowHandle{1ul});
+        auto const nullDisplayDefault = RenderWindow::attach(static_cast<RenderWindow::DisplayHandle>(nullptr), RenderWindow::WindowHandle{1ul});
         REQUIRE_FALSE(nullDisplayDefault);
         REQUIRE_FALSE(nullDisplayDefault.error().empty());
 
         auto const attrs = defaultWindowAttributes();
-        auto const nullDisplayExplicit = RenderWindow::create(static_cast<RenderWindow::DisplayHandle>(nullptr), RenderWindow::WindowHandle{1ul}, attrs);
+        auto const nullDisplayExplicit = RenderWindow::attach(static_cast<RenderWindow::DisplayHandle>(nullptr), RenderWindow::WindowHandle{1ul}, attrs);
         REQUIRE_FALSE(nullDisplayExplicit);
         REQUIRE_FALSE(nullDisplayExplicit.error().empty());
 
@@ -611,21 +648,42 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         REQUIRE(hostWindow);
         auto* const display = hostWindow.value().getDisplay();
 
-        auto const zeroHandleDefault = RenderWindow::create(display, RenderWindow::WindowHandle{});
+        auto const zeroHandleDefault = RenderWindow::attach(display, RenderWindow::WindowHandle{});
         REQUIRE_FALSE(zeroHandleDefault);
         REQUIRE_FALSE(zeroHandleDefault.error().empty());
 
-        auto const zeroHandleExplicit = RenderWindow::create(display, RenderWindow::WindowHandle{}, attrs);
+        auto const zeroHandleExplicit = RenderWindow::attach(display, RenderWindow::WindowHandle{}, attrs);
         REQUIRE_FALSE(zeroHandleExplicit);
         REQUIRE_FALSE(zeroHandleExplicit.error().empty());
 
-        auto const bogusHandleDefault = RenderWindow::create(display, RenderWindow::WindowHandle{0x7FFFFFFFul});
+        auto const bogusHandleDefault = RenderWindow::attach(display, RenderWindow::WindowHandle{0x7FFFFFFFul});
         REQUIRE_FALSE(bogusHandleDefault);
         REQUIRE_FALSE(bogusHandleDefault.error().empty());
 
-        auto const bogusHandleExplicit = RenderWindow::create(display, RenderWindow::WindowHandle{0x7FFFFFFFul}, attrs);
+        auto const bogusHandleExplicit = RenderWindow::attach(display, RenderWindow::WindowHandle{0x7FFFFFFFul}, attrs);
         REQUIRE_FALSE(bogusHandleExplicit);
         REQUIRE_FALSE(bogusHandleExplicit.error().empty());
+
+        // Empty-brace argument selects the Config overload cleanly.
+        auto const defaultConfigResult = RenderWindow::create({});
+        REQUIRE(defaultConfigResult);
+        REQUIRE(defaultConfigResult->getHandle() != RenderWindow::WindowHandle{});
+
+        auto const handleOnlyZeroDefault = RenderWindow::attach(RenderWindow::WindowHandle{});
+        REQUIRE_FALSE(handleOnlyZeroDefault);
+        REQUIRE_FALSE(handleOnlyZeroDefault.error().empty());
+
+        auto const handleOnlyZeroExplicit = RenderWindow::attach(RenderWindow::WindowHandle{}, attrs);
+        REQUIRE_FALSE(handleOnlyZeroExplicit);
+        REQUIRE_FALSE(handleOnlyZeroExplicit.error().empty());
+
+        auto const handleOnlyBogusDefault = RenderWindow::attach(RenderWindow::WindowHandle{0x7FFFFFFFul});
+        REQUIRE_FALSE(handleOnlyBogusDefault);
+        REQUIRE_FALSE(handleOnlyBogusDefault.error().empty());
+
+        auto const handleOnlyBogusExplicit = RenderWindow::attach(RenderWindow::WindowHandle{0x7FFFFFFFul}, attrs);
+        REQUIRE_FALSE(handleOnlyBogusExplicit);
+        REQUIRE_FALSE(handleOnlyBogusExplicit.error().empty());
     }
 }
 

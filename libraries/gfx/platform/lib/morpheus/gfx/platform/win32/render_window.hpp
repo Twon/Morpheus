@@ -3,12 +3,14 @@
 #include <morpheus/core/base/prerequisites.hpp>
 #include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/core/functional/function_ref.hpp>
+#include <morpheus/core/functional/overload.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
 #include <wil/resource.h>
 
 #include <optional>
 #include <string>
+#include <variant>
 
 namespace morpheus::gfx::win32
 {
@@ -20,6 +22,9 @@ namespace detail
 void unregisterWindowClass(ATOM classAtom) noexcept;
 
 using UniqueWindowClass = wil::unique_any<ATOM, decltype(&unregisterWindowClass), unregisterWindowClass, wil::details::pointer_access_all, ATOM, ATOM, 0, ATOM>;
+
+/// Holds either an owned Win32 window handle (destroyed on teardown) or a borrowed external handle.
+using MaybeOwnedHwnd = std::variant<wil::unique_hwnd, HWND>;
 
 } // namespace detail
 
@@ -35,6 +40,7 @@ class RenderWindow : protected gfx::RenderWindow
 public:
     using WindowHandle = HWND;
     using Config = gfx::RenderWindow::Config;
+    using Expected = conf::exp::expected<RenderWindow, std::string>;
     using ResizeCallback = conf::fr::function_ref<void()>;
 
     explicit RenderWindow() = default;
@@ -52,7 +58,16 @@ public:
     ///     The setting to configure the window with.
     /// \return
     ///     An expected of the newly created window, or an error if creation failed.
-    static conf::exp::expected<RenderWindow, std::string> create(Config const& config = Config{});
+    [[nodiscard]] static auto create(Config const& config = Config{}) -> Expected;
+
+    /// Wraps an existing Win32 HWND handle without taking ownership.
+    /// \param[in] window
+    ///     Existing Win32 HWND handle.
+    /// \param[in] config
+    ///     Optional configuration supplying defaults such as colour depth.
+    /// \return
+    ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
+    [[nodiscard]] static auto attach(WindowHandle window, Config const& config = Config{}) -> Expected;
 
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
@@ -110,7 +125,13 @@ public:
     void run();
 
     /// Access the underlying OS Window handle.
-    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.get(); }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle
+    {
+        /// clang
+        return std::visit(
+            functional::Overload{[](wil::unique_hwnd const& owned) noexcept { return owned.get(); }, [](HWND const borrowed) noexcept { return borrowed; }},
+            mWindow);
+    }
 
     /// Access the initiating Win32 module instance handle.
     [[nodiscard]] auto getInstance() const noexcept -> HINSTANCE { return mHInstance.value_or(nullptr); }
@@ -123,15 +144,18 @@ private:
         : gfx::RenderWindow(config)
     {}
 
+    /// Invoked when the native window is destroyed, clearing the window handle.
     void onNativeWindowDestroyed(HWND hWnd) noexcept;
-
+    /// If its an owned window then set the window long ptr to the render window.
+    void setWindowLongPtrIfOwned() noexcept;
+    /// Required friend declaration for Win32 message loop.
     friend LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
     // Declaration order guarantees reverse-order teardown:
-    // mResizeCallback -> mWindow (DestroyWindow) -> mWindowClass (UnregisterClass) -> mHInstance.
+    // mResizeCallback -> mWindow (DestroyWindow if owned) -> mWindowClass (UnregisterClass) -> mHInstance.
     std::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
     detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
-    wil::unique_hwnd mWindow;                      ///< OS window handle.
+    detail::MaybeOwnedHwnd mWindow;                ///< Owned or borrowed OS window handle.
     std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };
 

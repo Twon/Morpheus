@@ -4,6 +4,7 @@
 #include <morpheus/gfx/gl4/xgl/render_window.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
+#include <array>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -102,9 +103,30 @@ struct SelectedVisual
 auto RenderWindow::attachContext(gfx::x11::RenderWindow&& window,
                                  std::span<Context::PixelFormatAttribute const> const fbAttributes,
                                  Context::Attributes const& contextAttributes,
-                                 Context::GLContextHandle shareContext) -> Expected
+                                 Context::GLContextHandle shareContext,
+                                 bool const allowRelaxedFallback) -> Expected
 {
     auto contextResult = Context::create(window.getDisplay(), window.getHandle(), fbAttributes, contextAttributes, shareContext);
+    if (!contextResult && allowRelaxedFallback)
+    {
+        // External X11 windows (e.g. SDL/GTK/Qt) may use a visual whose GLX FBConfig does not match
+        // default depth/stencil/double-buffer requirements; retry with minimal window-capable RGBA attributes
+        // while still matching the window's exact X11 VisualID.
+        static constexpr std::array<Context::PixelFormatAttribute, 7> kRelaxedExternalFBAttributes{
+            GLX_X_RENDERABLE,
+            True,
+            GLX_DRAWABLE_TYPE,
+            GLX_WINDOW_BIT,
+            GLX_RENDER_TYPE,
+            GLX_RGBA_BIT,
+            None,
+        };
+        auto relaxedResult = Context::create(window.getDisplay(), window.getHandle(), kRelaxedExternalFBAttributes, contextAttributes, shareContext);
+        if (relaxedResult)
+        {
+            contextResult = std::move(relaxedResult);
+        }
+    }
     if (!contextResult)
     {
         return conf::exp::unexpected(std::move(contextResult).error());
@@ -160,29 +182,54 @@ auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAt
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
 }
 
-auto RenderWindow::create(DisplayHandle display,
+auto RenderWindow::attach(WindowHandle const window, Config const& config, Context::Attributes const& contextAttributes) -> Expected
+{
+    auto const fbAttributes = detail::buildFBConfigAttributes(config);
+    auto windowResult = gfx::x11::RenderWindow::attach(window, config);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
+
+    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr, true);
+}
+
+auto RenderWindow::attach(WindowHandle const window,
+                          std::span<Context::PixelFormatAttribute const> const fbAttributes,
+                          Context::Attributes const& contextAttributes) -> Expected
+{
+    auto windowResult = gfx::x11::RenderWindow::attach(window);
+    if (!windowResult)
+    {
+        return conf::exp::unexpected(std::move(windowResult).error());
+    }
+
+    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
+}
+
+auto RenderWindow::attach(DisplayHandle display,
                           WindowHandle const window,
                           Config const& config,
                           Context::Attributes const& contextAttributes,
                           Context::GLContextHandle shareContext) -> Expected
 {
     auto const fbAttributes = detail::buildFBConfigAttributes(config);
-    auto windowResult = gfx::x11::RenderWindow::create(display, window, config);
+    auto windowResult = gfx::x11::RenderWindow::attach(display, window, config);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());
     }
 
-    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, shareContext);
+    return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, shareContext, true);
 }
 
-auto RenderWindow::create(DisplayHandle display,
+auto RenderWindow::attach(DisplayHandle display,
                           WindowHandle const window,
                           std::span<Context::PixelFormatAttribute const> const fbAttributes,
                           Context::Attributes const& contextAttributes,
                           Context::GLContextHandle shareContext) -> Expected
 {
-    auto windowResult = gfx::x11::RenderWindow::create(display, window);
+    auto windowResult = gfx::x11::RenderWindow::attach(display, window);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());

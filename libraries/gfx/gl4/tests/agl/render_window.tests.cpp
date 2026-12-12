@@ -277,7 +277,7 @@ TEST_CASE("Create and operate an AGL RenderWindow", "[morpheus.gfx.gl4.agl.rende
         REQUIRE_FALSE(badAttrsResult);
         REQUIRE_FALSE(badAttrsResult.error().empty());
 
-        auto nullHandleResult = RenderWindow::create(static_cast<RenderWindow::WindowHandle>(nullptr));
+        auto nullHandleResult = RenderWindow::attach(static_cast<RenderWindow::WindowHandle>(nullptr));
         REQUIRE_FALSE(nullHandleResult);
         REQUIRE_FALSE(nullHandleResult.error().empty());
 

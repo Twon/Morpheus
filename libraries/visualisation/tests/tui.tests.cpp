@@ -161,32 +161,57 @@ concept ExposesRenderSystem = requires(T v) { v.renderSystem(); };
 template <typename T>
 concept ExposesWindow = requires(T v) { v.window(); };
 
+struct StubWindow : gfx::RenderWindow
+{
+    using WindowHandle = void*;
+    using Config = gfx::WindowConfig;
+
+    explicit StubWindow() = default;
+    explicit StubWindow(StubWindow const&) = delete;
+    auto operator=(StubWindow const&) -> StubWindow& = delete;
+    explicit StubWindow(StubWindow&&) noexcept = default;
+    auto operator=(StubWindow&&) noexcept -> StubWindow& = default;
+    ~StubWindow() = default;
+
+    [[nodiscard]] auto visible() const noexcept -> bool { return false; }
+    [[nodiscard]] auto hasFocus() const noexcept -> bool { return false; }
+    [[nodiscard]] auto backingScaleFactor() const noexcept -> double { return 1.0; }
+    [[nodiscard]] auto drawableWidth() const noexcept -> std::uint32_t { return width(); }
+    [[nodiscard]] auto drawableHeight() const noexcept -> std::uint32_t { return height(); }
+    [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return nullptr; }
+    auto show() -> void {}
+    auto resize() -> void {}
+    auto run() -> void { ++runCount; }
+
+    int runCount = 0;
+};
+
 struct StubRenderSystem
 {
-    struct Window
-    {
-        using Config = gfx::WindowConfig;
-        int runCount = 0;
-
-        auto run() -> void { ++runCount; }
-    };
-
+    using Window = StubWindow;
     using Adapter = gfx::Adapter<std::string>;
 
     [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Stub"; }
     [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view { return "Stub test backend"; }
     [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
     [[nodiscard]] static auto create() -> conf::exp::expected<StubRenderSystem, std::string> { return StubRenderSystem{}; }
-    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string> { return Window{}; }
+    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    {
+        return conf::exp::expected<Window, std::string>(Window{});
+    }
+    [[nodiscard]] static auto attachWindow(Window::WindowHandle const handle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    {
+        if (handle == nullptr)
+        {
+            return conf::exp::unexpected(std::string("simulated null external handle failure"));
+        }
+        return conf::exp::expected<Window, std::string>(Window{});
+    }
 };
 
 struct FailingRenderSystem
 {
-    struct Window
-    {
-        using Config = gfx::WindowConfig;
-    };
-
+    using Window = StubWindow;
     using Adapter = gfx::Adapter<std::string>;
 
     [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Failing"; }
@@ -197,6 +222,10 @@ struct FailingRenderSystem
         return conf::exp::unexpected(std::string("simulated render system failure"));
     }
     [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    {
+        return conf::exp::unexpected(std::string("simulated window failure"));
+    }
+    [[nodiscard]] static auto attachWindow(Window::WindowHandle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
     {
         return conf::exp::unexpected(std::string("simulated window failure"));
     }
@@ -212,6 +241,18 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         auto succeeded = Visualisation<StubRenderSystem>::create(gfx::WindowConfig{});
         REQUIRE(succeeded.has_value());
         succeeded->run();
+
+        // Empty-brace second argument selects the WindowConfig overload cleanly.
+        auto defaultConfigVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, {});
+        REQUIRE(defaultConfigVis.has_value());
+
+        int dummyNativeWindow = 0;
+        auto externalVis = Visualisation<StubRenderSystem>::attach(StubRenderSystem{}, static_cast<StubRenderSystem::Window::WindowHandle>(&dummyNativeWindow));
+        REQUIRE(externalVis.has_value());
+
+        auto nullExternalVis = Visualisation<StubRenderSystem>::attach(StubRenderSystem{}, StubRenderSystem::Window::WindowHandle{nullptr});
+        REQUIRE_FALSE(nullExternalVis.has_value());
+        REQUIRE(nullExternalVis.error() == "simulated null external handle failure");
 
         STATIC_REQUIRE(gfx::concepts::RenderSystem<FailingRenderSystem>);
         auto failed = Visualisation<FailingRenderSystem>::create(gfx::WindowConfig{});
@@ -237,11 +278,19 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         metalConfig.visible = false;
         metalConfig.fullScreen = false;
 
-        auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
-        REQUIRE(metalVis.has_value());
+        if (!gfx::metal::RenderSystem::enumerateAdapters().empty())
+        {
+            auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
+            REQUIRE(metalVis.has_value());
 
-        auto metalDefaultVis = Visualisation<gfx::metal::RenderSystem>::create(metalConfig);
-        REQUIRE(metalDefaultVis.has_value());
+            auto metalDefaultVis = Visualisation<gfx::metal::RenderSystem>::create(metalConfig);
+            REQUIRE(metalDefaultVis.has_value());
+        }
+        else
+        {
+            auto metalVis = Visualisation<gfx::metal::RenderSystem>::create(gfx::metal::RenderSystem{}, metalConfig);
+            REQUIRE_FALSE(metalVis.has_value());
+        }
 
         gfx::WindowConfig badMonitorConfig = metalConfig;
         badMonitorConfig.monitor = gfx::Monitor{"NonExistentVisualisationDisplay", 0, 0, 800, 600, false};

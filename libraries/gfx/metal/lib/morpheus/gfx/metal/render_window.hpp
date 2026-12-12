@@ -45,7 +45,7 @@ public:
     ///     Optional configuration supplying defaults such as colour depth.
     /// \return
     ///     An expected containing the wrapped Metal render window, or an error message if creation failed.
-    [[nodiscard]] static auto create(WindowHandle handle, Config const& config = Config{}) -> Expected;
+    [[nodiscard]] static auto attach(WindowHandle handle, Config const& config = Config{}) -> Expected;
 
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return mWindow.name(); }

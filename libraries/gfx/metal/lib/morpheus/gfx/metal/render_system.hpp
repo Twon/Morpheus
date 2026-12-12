@@ -48,6 +48,16 @@ public:
     ///     An expected containing the newly created Metal render window, or an error message if creation failed.
     [[nodiscard]] auto createWindow(Window::Config const& config = {}) const -> Window::Expected;
 
+    /// Attaches a Metal render window to an externally owned Cocoa NSWindow* or NSView* handle.
+    /// \note The caller retains ownership of the external Cocoa handle.
+    /// \param[in] handle
+    ///     Existing Cocoa NSWindow* or NSView* handle.
+    /// \param[in] config
+    ///     Optional settings supplying defaults such as colour depth.
+    /// \return
+    ///     An expected containing the attached Metal render window, or an error message if creation failed.
+    [[nodiscard]] auto attachWindow(Window::WindowHandle handle, Window::Config const& config = {}) const -> Window::Expected;
+
 private:
     class Implementation;
 };

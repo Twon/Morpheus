@@ -14,22 +14,35 @@ namespace
 
 [[nodiscard]] auto configureMetalLayer(gfx::macos::RenderWindow& window) -> conf::exp::expected<void, std::string>
 {
-    auto layerResult = window.ensureMetalLayer();
-    if (!layerResult)
-    {
-        return conf::exp::unexpected(std::move(layerResult).error());
-    }
-
     @autoreleasepool
     {
-        auto* const metalLayer = static_cast<CAMetalLayer*>(layerResult.value());
-        if ([metalLayer device] == nil)
+        // Validate Metal device availability before mutating the host view's layer.
+        // Preserve attachment if the view already carries a CAMetalLayer with a device.
+        auto* const existingLayer = static_cast<CAMetalLayer*>(window.getMetalLayer());
+        bool const hasExistingDevice = existingLayer != nil && [existingLayer device] != nil;
+
+        id<MTLDevice> acquiredDevice = nil;
+        if (!hasExistingDevice)
         {
-            if (id<MTLDevice> const device = MTLCreateSystemDefaultDevice(); device != nil)
+            acquiredDevice = MTLCreateSystemDefaultDevice();
+            if (acquiredDevice == nil)
             {
-                [metalLayer setDevice:device];
-                [device release];
+                return conf::exp::unexpected(std::string{"Failed to acquire default Metal device"});
             }
+        }
+
+        auto layerResult = window.ensureMetalLayer();
+        if (!layerResult)
+        {
+            [acquiredDevice release];
+            return conf::exp::unexpected(std::move(layerResult).error());
+        }
+
+        auto* const metalLayer = static_cast<CAMetalLayer*>(layerResult.value());
+        if (acquiredDevice != nil)
+        {
+            [metalLayer setDevice:acquiredDevice];
+            [acquiredDevice release];
         }
         [metalLayer setPixelFormat:MTLPixelFormatBGRA8Unorm];
     }
@@ -59,9 +72,9 @@ auto RenderWindow::create(Config const& config) -> Expected
     return Expected(RenderWindow(std::move(windowResult).value()));
 }
 
-auto RenderWindow::create(WindowHandle const handle, Config const& config) -> Expected
+auto RenderWindow::attach(WindowHandle const handle, Config const& config) -> Expected
 {
-    auto windowResult = gfx::macos::RenderWindow::create(handle, config);
+    auto windowResult = gfx::macos::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
         return conf::exp::unexpected(std::move(windowResult).error());

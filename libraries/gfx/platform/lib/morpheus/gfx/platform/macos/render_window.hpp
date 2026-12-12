@@ -53,7 +53,7 @@ public:
     ///     Optional configuration supplying defaults such as colour depth.
     /// \return
     ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
-    [[nodiscard]] static auto create(WindowHandle const window, Config const& config = Config{}) -> Expected;
+    [[nodiscard]] static auto attach(WindowHandle const window, Config const& config = Config{}) -> Expected;
 
     /// Runs the macOS Cocoa application event loop (NSApplication::run) for interactive applications.
     static void runEventLoop();
