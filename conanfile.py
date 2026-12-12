@@ -111,6 +111,11 @@ class Morpheus(ConanFile):
                       (compiler == "clang" and version >= Version("19"))
         return not std_support
 
+    def useHive(self):
+        """ Does the current compiler version lack support for std::hive via the STL. """
+        std_support = False # No compiler implement it yet
+        return not std_support
+
     @property
     def useMDSpan(self):
         """ Does the current compiler version lack support for std::mdspan via the STL. """
@@ -120,7 +125,6 @@ class Morpheus(ConanFile):
         msvc_support = compiler == "msvc" and (version > Version("193") or (version == Version("193") and update is not None and Version(str(update)) >= Version("9")))
         std_support = msvc_support or (compiler == "gcc" and version >= Version("16")) or \
                       (compiler == "clang" and version >= Version("18")) or (compiler == "apple-clang" and version >= Version("15"))
-        return not std_support
 
     @property
     def useRanges(self):
@@ -206,6 +210,9 @@ class Morpheus(ConanFile):
 
         if self.useFMT:
             self.requires("fmt/12.1.0", transitive_headers=True, transitive_libs=True)
+
+        if self.useHive:
+            self.requires("plf_colony/7.39", transitive_headers=True)
 
         if self.useMDSpan:
             self.requires("mdspan/0.6.0", transitive_headers=True)

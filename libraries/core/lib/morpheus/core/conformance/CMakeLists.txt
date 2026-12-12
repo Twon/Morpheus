@@ -7,6 +7,7 @@ target_sources(MorpheusCore
             date.hpp
             format.hpp
             expected.hpp
+            hive.hpp
             mdspan.hpp
             outptr.hpp
             print.hpp
@@ -42,6 +43,8 @@ morpheus_conformance_check(
     GNU_VERSION "14"
     CLANG_VERSION "19"
 )
+
+set(HIVE_SUPPORTED OFF) # No compiler support yet
 
 morpheus_conformance_check(
     RESULT MDSPAN_SUPPORTED
@@ -86,6 +89,11 @@ if (NOT ${FORMAT_SUPPORTED})
     message(STATUS "Morpheus: Conformance fallback support for format.")
 endif (NOT ${FORMAT_SUPPORTED})
 
+if (NOT ${HIVE_SUPPORTED})
+    find_package(plf_colony REQUIRED)
+    message(STATUS "Morpheus: Conformance fallback support for hive.")
+endif (NOT ${HIVE_SUPPORTED})
+
 if (NOT ${MDSPAN_SUPPORTED})
     find_package(mdspan REQUIRED)
     message(STATUS "Morpheus: Conformance fallback support for mdspan.")
@@ -124,6 +132,7 @@ target_link_libraries(MorpheusCore
         $<$<NOT:$<BOOL:${DATE_SUPPORTED}>>:date::date>
         $<$<NOT:$<BOOL:${DATE_SUPPORTED}>>:date::date-tz>
         $<$<NOT:$<BOOL:${FORMAT_SUPPORTED}>>:fmt::fmt>
+        $<$<NOT:$<BOOL:${HIVE_SUPPORTED}>>:plf_colony::plf_colony>
         $<$<NOT:$<BOOL:${MDSPAN_SUPPORTED}>>:std::mdspan>
         $<$<NOT:$<BOOL:${OUTPTR_SUPPORTED}>>:out_ptr::out_ptr>
         $<$<NOT:$<BOOL:${RANGES_SUPPORTED}>>:range-v3::range-v3>
