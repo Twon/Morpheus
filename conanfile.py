@@ -403,7 +403,7 @@ class Morpheus(ConanFile):
             core.requires.append("fmt::fmt")
 
         if self.useHive:
-            core.requires.append("hive::hive")
+            core.requires.append("plf_colony::plf_colony")
 
         if self.useMDSpan:
             core.requires.append("mdspan::mdspan")
