@@ -339,7 +339,7 @@ class Morpheus(ConanFile):
             core.requires.append("fmt::fmt")
 
         if self.useHive:
-            core.requires.append("hive::hive")
+            core.requires.append("plf_colony::plf_colony")
 
         if self.useRanges:
             core.requires.append("range-v3::range-v3")
