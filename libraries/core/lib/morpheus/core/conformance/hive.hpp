@@ -10,8 +10,8 @@
     #pragma clang diagnostic push
     #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     #include <plf_colony.h> // IWYU pragma: export
-    #pragma clang diagnostic pop    
-    namespace morpheus::conf { 
+    #pragma clang diagnostic pop
+    namespace morpheus::conf {
         namespace hv {
             template<typename T, typename A = ::std::allocator<T>> using hive = ::plf::colony<T, A>;
         }
