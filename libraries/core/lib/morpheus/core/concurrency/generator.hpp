@@ -3,6 +3,7 @@
 #include <morpheus/core/conformance/coro.hpp>
 #include <morpheus/core/conformance/ranges.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <concepts>
 #include <cstddef>
@@ -34,15 +35,30 @@ struct default_allocator_promise_base
 template <typename Allocator>
 struct allocator_aware_promise_base
 {
-    using rebound_alloc = typename std::allocator_traits<Allocator>::template rebind_alloc<std::byte>;
+    static constexpr std::size_t frame_alignment = std::max(alignof(std::max_align_t), alignof(Allocator));
 
-    /// Number of bytes reserved ahead of the frame for the allocator proxy, rounded up so the frame pointer handed
-    /// back to the compiler remains suitably aligned.
-    static constexpr std::size_t proxy_storage_size() noexcept
+    /// Over-aligned unit used for rebinding `Allocator` so that both the proxy and the coroutine frame are
+    /// suitably aligned even when `Allocator` is a byte allocator backed by an unaligned buffer.
+    struct alignas(frame_alignment) aligned_block
     {
-        constexpr std::size_t proxy_size = sizeof(rebound_alloc);
-        constexpr std::size_t alignment = alignof(std::max_align_t);
-        return (proxy_size + alignment - 1) & ~(alignment - 1);
+        std::byte data[frame_alignment];
+    };
+
+    using rebound_alloc = typename std::allocator_traits<Allocator>::template rebind_alloc<aligned_block>;
+
+    static_assert(alignof(rebound_alloc) <= frame_alignment, "Rebound allocator alignment exceeds frame alignment");
+
+    /// Number of `aligned_block` units reserved ahead of the frame for the allocator proxy.
+    static constexpr std::size_t proxy_blocks() noexcept
+    {
+        return (sizeof(rebound_alloc) + sizeof(aligned_block) - 1) / sizeof(aligned_block);
+    }
+
+    /// Total number of `aligned_block` units needed for the allocator proxy and `frame_size` bytes.
+    static constexpr std::size_t total_blocks(std::size_t frame_size) noexcept
+    {
+        std::size_t const frame_blocks = (frame_size + sizeof(aligned_block) - 1) / sizeof(aligned_block);
+        return frame_blocks + proxy_blocks();
     }
 
     template <typename A>
@@ -50,11 +66,11 @@ struct allocator_aware_promise_base
     {
         using traits = std::allocator_traits<rebound_alloc>;
 
-        std::size_t const total = frame_size + proxy_storage_size();
+        std::size_t const count = total_blocks(frame_size);
         rebound_alloc rebound(alloc);
-        std::byte* storage = traits::allocate(rebound, total);
-        ::new (storage) rebound_alloc(rebound);
-        return storage + proxy_storage_size();
+        aligned_block* storage = traits::allocate(rebound, count);
+        ::new (static_cast<void*>(storage)) rebound_alloc(rebound);
+        return storage + proxy_blocks();
     }
 
     static void* operator new(std::size_t frame_size)
@@ -81,12 +97,11 @@ struct allocator_aware_promise_base
     {
         using traits = std::allocator_traits<rebound_alloc>;
 
-        std::byte* frame_ptr = static_cast<std::byte*>(frame);
-        std::byte* storage = frame_ptr - proxy_storage_size();
+        aligned_block* storage = static_cast<aligned_block*>(frame) - proxy_blocks();
         auto* proxy = std::launder(reinterpret_cast<rebound_alloc*>(storage));
         rebound_alloc alloc = *proxy;
         proxy->~rebound_alloc();
-        traits::deallocate(alloc, storage, frame_size + proxy_storage_size());
+        traits::deallocate(alloc, storage, total_blocks(frame_size));
     }
 };
 

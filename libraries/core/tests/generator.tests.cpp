@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <memory_resource>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -292,6 +293,24 @@ TEST_CASE("Default-constructible custom allocator works without std::allocator_a
     }(4);
 
     REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 4)));
+}
+
+TEST_CASE("Allocator-aware generator aligns storage on unaligned pmr buffer", "[morpheus.concurrency.generator.allocator]")
+{
+    alignas(std::max_align_t) std::byte buffer[4096]{};
+    std::pmr::monotonic_buffer_resource pool(buffer + 1, sizeof(buffer) - 1, std::pmr::null_memory_resource());
+    std::pmr::polymorphic_allocator<std::byte> alloc(&pool);
+
+    auto generator = [](std::allocator_arg_t, std::pmr::polymorphic_allocator<std::byte>, int count)
+        -> Generator<int, std::pmr::polymorphic_allocator<std::byte>>
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            co_yield i;
+        }
+    }(std::allocator_arg, alloc, 5);
+
+    REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 5)));
 }
 
 } // namespace morpheus::concurrency
