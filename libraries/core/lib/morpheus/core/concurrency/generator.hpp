@@ -80,14 +80,14 @@ struct allocator_aware_promise_base
     requires std::convertible_to<A const&, Allocator>
     static void* operator new(std::size_t frame_size, std::allocator_arg_t, A const& alloc, Args&&...)
     {
-        return allocate_frame(frame_size, alloc);
+        return allocate_frame(frame_size, static_cast<Allocator>(alloc));
     }
 
     template <typename This, typename A, typename... Args>
     requires(!std::same_as<std::remove_cvref_t<This>, std::allocator_arg_t>) && std::convertible_to<A const&, Allocator>
     static void* operator new(std::size_t frame_size, This&&, std::allocator_arg_t, A const& alloc, Args&&...)
     {
-        return allocate_frame(frame_size, alloc);
+        return allocate_frame(frame_size, static_cast<Allocator>(alloc));
     }
 
     static void operator delete(void* frame, std::size_t frame_size) noexcept

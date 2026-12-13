@@ -138,19 +138,34 @@ public:
 
 } // namespace
 
+namespace
+{
+
+/// Marked noinline to prevent Heap Allocation eLision Optimization (HALO) in optimized Release builds: when a
+/// coroutine is inlined and its lifetime does not escape the caller's scope, the compiler may elide
+/// `operator new`/`operator delete` and place the frame on the stack, bypassing the allocator under test.
+MORPHEUS_FUNCTION_NOINLINE
+Generator<int, CountingAllocator<>> preventHalo(Generator<int, CountingAllocator<>> generator) noexcept
+{
+    return generator;
+}
+
+} // namespace
+
 TEST_CASE("Generator allocates the coroutine frame with the supplied allocator", "[morpheus.concurrency.generator.allocator]")
 {
     std::vector<std::size_t> allocations;
     std::vector<std::size_t> deallocations;
     CountingAllocator alloc{allocations, deallocations};
 
-    auto generator = [](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
+    auto const makeGenerator = [](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
     {
         for (int i = 0; i < 5; ++i)
         {
             co_yield i;
         }
-    }(std::allocator_arg, alloc);
+    };
+    auto generator = preventHalo(makeGenerator(std::allocator_arg, alloc));
 
     REQUIRE(allocations.size() == 1);
     REQUIRE(deallocations.empty());
@@ -170,13 +185,14 @@ TEST_CASE("Generator deallocates the coroutine frame exactly once with the suppl
     CountingAllocator alloc{allocations, deallocations};
 
     {
-        auto generator = [](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
+        auto const makeGenerator = [](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
         {
             for (int i = 0; i < 5; ++i)
             {
                 co_yield i;
             }
-        }(std::allocator_arg, alloc);
+        };
+        auto generator = preventHalo(makeGenerator(std::allocator_arg, alloc));
 
         auto const expectedRange = conf::ranges::views::iota(0, 5);
         REQUIRE(conf::ranges::equal(generator, expectedRange));
@@ -226,6 +242,7 @@ TEST_CASE("Allocator is used even for an empty generator that is never iterated"
 namespace
 {
 
+MORPHEUS_FUNCTION_NOINLINE
 Generator<int, CountingAllocator<>> freeAllocatorGenerator(std::allocator_arg_t, CountingAllocator<>, int start, int stop)
 {
     for (int i = start; i < stop; ++i)
@@ -236,6 +253,7 @@ Generator<int, CountingAllocator<>> freeAllocatorGenerator(std::allocator_arg_t,
 
 struct MemberAllocatorGenerator
 {
+    MORPHEUS_FUNCTION_NOINLINE
     Generator<int, CountingAllocator<>> generate(std::allocator_arg_t, CountingAllocator<>, int count) const
     {
         for (int i = 0; i < count; ++i)
@@ -287,7 +305,7 @@ TEST_CASE("Allocator works with free function, member function, and capturing la
                     co_yield i;
                 }
             };
-            auto generator = makeGenerator(std::allocator_arg, alloc);
+            auto generator = preventHalo(makeGenerator(std::allocator_arg, alloc));
             REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 3)));
         }
         REQUIRE(allocations.size() == 1);
