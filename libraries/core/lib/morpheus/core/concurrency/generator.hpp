@@ -49,10 +49,7 @@ struct allocator_aware_promise_base
     static_assert(alignof(rebound_alloc) <= frame_alignment, "Rebound allocator alignment exceeds frame alignment");
 
     /// Number of `aligned_block` units reserved ahead of the frame for the allocator proxy.
-    static constexpr std::size_t proxy_blocks() noexcept
-    {
-        return (sizeof(rebound_alloc) + sizeof(aligned_block) - 1) / sizeof(aligned_block);
-    }
+    static constexpr std::size_t proxy_blocks() noexcept { return (sizeof(rebound_alloc) + sizeof(aligned_block) - 1) / sizeof(aligned_block); }
 
     /// Total number of `aligned_block` units needed for the allocator proxy and `frame_size` bytes.
     static constexpr std::size_t total_blocks(std::size_t frame_size) noexcept
@@ -87,7 +84,7 @@ struct allocator_aware_promise_base
     }
 
     template <typename This, typename A, typename... Args>
-    requires (!std::same_as<std::remove_cvref_t<This>, std::allocator_arg_t>) && std::convertible_to<A const&, Allocator>
+    requires(!std::same_as<std::remove_cvref_t<This>, std::allocator_arg_t>) && std::convertible_to<A const&, Allocator>
     static void* operator new(std::size_t frame_size, This&&, std::allocator_arg_t, A const& alloc, Args&&...)
     {
         return allocate_frame(frame_size, alloc);

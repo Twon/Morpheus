@@ -1,3 +1,4 @@
+#include "morpheus/core/base/noinline.hpp"
 #include "morpheus/core/concurrency/generator.hpp"
 #include "morpheus/core/conformance/coro.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
@@ -191,6 +192,19 @@ TEST_CASE("Generator deallocates the coroutine frame exactly once with the suppl
     REQUIRE(deallocations.front() == allocations.front());
 }
 
+namespace
+{
+
+/// Marked noinline to prevent Heap Allocation eLision Optimization (HALO) in optimized Release builds: when an
+/// uniterated coroutine is inlined and its lifetime does not escape the caller's scope, the compiler may elide
+/// `operator new`/`operator delete` and place the frame on the stack, bypassing the allocator under test.
+MORPHEUS_FUNCTION_NOINLINE Generator<int, CountingAllocator<>> emptyAllocatorGenerator(std::allocator_arg_t, CountingAllocator<>)
+{
+    co_return;
+}
+
+} // namespace
+
 TEST_CASE("Allocator is used even for an empty generator that is never iterated", "[morpheus.concurrency.generator.allocator]")
 {
     std::vector<std::size_t> allocations;
@@ -198,8 +212,7 @@ TEST_CASE("Allocator is used even for an empty generator that is never iterated"
     CountingAllocator alloc{allocations, deallocations};
 
     {
-        [[maybe_unused]] auto generator = [](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
-        { co_return; }(std::allocator_arg, alloc);
+        [[maybe_unused]] auto generator = emptyAllocatorGenerator(std::allocator_arg, alloc);
 
         // The coroutine frame is allocated eagerly when the coroutine is created, regardless of iteration.
         REQUIRE(allocations.size() == 1);
@@ -267,13 +280,14 @@ TEST_CASE("Allocator works with free function, member function, and capturing la
     {
         {
             int count = 3;
-            auto generator = [count](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
+            auto const makeGenerator = [count](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
             {
                 for (int i = 0; i < count; ++i)
                 {
                     co_yield i;
                 }
-            }(std::allocator_arg, alloc);
+            };
+            auto generator = makeGenerator(std::allocator_arg, alloc);
             REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 3)));
         }
         REQUIRE(allocations.size() == 1);
@@ -301,8 +315,8 @@ TEST_CASE("Allocator-aware generator aligns storage on unaligned pmr buffer", "[
     std::pmr::monotonic_buffer_resource pool(buffer + 1, sizeof(buffer) - 1, std::pmr::null_memory_resource());
     std::pmr::polymorphic_allocator<std::byte> alloc(&pool);
 
-    auto generator = [](std::allocator_arg_t, std::pmr::polymorphic_allocator<std::byte>, int count)
-        -> Generator<int, std::pmr::polymorphic_allocator<std::byte>>
+    auto generator =
+        [](std::allocator_arg_t, std::pmr::polymorphic_allocator<std::byte>, int count) -> Generator<int, std::pmr::polymorphic_allocator<std::byte>>
     {
         for (int i = 0; i < count; ++i)
         {
