@@ -46,8 +46,7 @@ struct allocator_aware_promise_base
     }
 
     template <typename A>
-    requires std::convertible_to<A, Allocator>
-    static void* operator new(std::size_t frame_size, std::allocator_arg_t, A& alloc)
+    static void* allocate_frame(std::size_t frame_size, A const& alloc)
     {
         using traits = std::allocator_traits<rebound_alloc>;
 
@@ -56,6 +55,26 @@ struct allocator_aware_promise_base
         std::byte* storage = traits::allocate(rebound, total);
         ::new (storage) rebound_alloc(rebound);
         return storage + proxy_storage_size();
+    }
+
+    static void* operator new(std::size_t frame_size)
+    requires std::default_initializable<rebound_alloc>
+    {
+        return allocate_frame(frame_size, rebound_alloc{});
+    }
+
+    template <typename A, typename... Args>
+    requires std::convertible_to<A const&, Allocator>
+    static void* operator new(std::size_t frame_size, std::allocator_arg_t, A const& alloc, Args&&...)
+    {
+        return allocate_frame(frame_size, alloc);
+    }
+
+    template <typename This, typename A, typename... Args>
+    requires (!std::same_as<std::remove_cvref_t<This>, std::allocator_arg_t>) && std::convertible_to<A const&, Allocator>
+    static void* operator new(std::size_t frame_size, This&&, std::allocator_arg_t, A const& alloc, Args&&...)
+    {
+        return allocate_frame(frame_size, alloc);
     }
 
     static void operator delete(void* frame, std::size_t frame_size) noexcept

@@ -209,4 +209,89 @@ TEST_CASE("Allocator is used even for an empty generator that is never iterated"
     REQUIRE(deallocations.size() == 1);
 }
 
+namespace
+{
+
+Generator<int, CountingAllocator<>> freeAllocatorGenerator(std::allocator_arg_t, CountingAllocator<>, int start, int stop)
+{
+    for (int i = start; i < stop; ++i)
+    {
+        co_yield i;
+    }
+}
+
+struct MemberAllocatorGenerator
+{
+    Generator<int, CountingAllocator<>> generate(std::allocator_arg_t, CountingAllocator<>, int count) const
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            co_yield i;
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("Allocator works with free function, member function, and capturing lambda coroutines", "[morpheus.concurrency.generator.allocator]")
+{
+    std::vector<std::size_t> allocations;
+    std::vector<std::size_t> deallocations;
+    CountingAllocator alloc{allocations, deallocations};
+
+    SECTION("Free function with trailing arguments")
+    {
+        {
+            auto generator = freeAllocatorGenerator(std::allocator_arg, alloc, 2, 6);
+            REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(2, 6)));
+        }
+        REQUIRE(allocations.size() == 1);
+        REQUIRE(deallocations.size() == 1);
+        REQUIRE(deallocations.front() == allocations.front());
+    }
+
+    SECTION("Non-static member function with trailing arguments")
+    {
+        {
+            MemberAllocatorGenerator const host;
+            auto generator = host.generate(std::allocator_arg, alloc, 4);
+            REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 4)));
+        }
+        REQUIRE(allocations.size() == 1);
+        REQUIRE(deallocations.size() == 1);
+        REQUIRE(deallocations.front() == allocations.front());
+    }
+
+    SECTION("Capturing lambda")
+    {
+        {
+            int count = 3;
+            auto generator = [count](std::allocator_arg_t, CountingAllocator<>) -> Generator<int, CountingAllocator<>>
+            {
+                for (int i = 0; i < count; ++i)
+                {
+                    co_yield i;
+                }
+            }(std::allocator_arg, alloc);
+            REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 3)));
+        }
+        REQUIRE(allocations.size() == 1);
+        REQUIRE(deallocations.size() == 1);
+        REQUIRE(deallocations.front() == allocations.front());
+    }
+}
+
+TEST_CASE("Default-constructible custom allocator works without std::allocator_arg", "[morpheus.concurrency.generator.allocator]")
+{
+    auto generator = [](int count) -> Generator<int, std::allocator<std::byte>>
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            co_yield i;
+        }
+    }(4);
+
+    REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 4)));
+}
+
 } // namespace morpheus::concurrency
