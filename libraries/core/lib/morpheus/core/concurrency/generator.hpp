@@ -257,6 +257,3 @@ private:
 
 template <typename T, typename Allocator>
 inline constexpr bool ::morpheus::conf::ranges::enable_view<morpheus::concurrency::Generator<T, Allocator>> = true;
-
-template <typename T, typename Allocator>
-inline constexpr bool ::morpheus::conf::ranges::enable_borrowed_range<morpheus::concurrency::Generator<T, Allocator>> = true;
