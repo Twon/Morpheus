@@ -22,15 +22,9 @@ struct NoinlineMemberTest
         return value;
     }
 
-    MORPHEUS_FUNCTION_NOINLINE int get() const
-    {
-        return value;
-    }
+    MORPHEUS_FUNCTION_NOINLINE int get() const { return value; }
 
-    MORPHEUS_FUNCTION_NOINLINE static int multiply(int a, int b)
-    {
-        return a * b;
-    }
+    MORPHEUS_FUNCTION_NOINLINE static int multiply(int a, int b) { return a * b; }
 };
 
 template <typename T>
@@ -59,7 +53,7 @@ MORPHEUS_FUNCTION_NOINLINE conf::st::stacktrace morpheus_test_noinline_stacktrac
 MORPHEUS_FUNCTION_NOINLINE conf::st::stacktrace morpheus_test_noinline_stacktrace_outer()
 {
     auto st = morpheus_test_noinline_stacktrace_inner();
-    [[maybe_unused]] volatile int prevent_tail_call = 1;
+    [[maybe_unused]] int volatile prevent_tail_call = 1;
     return st;
 }
 
