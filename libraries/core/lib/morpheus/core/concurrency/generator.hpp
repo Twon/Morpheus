@@ -146,7 +146,14 @@ struct Generator
 
     Generator& operator=(Generator&& rhs) noexcept
     {
-        coro = std::exchange(rhs.coro, {});
+        if (this != &rhs)
+        {
+            if (coro)
+            {
+                coro.destroy();
+            }
+            coro = std::exchange(rhs.coro, {});
+        }
         return *this;
     }
 

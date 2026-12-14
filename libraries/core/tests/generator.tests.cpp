@@ -345,4 +345,32 @@ TEST_CASE("Allocator-aware generator aligns storage on unaligned pmr buffer", "[
     REQUIRE(conf::ranges::equal(generator, conf::ranges::views::iota(0, 5)));
 }
 
+TEST_CASE("Move-assigning a generator destroys its previous coroutine frame via the allocator", "[morpheus.concurrency.generator.allocator]")
+{
+    std::vector<std::size_t> allocations;
+    std::vector<std::size_t> deallocations;
+    CountingAllocator alloc{allocations, deallocations};
+
+    {
+        auto first = freeAllocatorGenerator(std::allocator_arg, alloc, 0, 2);
+        auto second = freeAllocatorGenerator(std::allocator_arg, alloc, 10, 13);
+
+        REQUIRE(allocations.size() == 2);
+        REQUIRE(deallocations.empty());
+
+        first = std::move(second);
+        REQUIRE(deallocations.size() == 1);
+        REQUIRE(deallocations.front() == allocations.front());
+
+        auto& self = first;
+        first = std::move(self);
+        REQUIRE(deallocations.size() == 1);
+
+        REQUIRE(conf::ranges::equal(first, conf::ranges::views::iota(10, 13)));
+    }
+
+    REQUIRE(allocations.size() == 2);
+    REQUIRE(deallocations.size() == 2);
+}
+
 } // namespace morpheus::concurrency
