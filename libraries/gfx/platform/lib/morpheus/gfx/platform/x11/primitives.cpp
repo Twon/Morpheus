@@ -26,7 +26,11 @@ static_assert(std::is_same_v<Display, ::Display>);
 static_assert(std::is_same_v<Window, ::Window>);
 static_assert(std::is_same_v<Colormap, ::Colormap>);
 static_assert(std::is_same_v<VisualID, ::VisualID>);
+static_assert(std::is_same_v<RROutput, ::RROutput>);
+static_assert(std::is_same_v<RRCrtc, ::RRCrtc>);
 static_assert(std::is_same_v<ScreenResources, ::XRRScreenResources>);
+static_assert(std::is_same_v<OutputInfo, ::XRROutputInfo>);
+static_assert(std::is_same_v<CrtcInfo, ::XRRCrtcInfo>);
 
 namespace
 {
@@ -154,6 +158,22 @@ void XDestroyScreenResource::operator()(typename XDestroyScreenResource::pointer
     if (screenResource)
     {
         XRRFreeScreenResources(screenResource);
+    }
+}
+
+void XFreeOutputInfoDispatch::operator()(typename XFreeOutputInfoDispatch::pointer outputInfo) noexcept
+{
+    if (outputInfo)
+    {
+        XRRFreeOutputInfo(outputInfo);
+    }
+}
+
+void XFreeCrtcInfoDispatch::operator()(typename XFreeCrtcInfoDispatch::pointer crtcInfo) noexcept
+{
+    if (crtcInfo)
+    {
+        XRRFreeCrtcInfo(crtcInfo);
     }
 }
 
@@ -389,6 +409,46 @@ conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* 
     }
 
     return ScreenResourcePtr(resources, detail::XDestroyScreenResource());
+}
+
+conf::exp::expected<OutputInfoPtr, std::string> makeOutputInfo(Display* display, ScreenResources* resources, RROutput output)
+{
+    if (!display)
+    {
+        return conf::exp::unexpected("Display pointer is null!"s);
+    }
+    if (!resources)
+    {
+        return conf::exp::unexpected("Screen resources pointer is null!"s);
+    }
+
+    ::XRROutputInfo* outputInfo = XRRGetOutputInfo(display, resources, output);
+    if (!outputInfo)
+    {
+        return conf::exp::unexpected(conf::fmt::format("Failed to get output info for output {}!", output));
+    }
+
+    return OutputInfoPtr(outputInfo, detail::XFreeOutputInfoDispatch());
+}
+
+conf::exp::expected<CrtcInfoPtr, std::string> makeCrtcInfo(Display* display, ScreenResources* resources, RRCrtc crtc)
+{
+    if (!display)
+    {
+        return conf::exp::unexpected("Display pointer is null!"s);
+    }
+    if (!resources)
+    {
+        return conf::exp::unexpected("Screen resources pointer is null!"s);
+    }
+
+    ::XRRCrtcInfo* crtcInfo = XRRGetCrtcInfo(display, resources, crtc);
+    if (!crtcInfo)
+    {
+        return conf::exp::unexpected(conf::fmt::format("Failed to get CRTC info for CRTC {}!", crtc));
+    }
+
+    return CrtcInfoPtr(crtcInfo, detail::XFreeCrtcInfoDispatch());
 }
 // LCOV_EXCL_STOP
 
