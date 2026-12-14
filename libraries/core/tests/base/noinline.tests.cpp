@@ -58,7 +58,9 @@ MORPHEUS_FUNCTION_NOINLINE conf::st::stacktrace morpheus_test_noinline_stacktrac
 
 MORPHEUS_FUNCTION_NOINLINE conf::st::stacktrace morpheus_test_noinline_stacktrace_outer()
 {
-    return morpheus_test_noinline_stacktrace_inner();
+    auto st = morpheus_test_noinline_stacktrace_inner();
+    [[maybe_unused]] volatile int prevent_tail_call = 1;
+    return st;
 }
 
 TEST_CASE("MORPHEUS_FUNCTION_NOINLINE can be applied to free, inline, template, and member functions", "[morpheus.base.noinline]")
@@ -75,13 +77,12 @@ TEST_CASE("MORPHEUS_FUNCTION_NOINLINE can be applied to free, inline, template, 
 
 TEST_CASE("MORPHEUS_FUNCTION_NOINLINE preserves stack frames in stacktrace", "[morpheus.base.noinline]")
 {
-    auto const st = morpheus_test_noinline_stacktrace_outer();
-    REQUIRE(st.size() >= 2);
+    auto const direct_st = MORPHEUS_CURRENT_STACKTRACE;
+    auto const nested_st = morpheus_test_noinline_stacktrace_outer();
 
-    auto const stacktrace_str = to_string(st);
-    INFO("Stacktrace:\n" << stacktrace_str);
-    REQUIRE(stacktrace_str.contains("morpheus_test_noinline_stacktrace_inner"));
-    REQUIRE(stacktrace_str.contains("morpheus_test_noinline_stacktrace_outer"));
+    INFO("Direct stacktrace:\n" << to_string(direct_st));
+    INFO("Nested stacktrace:\n" << to_string(nested_st));
+    REQUIRE(nested_st.size() == direct_st.size() + 2);
 }
 
 } // namespace morpheus
