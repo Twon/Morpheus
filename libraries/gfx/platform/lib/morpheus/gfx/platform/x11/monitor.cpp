@@ -49,12 +49,19 @@ concurrency::Generator<Monitor> enumerateMonitors() noexcept
 
     for (int i = 0; i < resources->noutput; ++i)
     {
-        XRROutputInfo* output = XRRGetOutputInfo(display.get(), resources.get(), resources->outputs[i]);
-        if (output && output->connection == RR_Connected)
+        auto outputRes = makeOutputInfo(display.get(), resources.get(), resources->outputs[i]);
+        if (!outputRes.has_value())
         {
-            XRRCrtcInfo* crtc = XRRGetCrtcInfo(display.get(), resources.get(), output->crtc);
-            if (crtc)
+            continue;
+        }
+
+        auto const& output = outputRes.value();
+        if (output->connection == RR_Connected)
+        {
+            auto crtcRes = makeCrtcInfo(display.get(), resources.get(), output->crtc);
+            if (crtcRes.has_value())
             {
+                auto const& crtc = crtcRes.value();
                 co_yield Monitor{output->name,
                                  static_cast<Monitor::PixelDiff>(crtc->x),
                                  static_cast<Monitor::PixelDiff>(crtc->y),
@@ -62,11 +69,8 @@ concurrency::Generator<Monitor> enumerateMonitors() noexcept
                                  static_cast<Monitor::Pixels>(crtc->height),
                                  // X11 allows for there to be no primary monitor set, in which case we just the monitor as coordinates (0, 0) as primary.
                                  (primary == 0) ? crtc->x == 0 && crtc->y == 0 : (resources->outputs[i] == primary)};
-                XRRFreeCrtcInfo(crtc);
             }
         }
-        if (output)
-            XRRFreeOutputInfo(output);
     }
     // LCOV_EXCL_STOP
 }
@@ -96,12 +100,13 @@ auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>
     auto const& resources = screenRes.value();
     for (int i = 0; i < resources->noutput; ++i)
     {
-        XRROutputInfo* const output = XRRGetOutputInfo(display.get(), resources.get(), resources->outputs[i]);
-        if (!output)
+        auto outputRes = makeOutputInfo(display.get(), resources.get(), resources->outputs[i]);
+        if (!outputRes.has_value())
         {
             continue;
         }
 
+        auto const& output = outputRes.value();
         bool const matched = (output->connection == RR_Connected) && (output->name != nullptr) && (monitor.name() == output->name);
         if (matched)
         {
@@ -135,11 +140,8 @@ auto enumerateVideoModes(Monitor const& monitor) -> std::vector<VideoMode>
                     break;
                 }
             }
-            XRRFreeOutputInfo(output);
             break;
         }
-
-        XRRFreeOutputInfo(output);
     }
 
     conf::ranges::sort(modes);

@@ -13,6 +13,8 @@
 
 struct _XDisplay;
 struct _XRRScreenResources;
+struct _XRROutputInfo;
+struct _XRRCrtcInfo;
 
 namespace morpheus::gfx::x11
 {
@@ -21,7 +23,11 @@ using Display = ::_XDisplay;
 using Window = unsigned long;
 using Colormap = unsigned long;
 using VisualID = unsigned long;
+using RROutput = unsigned long;
+using RRCrtc = unsigned long;
 using ScreenResources = ::_XRRScreenResources;
+using OutputInfo = ::_XRROutputInfo;
+using CrtcInfo = ::_XRRCrtcInfo;
 
 namespace detail
 {
@@ -70,6 +76,24 @@ struct XDestroyScreenResource
     void operator()(pointer screenResource) noexcept;
 };
 
+/// \struct XFreeOutputInfoDispatch
+///     A functor to free an XRR output info structure.
+struct XFreeOutputInfoDispatch
+{
+    using pointer = OutputInfo*;
+
+    void operator()(pointer outputInfo) noexcept;
+};
+
+/// \struct XFreeCrtcInfoDispatch
+///     A functor to free an XRR CRTC info structure.
+struct XFreeCrtcInfoDispatch
+{
+    using pointer = CrtcInfo*;
+
+    void operator()(pointer crtcInfo) noexcept;
+};
+
 /// \struct XFreeDeleter
 ///     A functor to release Xlib-allocated memory via XFree.
 struct XFreeDeleter
@@ -83,6 +107,8 @@ using DisplayPtr = std::unique_ptr<Display, detail::XCloseDisplayDispatch>;
 using WindowPtr = boost::scope::unique_resource<Window, detail::XDestroyWindowDispatch>;
 using ColormapPtr = boost::scope::unique_resource<Colormap, detail::XFreeColormapDispatch>;
 using ScreenResourcePtr = std::unique_ptr<ScreenResources, detail::XDestroyScreenResource>;
+using OutputInfoPtr = std::unique_ptr<OutputInfo, detail::XFreeOutputInfoDispatch>;
+using CrtcInfoPtr = std::unique_ptr<CrtcInfo, detail::XFreeCrtcInfoDispatch>;
 template <typename T>
 using XFreePtr = std::unique_ptr<T, detail::XFreeDeleter>;
 
@@ -135,5 +161,19 @@ makeWindow(DisplayPtr&& display, WindowConfig const& config, int screen, VisualI
 /// \param window The window.
 /// \return An expected containing the screen resource pointer or an error message.
 conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* display, Window window);
+
+/// Queries XRandR output information for the specified output.
+/// \param display The display pointer.
+/// \param resources The screen resources pointer.
+/// \param output The XRandR output identifier.
+/// \return An expected containing the output info pointer or an error message.
+conf::exp::expected<OutputInfoPtr, std::string> makeOutputInfo(Display* display, ScreenResources* resources, RROutput output);
+
+/// Queries XRandR CRTC information for the specified CRTC.
+/// \param display The display pointer.
+/// \param resources The screen resources pointer.
+/// \param crtc The XRandR CRTC identifier.
+/// \return An expected containing the CRTC info pointer or an error message.
+conf::exp::expected<CrtcInfoPtr, std::string> makeCrtcInfo(Display* display, ScreenResources* resources, RRCrtc crtc);
 
 } // namespace morpheus::gfx::x11
