@@ -7,6 +7,7 @@ target_sources(MorpheusCore
             compiler.hpp
             debugging.hpp
             exceptions.hpp
+            noinline.hpp
             platform.hpp
             prerequisites.hpp
             sanitizers.hpp
