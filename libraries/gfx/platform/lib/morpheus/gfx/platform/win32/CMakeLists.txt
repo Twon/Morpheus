@@ -12,6 +12,7 @@ target_sources(MorpheusGfxPlatform
         error.cpp
         monitor.cpp
         render_window.cpp
+        window_loop.cpp
 )
 
 target_link_libraries(MorpheusCore

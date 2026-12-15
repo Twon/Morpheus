@@ -525,7 +525,6 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
             REQUIRE(glXGetCurrentContext() == handleOnly.context().getGL());
             handleOnly.swapBuffers();
             handleOnly.clearCurrent();
-            handleOnly.run();
 
             auto const explicitAttrs = defaultWindowAttributes();
             auto handleOnlyExplicitResult = RenderWindow::attach(rawWindow2, explicitAttrs);

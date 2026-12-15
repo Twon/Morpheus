@@ -1,6 +1,7 @@
 #include <morpheus/application/po/options.hpp>
 #include <morpheus/core/conformance/print.hpp>
 #include <morpheus/gfx/metal/render_system.hpp>
+#include <morpheus/gfx/platform/window_loop.hpp>
 
 #include <iostream>
 #include <optional>
@@ -41,7 +42,9 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    window->run();
+    gfx::WindowLoop loop;
+    (void)loop.addWindow(*window);
+    loop.run();
     return 0;
 }
 // LCOV_EXCL_STOP

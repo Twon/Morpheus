@@ -55,9 +55,6 @@ public:
     ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
     [[nodiscard]] static auto attach(WindowHandle const window, Config const& config = Config{}) -> Expected;
 
-    /// Runs the macOS Cocoa application event loop (NSApplication::run) for interactive applications.
-    static void runEventLoop();
-
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
 
@@ -109,9 +106,6 @@ public:
     void show();
 
     void resize();
-
-    /// Runs the macOS Cocoa application event loop for interactive rendering.
-    void run() { runEventLoop(); }
 
     /// Access the underlying OS Window handle (NSWindow* or wrapped NSView*).
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mHandle; }

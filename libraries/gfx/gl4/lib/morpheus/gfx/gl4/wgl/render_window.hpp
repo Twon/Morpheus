@@ -98,9 +98,6 @@ public:
     /// Synchronises stored dimensions with the underlying Win32 window.
     auto resize() -> void { mWindow.resize(); }
 
-    /// Runs the Win32 message loop for interactive rendering.
-    auto run() -> void { mWindow.run(); }
-
     /// Access the underlying Win32 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 
