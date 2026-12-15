@@ -18,30 +18,6 @@ namespace morpheus::gfx::x11
 namespace
 {
 
-// LCOV_EXCL_START
-auto isEventForWindow(::Display* /*display*/, ::XEvent* const candidate, XPointer const arg) noexcept -> Bool
-{
-    if (candidate == nullptr || arg == nullptr)
-    {
-        return False;
-    }
-
-    RenderWindow::WindowHandle targetWindow{};
-    std::memcpy(&targetWindow, arg, sizeof(targetWindow));
-
-    switch (candidate->type)
-    {
-    case DestroyNotify:
-        return candidate->xdestroywindow.window == targetWindow ? True : False;
-    case ConfigureNotify:
-        return candidate->xconfigure.window == targetWindow ? True : False;
-    case ClientMessage:
-        return candidate->xclient.window == targetWindow ? True : False;
-    default:
-        return candidate->xany.window == targetWindow ? True : False;
-    }
-}
-
 [[nodiscard]] auto resolveExternalConfig(::Display* const display, ::Window const window, RenderWindow::Config const& config, XWindowAttributes const& attrs)
     -> RenderWindow::Config
 {
@@ -187,7 +163,7 @@ auto RenderWindow::create(RenderWindow::Config const& config) -> Expected
             auto const targetMonitor = resolveMonitor(config.monitor, monitors);
             if (config.monitor.has_value() && !targetMonitor.has_value())
             {
-                return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+                return conf::exp::unexpected(conf::fmt::format("Requested monitor '{}' was not found!", config.monitor->name()));
             }
 
             Config resolvedConfig = config;
@@ -214,7 +190,7 @@ auto RenderWindow::create(DisplayPtr&& display, RenderWindow::Config const& conf
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
     {
-        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+        return conf::exp::unexpected(conf::fmt::format("Requested monitor '{}' was not found!", config.monitor->name()));
     }
 
     Config resolvedConfig = config;
@@ -351,35 +327,5 @@ void RenderWindow::resize()
     mWidth = static_cast<std::uint16_t>(std::clamp(attrs.width, 0, maxCoord));
     mHeight = static_cast<std::uint16_t>(std::clamp(attrs.height, 0, maxCoord));
 }
-
-void RenderWindow::run()
-{
-    if (!hasValidNativeWindow() || (static_cast<bool>(mOwnedDisplay) && !mOwnedWindow.allocated()))
-    {
-        return;
-    }
-
-    Atom const wmDeleteWindow = XInternAtom(mDisplay, "WM_DELETE_WINDOW", False);
-    WindowHandle targetWindow = mWindowHandle;
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    auto* const predicateArg = reinterpret_cast<XPointer>(&targetWindow);
-    XEvent event{};
-    while (XIfEvent(mDisplay, &event, &isEventForWindow, predicateArg) == 0)
-    {
-        if (event.type == DestroyNotify)
-        {
-            break;
-        }
-        if (event.type == ClientMessage && wmDeleteWindow != None && event.xclient.format == 32 && static_cast<Atom>(event.xclient.data.l[0]) == wmDeleteWindow)
-        {
-            break;
-        }
-        if (event.type == ConfigureNotify)
-        {
-            resize();
-        }
-    }
-}
-// LCOV_EXCL_STOP
 
 } // namespace morpheus::gfx::x11

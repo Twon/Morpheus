@@ -445,17 +445,6 @@ auto RenderWindow::resize() -> void
     syncSwapChainToWindow();
 }
 
-// LCOV_EXCL_START
-auto RenderWindow::run() -> void
-{
-    if (mWindow.getHandle() == nullptr)
-    {
-        return;
-    }
-    mWindow.run();
-}
-// LCOV_EXCL_STOP
-
 auto RenderWindow::present() -> conf::exp::expected<void, std::string>
 {
     if (!mSwapChain)

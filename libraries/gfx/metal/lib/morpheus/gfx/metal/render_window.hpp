@@ -95,9 +95,6 @@ public:
     /// Synchronises stored dimensions and the internal CAMetalLayer drawable size with the Cocoa window/view.
     auto resize() -> void { mWindow.resize(); }
 
-    /// Runs the macOS Cocoa application event loop for interactive rendering.
-    auto run() -> void { mWindow.run(); }
-
     /// Access the underlying Cocoa window or view handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 

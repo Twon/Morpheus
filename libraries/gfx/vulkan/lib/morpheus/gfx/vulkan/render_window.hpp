@@ -83,11 +83,13 @@ public:
     /// Synchronises stored dimensions and backing surface metrics with the native OS window.
     auto resize() -> void { mWindow.resize(); }
 
-    /// Runs the platform event loop for interactive rendering.
-    auto run() -> void { mWindow.run(); } // LCOV_EXCL_LINE
-
     /// Access the underlying native OS window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
+
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+    /// Access the underlying X11 display connection.
+    [[nodiscard]] auto getDisplay() const noexcept -> ::Display* { return mWindow.getDisplay(); }
+#endif
 
 private:
     friend class RenderSystem;

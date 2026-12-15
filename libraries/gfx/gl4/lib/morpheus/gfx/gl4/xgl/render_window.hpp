@@ -167,9 +167,6 @@ public:
     /// Synchronises stored dimensions with the underlying X11 window.
     auto resize() -> void;
 
-    /// Runs the X11 event loop for interactive rendering.
-    auto run() -> void { mWindow.run(); } // LCOV_EXCL_LINE
-
     /// Swaps the front and back buffers of the attached OpenGL drawable.
     auto swapBuffers() -> void;
 

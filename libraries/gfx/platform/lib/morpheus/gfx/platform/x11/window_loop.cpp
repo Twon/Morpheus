@@ -1,0 +1,324 @@
+#include <morpheus/gfx/platform/window_loop.hpp>
+
+#include <X11/Xlib.h>
+#include <poll.h>
+
+#include <algorithm>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace morpheus::gfx
+{
+
+namespace
+{
+
+[[nodiscard]] auto eventWindowHandle(::XEvent const& event) noexcept -> ::Window
+{
+    switch (event.type)
+    {
+    case DestroyNotify:
+        return event.xdestroywindow.window;
+    case ConfigureNotify:
+        return event.xconfigure.window;
+    case ClientMessage:
+        return event.xclient.window;
+    default:
+        return event.xany.window;
+    }
+}
+
+} // namespace
+
+struct WindowLoop::Impl
+{
+    struct Entry
+    {
+        std::uintptr_t nativeHandle = 0u;
+        ::Display* display = nullptr;
+        ::Window window{};
+        ::Atom wmDeleteWindow = None;
+        ResizeCallback onResize;
+        UpdateCallback onUpdate;
+        bool closed = false;
+    };
+
+    struct PredicateArg
+    {
+        ::Display* display = nullptr;
+        std::vector<Entry> const* entries = nullptr;
+    };
+
+    static auto isEventForTrackedWindow(::Display* /*display*/, ::XEvent* const candidate, ::XPointer const arg) noexcept -> Bool
+    {
+        if (candidate == nullptr || arg == nullptr)
+        {
+            return False;
+        }
+
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        auto const* const predArg = reinterpret_cast<PredicateArg const*>(arg);
+        ::Window const target = eventWindowHandle(*candidate);
+        for (auto const& entry : *predArg->entries)
+        {
+            if (!entry.closed && entry.display == predArg->display && entry.window == target)
+            {
+                return True;
+            }
+        }
+        return False;
+    }
+
+    void pumpEventsForDisplay(::Display* const display)
+    {
+        PredicateArg predArg{display, &entries};
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        auto* const argPtr = reinterpret_cast<::XPointer>(&predArg);
+
+        ::XEvent event{};
+        while (XCheckIfEvent(display, &event, &isEventForTrackedWindow, argPtr) != 0)
+        {
+            ::Window const target = eventWindowHandle(event);
+            for (auto& entry : entries)
+            {
+                if (entry.closed || entry.display != display || entry.window != target)
+                {
+                    continue;
+                }
+
+                if (event.type == DestroyNotify)
+                {
+                    entry.closed = true;
+                }
+                else if (event.type == ClientMessage && entry.wmDeleteWindow != None && event.xclient.format == 32 &&
+                         static_cast<::Atom>(event.xclient.data.l[0]) == entry.wmDeleteWindow)
+                {
+                    entry.closed = true;
+                }
+                else if (event.type == ConfigureNotify && entry.onResize)
+                {
+                    entry.onResize();
+                }
+                break;
+            }
+        }
+    }
+
+    void pumpAllDisplays()
+    {
+        std::vector<::Display*> visited;
+        visited.reserve(entries.size());
+        for (std::size_t i = 0; i < entries.size(); ++i)
+        {
+            ::Display* const display = entries[i].display;
+            if (entries[i].closed || display == nullptr)
+            {
+                continue;
+            }
+            if (std::find(visited.begin(), visited.end(), display) != visited.end())
+            {
+                continue;
+            }
+            visited.push_back(display);
+            pumpEventsForDisplay(display);
+        }
+    }
+
+    void waitForAnyDisplayEvent()
+    {
+        std::vector<::pollfd> fds;
+        fds.reserve(entries.size());
+        for (auto const& entry : entries)
+        {
+            if (entry.closed || entry.display == nullptr)
+            {
+                continue;
+            }
+            XFlush(entry.display);
+            if (XPending(entry.display) > 0)
+            {
+                return;
+            }
+            int const fd = ConnectionNumber(entry.display);
+            bool const alreadyAdded = std::any_of(fds.begin(), fds.end(), [fd](::pollfd const& p) { return p.fd == fd; });
+            if (!alreadyAdded)
+            {
+                fds.push_back(::pollfd{fd, POLLIN, 0});
+            }
+        }
+        if (!fds.empty())
+        {
+            (void)::poll(fds.data(), static_cast<::nfds_t>(fds.size()), 50);
+        }
+    }
+
+    void pruneClosed() noexcept
+    {
+        auto const it = std::remove_if(entries.begin(), entries.end(), [](Entry const& entry) { return entry.closed; });
+        entries.erase(it, entries.end());
+    }
+
+    [[nodiscard]] auto hasUpdateCallbacks() const noexcept -> bool
+    {
+        return std::any_of(entries.begin(), entries.end(), [](Entry const& entry) { return static_cast<bool>(entry.onUpdate); });
+    }
+
+    void invokeUpdates()
+    {
+        for (std::size_t i = 0; i < entries.size() && running; ++i)
+        {
+            if (!entries[i].closed && entries[i].onUpdate)
+            {
+                entries[i].onUpdate();
+            }
+        }
+    }
+
+    std::vector<Entry> entries;
+    bool running = false;
+};
+
+WindowLoop::WindowLoop()
+    : mImpl(std::make_unique<Impl>())
+{}
+
+WindowLoop::~WindowLoop() = default;
+
+WindowLoop::WindowLoop(WindowLoop&&) noexcept = default;
+auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
+
+auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
+                               void* const nativeDisplay,
+                               ResizeCallback onResize,
+                               UpdateCallback onUpdate) -> bool
+{
+    if (nativeHandle == 0u || nativeDisplay == nullptr || !mImpl)
+    {
+        return false;
+    }
+
+    auto const duplicate = std::any_of(mImpl->entries.begin(),
+                                       mImpl->entries.end(),
+                                       [nativeHandle](Impl::Entry const& entry) { return !entry.closed && entry.nativeHandle == nativeHandle; });
+    if (duplicate)
+    {
+        return false;
+    }
+
+    auto* const display = static_cast<::Display*>(nativeDisplay);
+    auto const window = static_cast<::Window>(nativeHandle);
+    ::Atom const wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
+
+    mImpl->entries.push_back(Impl::Entry{nativeHandle, display, window, wmDeleteWindow, std::move(onResize), std::move(onUpdate), false});
+    return true;
+}
+
+auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle) noexcept -> bool
+{
+    if (nativeHandle == 0u || !mImpl)
+    {
+        return false;
+    }
+
+    auto const it = std::find_if(mImpl->entries.begin(),
+                                 mImpl->entries.end(),
+                                 [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+    if (it == mImpl->entries.end())
+    {
+        return false;
+    }
+    mImpl->entries.erase(it);
+    return true;
+}
+
+void WindowLoop::clear() noexcept
+{
+    if (mImpl)
+    {
+        mImpl->entries.clear();
+    }
+}
+
+auto WindowLoop::windowCount() const noexcept -> std::size_t
+{
+    if (!mImpl)
+    {
+        return 0u;
+    }
+    return static_cast<std::size_t>(
+        std::count_if(mImpl->entries.begin(), mImpl->entries.end(), [](Impl::Entry const& entry) { return !entry.closed; }));
+}
+
+// LCOV_EXCL_START
+auto WindowLoop::pollEvents() -> bool
+{
+    if (!mImpl || mImpl->entries.empty())
+    {
+        return false;
+    }
+
+    bool const wasRunning = mImpl->running;
+    mImpl->running = true;
+
+    mImpl->pumpAllDisplays();
+    mImpl->pruneClosed();
+    if (mImpl->running && !mImpl->entries.empty())
+    {
+        mImpl->invokeUpdates();
+        mImpl->pruneClosed();
+    }
+
+    bool const keepGoing = mImpl->running && !mImpl->entries.empty();
+    if (!wasRunning)
+    {
+        mImpl->running = false;
+    }
+    return keepGoing;
+}
+
+void WindowLoop::run()
+{
+    if (!mImpl || mImpl->entries.empty())
+    {
+        return;
+    }
+
+    mImpl->running = true;
+    while (mImpl->running && !mImpl->entries.empty())
+    {
+        mImpl->pumpAllDisplays();
+        mImpl->pruneClosed();
+        if (!mImpl->running || mImpl->entries.empty())
+        {
+            break;
+        }
+
+        if (mImpl->hasUpdateCallbacks())
+        {
+            mImpl->invokeUpdates();
+            mImpl->pruneClosed();
+        }
+        else
+        {
+            mImpl->waitForAnyDisplayEvent();
+        }
+    }
+    mImpl->running = false;
+}
+// LCOV_EXCL_STOP
+
+void WindowLoop::stop() noexcept
+{
+    if (mImpl)
+    {
+        mImpl->running = false;
+    }
+}
+
+auto WindowLoop::isRunning() const noexcept -> bool
+{
+    return mImpl && mImpl->running;
+}
+
+} // namespace morpheus::gfx
