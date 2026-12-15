@@ -179,9 +179,7 @@ struct WindowLoop::Impl
     bool running = false;
 };
 
-WindowLoop::WindowLoop()
-    : mImpl(std::make_unique<Impl>())
-{}
+WindowLoop::WindowLoop() = default;
 
 WindowLoop::~WindowLoop() = default;
 
@@ -190,7 +188,7 @@ auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
 auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const nativeDisplay, ResizeCallback onResize, UpdateCallback onUpdate) -> bool
 {
-    if (nativeHandle == 0u || nativeDisplay == nullptr || !mImpl)
+    if (nativeHandle == 0u || nativeDisplay == nullptr)
     {
         return false;
     }
@@ -212,7 +210,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const na
 
 auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle) noexcept -> bool
 {
-    if (nativeHandle == 0u || !mImpl)
+    if (nativeHandle == 0u)
     {
         return false;
     }
@@ -229,25 +227,18 @@ auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle) noexcept ->
 
 void WindowLoop::clear() noexcept
 {
-    if (mImpl)
-    {
-        mImpl->entries.clear();
-    }
+    mImpl->entries.clear();
 }
 
 auto WindowLoop::windowCount() const noexcept -> std::size_t
 {
-    if (!mImpl)
-    {
-        return 0u;
-    }
     return static_cast<std::size_t>(std::count_if(mImpl->entries.begin(), mImpl->entries.end(), [](Impl::Entry const& entry) { return !entry.closed; }));
 }
 
 // LCOV_EXCL_START
 auto WindowLoop::pollEvents() -> bool
 {
-    if (!mImpl || mImpl->entries.empty())
+    if (mImpl->entries.empty())
     {
         return false;
     }
@@ -273,7 +264,7 @@ auto WindowLoop::pollEvents() -> bool
 
 void WindowLoop::run()
 {
-    if (!mImpl || mImpl->entries.empty())
+    if (mImpl->entries.empty())
     {
         return;
     }
@@ -304,15 +295,12 @@ void WindowLoop::run()
 
 void WindowLoop::stop() noexcept
 {
-    if (mImpl)
-    {
-        mImpl->running = false;
-    }
+    mImpl->running = false;
 }
 
 auto WindowLoop::isRunning() const noexcept -> bool
 {
-    return mImpl && mImpl->running;
+    return mImpl->running;
 }
 
 } // namespace morpheus::gfx

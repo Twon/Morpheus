@@ -1,11 +1,11 @@
 #pragma once
 
+#include <morpheus/core/conformance/value_types.hpp>
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -110,7 +110,7 @@ private:
     auto addWindowImpl(std::uintptr_t nativeHandle, void* nativeDisplay, ResizeCallback onResize, UpdateCallback onUpdate) -> bool;
     auto removeWindowImpl(std::uintptr_t nativeHandle) noexcept -> bool;
 
-    std::unique_ptr<Impl> mImpl;
+    conf::vt::indirect<Impl> mImpl;
 };
 
 } // namespace morpheus::gfx
