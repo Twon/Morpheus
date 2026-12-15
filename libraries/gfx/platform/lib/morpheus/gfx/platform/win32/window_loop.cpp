@@ -61,10 +61,7 @@ WindowLoop::~WindowLoop() = default;
 WindowLoop::WindowLoop(WindowLoop&&) noexcept = default;
 auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
-auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
-                               void* const /*nativeDisplay*/,
-                               ResizeCallback onResize,
-                               UpdateCallback onUpdate) -> bool
+auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/, ResizeCallback onResize, UpdateCallback onUpdate) -> bool
 {
     if (nativeHandle == 0u || !mImpl)
     {
@@ -78,9 +75,8 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
         return false;
     }
 
-    auto const duplicate = std::any_of(mImpl->entries.begin(),
-                                       mImpl->entries.end(),
-                                       [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+    auto const duplicate =
+        std::any_of(mImpl->entries.begin(), mImpl->entries.end(), [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
     if (duplicate)
     {
         return false;
@@ -97,9 +93,8 @@ auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle) noexcept ->
         return false;
     }
 
-    auto const it = std::find_if(mImpl->entries.begin(),
-                                 mImpl->entries.end(),
-                                 [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+    auto const it =
+        std::find_if(mImpl->entries.begin(), mImpl->entries.end(), [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
     if (it == mImpl->entries.end())
     {
         return false;
