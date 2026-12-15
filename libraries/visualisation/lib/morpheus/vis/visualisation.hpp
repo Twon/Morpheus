@@ -161,8 +161,7 @@ requires requires { R::create(); }
 }
 
 template <gfx::concepts::RenderSystem R>
-auto Visualisation<R>::createWindows(R&& renderSystem, std::span<gfx::WindowConfig const> const configs)
-    -> conf::exp::expected<Visualisation<R>, std::string>
+auto Visualisation<R>::createWindows(R&& renderSystem, std::span<gfx::WindowConfig const> const configs) -> conf::exp::expected<Visualisation<R>, std::string>
 {
     std::vector<WindowEntry> windows;
     windows.reserve(configs.size());

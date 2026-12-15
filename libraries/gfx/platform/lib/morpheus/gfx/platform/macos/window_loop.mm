@@ -36,10 +36,8 @@ namespace
 
 } // namespace
 
-struct WindowLoop::Impl
-{
-    struct Entry
-    {
+struct WindowLoop::Impl {
+    struct Entry {
         std::uintptr_t nativeHandle = 0u;
         NSWindow* hostWindow = nil;
         ResizeCallback onResize;
@@ -49,7 +47,10 @@ struct WindowLoop::Impl
         bool closed = false;
     };
 
-    ~Impl() { clearEntries(); }
+    ~Impl()
+    {
+        clearEntries();
+    }
 
     void removeObservers(Entry& entry) noexcept
     {
@@ -82,17 +83,14 @@ struct WindowLoop::Impl
     {
         @autoreleasepool
         {
-            auto const it = std::remove_if(entries.begin(),
-                                           entries.end(),
-                                           [this](Entry& entry)
-                                           {
-                                               if (!entry.closed)
-                                               {
-                                                   return false;
-                                               }
-                                               removeObservers(entry);
-                                               return true;
-                                           });
+            auto const it = std::remove_if(entries.begin(), entries.end(), [this](Entry& entry) {
+                if (!entry.closed)
+                {
+                    return false;
+                }
+                removeObservers(entry);
+                return true;
+            });
             entries.erase(it, entries.end());
         }
     }
@@ -127,18 +125,14 @@ WindowLoop::~WindowLoop() = default;
 WindowLoop::WindowLoop(WindowLoop&&) noexcept = default;
 auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
-auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
-                               void* const /*nativeDisplay*/,
-                               ResizeCallback onResize,
-                               UpdateCallback onUpdate) -> bool
+auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/, ResizeCallback onResize, UpdateCallback onUpdate) -> bool
 {
     if (nativeHandle == 0u || !mImpl)
     {
         return false;
     }
 
-    auto const duplicate = std::any_of(mImpl->entries.begin(),
-                                       mImpl->entries.end(),
+    auto const duplicate = std::any_of(mImpl->entries.begin(), mImpl->entries.end(),
                                        [nativeHandle](Impl::Entry const& entry) { return !entry.closed && entry.nativeHandle == nativeHandle; });
     if (duplicate)
     {
@@ -165,8 +159,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
         entry.closeObserver = [center addObserverForName:NSWindowWillCloseNotification
                                                   object:hostWindow
                                                    queue:nil
-                                              usingBlock:^(NSNotification* /*note*/)
-                                              {
+                                              usingBlock:^(NSNotification* /*note*/) {
                                                   for (auto& candidate : impl->entries)
                                                   {
                                                       if (candidate.nativeHandle == nativeHandle)
@@ -180,8 +173,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
         entry.resizeObserver = [center addObserverForName:NSWindowDidResizeNotification
                                                    object:hostWindow
                                                     queue:nil
-                                               usingBlock:^(NSNotification* /*note*/)
-                                               {
+                                               usingBlock:^(NSNotification* /*note*/) {
                                                    for (auto& candidate : impl->entries)
                                                    {
                                                        if (candidate.nativeHandle == nativeHandle && !candidate.closed && candidate.onResize)
@@ -206,9 +198,8 @@ auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle) noexcept ->
 
     @autoreleasepool
     {
-        auto const it = std::find_if(mImpl->entries.begin(),
-                                     mImpl->entries.end(),
-                                     [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+        auto const it =
+            std::find_if(mImpl->entries.begin(), mImpl->entries.end(), [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
         if (it == mImpl->entries.end())
         {
             return false;
@@ -233,8 +224,7 @@ auto WindowLoop::windowCount() const noexcept -> std::size_t
     {
         return 0u;
     }
-    return static_cast<std::size_t>(
-        std::count_if(mImpl->entries.begin(), mImpl->entries.end(), [](Impl::Entry const& entry) { return !entry.closed; }));
+    return static_cast<std::size_t>(std::count_if(mImpl->entries.begin(), mImpl->entries.end(), [](Impl::Entry const& entry) { return !entry.closed; }));
 }
 
 // LCOV_EXCL_START
@@ -254,10 +244,7 @@ auto WindowLoop::pollEvents() -> bool
 
         [NSApplication sharedApplication];
 
-        while (NSEvent* const event = [NSApp nextEventMatchingMask:NSEventMaskAny
-                                                         untilDate:[NSDate distantPast]
-                                                            inMode:NSDefaultRunLoopMode
-                                                           dequeue:YES])
+        while (NSEvent* const event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:[NSDate distantPast] inMode:NSDefaultRunLoopMode dequeue:YES])
         {
             [NSApp sendEvent:event];
         }
@@ -319,16 +306,13 @@ void WindowLoop::run()
             @autoreleasepool
             {
                 NSDate* const waitDate = mImpl->hasUpdateCallbacks() ? [NSDate distantPast] : [NSDate distantFuture];
-                if (NSEvent* const firstEvent = [NSApp nextEventMatchingMask:NSEventMaskAny
-                                                                   untilDate:waitDate
-                                                                      inMode:NSDefaultRunLoopMode
-                                                                     dequeue:YES])
+                if (NSEvent* const firstEvent = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:waitDate inMode:NSDefaultRunLoopMode dequeue:YES])
                 {
                     [NSApp sendEvent:firstEvent];
                     while (NSEvent* const nextEvent = [NSApp nextEventMatchingMask:NSEventMaskAny
-                                                                          untilDate:[NSDate distantPast]
-                                                                             inMode:NSDefaultRunLoopMode
-                                                                            dequeue:YES])
+                                                                         untilDate:[NSDate distantPast]
+                                                                            inMode:NSDefaultRunLoopMode
+                                                                           dequeue:YES])
                     {
                         [NSApp sendEvent:nextEvent];
                     }
