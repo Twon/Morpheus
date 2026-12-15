@@ -112,6 +112,12 @@ class Morpheus(ConanFile):
         return not std_support
 
     @property
+    def useHive(self):
+        """ Does the current compiler version lack support for std::hive via the STL. """
+        std_support = False # No compiler implement it yet
+        return not std_support
+
+    @property
     def useRanges(self):
         """ Does the current compiler version lack support for std::ranges via the STL. """
         compiler = self.settings.compiler
@@ -195,6 +201,9 @@ class Morpheus(ConanFile):
 
         if self.useFMT:
             self.requires("fmt/12.1.0", transitive_headers=True, transitive_libs=True)
+
+        if self.useHive:
+            self.requires("plf_colony/7.39", transitive_headers=True)
 
         if self.useRanges:
             self.requires("range-v3/0.12.0", transitive_headers=True)
@@ -350,6 +359,9 @@ class Morpheus(ConanFile):
 
         if self.useFMT:
             core.requires.append("fmt::fmt")
+
+        if self.useHive:
+            core.requires.append("plf_colony::plf_colony")
 
         if self.useRanges:
             core.requires.append("range-v3::range-v3")
