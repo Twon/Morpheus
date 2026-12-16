@@ -257,8 +257,8 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         REQUIRE(attachedIdx.has_value());
         REQUIRE(*attachedIdx == 3u);
         REQUIRE(multiVis->windowCount() == 4u);
-        REQUIRE(multiVis->setWindowUpdateCallback(0u, [] {}));
-        REQUIRE_FALSE(multiVis->setWindowUpdateCallback(99u, [] {}));
+        REQUIRE(multiVis->setWindowUpdateCallback(0u, Visualisation<StubRenderSystem>::UpdateCallback{}));
+        REQUIRE_FALSE(multiVis->setWindowUpdateCallback(99u, Visualisation<StubRenderSystem>::UpdateCallback{}));
         multiVis->run();
 
         auto emptyVis = Visualisation<StubRenderSystem>::createWindows({});
