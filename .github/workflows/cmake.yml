@@ -18,12 +18,8 @@
 name: CMake
 
 on:
-  schedule:
-    - cron: "0 2 * * *"   # Every day at 02:00 UTC
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   build:
