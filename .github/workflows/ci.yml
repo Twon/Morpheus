@@ -44,13 +44,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/integrity_checks.yml
 
-  # Gate 2: CMake build, code coverage, and documentation
-  cmake:
-    name: CMake
+  # Gate 2: Sanitizers, code coverage, documentation, and linters
+  sanitizers:
+    name: Sanitizers
     needs: [pre-commit, integrity-checks]
     permissions:
       contents: read
-    uses: ./.github/workflows/cmake.yml
+    uses: ./.github/workflows/sanitizers.yml
 
   code-coverage:
     name: Code Coverage
@@ -67,32 +67,32 @@ jobs:
       contents: write
     uses: ./.github/workflows/documentation.yml
 
-  # Gate 3: Sanitizers and linters
-  sanitizers:
-    name: Sanitizers
-    needs: [cmake, code-coverage, documentation]
-    permissions:
-      contents: read
-    uses: ./.github/workflows/sanitizers.yml
-
   iwyu:
     name: Include What You Use
-    needs: [cmake, code-coverage, documentation]
+    needs: [pre-commit, integrity-checks]
     permissions:
       contents: read
     uses: ./.github/workflows/iwyu.yml
 
   clang-tidy:
     name: Clang Tidy
-    needs: [cmake, code-coverage, documentation]
+    needs: [pre-commit, integrity-checks]
     permissions:
       contents: read
     uses: ./.github/workflows/clang-tidy.yml
 
+  # Gate 3: CMake build across all compilers
+  cmake:
+    name: CMake
+    needs: [sanitizers, code-coverage, documentation, iwyu, clang-tidy]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/cmake.yml
+
   # Gate 4: Conan packages
   conan:
     name: Conan Package
-    needs: [sanitizers, iwyu, clang-tidy]
+    needs: [cmake]
     permissions:
       contents: read
     uses: ./.github/workflows/conan.yml
