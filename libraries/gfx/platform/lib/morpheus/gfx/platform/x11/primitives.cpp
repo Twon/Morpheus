@@ -44,15 +44,18 @@ constexpr std::uint32_t kByteMask = 0xFFu;
 
 struct ErrorFrame
 {
+    std::atomic<bool> active{false};
     std::atomic<::Display*> targetDisplay{nullptr};
     std::atomic<unsigned long> startSerial{0ul};
+    std::atomic<std::uint64_t> sequence{0u};
     std::atomic<std::uint32_t> capturedError{0u};
 };
 
 // LCOV_EXCL_START
-std::recursive_mutex gXErrorHandlerMutex{};
+std::mutex gXErrorHandlerMutex{};
 std::array<ErrorFrame, kMaxErrorHandlerDepth> gErrorFrames{};
-std::atomic<std::size_t> gErrorFrameDepth{0u};
+std::size_t gActiveErrorHandlerCount{0u};
+std::uint64_t gNextErrorFrameSequence{0u};
 std::atomic<XErrorHandler> gPreviousXErrorHandler{nullptr};
 
 [[nodiscard]] constexpr auto isSerialAtOrAfter(unsigned long const eventSerial, unsigned long const startSerial) noexcept -> bool
@@ -62,23 +65,35 @@ std::atomic<XErrorHandler> gPreviousXErrorHandler{nullptr};
 
 auto handleX11Error(::Display* const display, ::XErrorEvent* const event) noexcept -> int
 {
-    auto const depth = std::min(gErrorFrameDepth.load(std::memory_order_acquire), kMaxErrorHandlerDepth);
-    for (std::size_t remaining = depth; remaining > 0u; --remaining)
+    ErrorFrame* bestFrame = nullptr;
+    std::uint64_t bestSequence = 0u;
+
+    for (auto& frame : gErrorFrames)
     {
-        auto& frame = gErrorFrames[remaining - 1u];
+        if (!frame.active.load(std::memory_order_acquire))
+        {
+            continue;
+        }
         ::Display const* const targetDisplay = frame.targetDisplay.load(std::memory_order_acquire);
         auto const startSerial = frame.startSerial.load(std::memory_order_acquire);
+        auto const sequence = frame.sequence.load(std::memory_order_acquire);
 
         bool const matchesDisplay = targetDisplay != nullptr && display == targetDisplay;
         bool const matchesSerial = event != nullptr && isSerialAtOrAfter(event->serial, startSerial);
-        if (matchesDisplay && matchesSerial)
+        if (matchesDisplay && matchesSerial && sequence > bestSequence)
         {
-            std::uint32_t const packed = kErrorOccurredBit | (static_cast<std::uint32_t>(event->error_code) << kErrorCodeShift) |
-                                         (static_cast<std::uint32_t>(event->request_code) << kRequestCodeShift) | static_cast<std::uint32_t>(event->minor_code);
-            std::uint32_t expected = 0u;
-            frame.capturedError.compare_exchange_strong(expected, packed, std::memory_order_acq_rel);
-            return 0;
+            bestFrame = &frame;
+            bestSequence = sequence;
         }
+    }
+
+    if (bestFrame != nullptr)
+    {
+        std::uint32_t const packed = kErrorOccurredBit | (static_cast<std::uint32_t>(event->error_code) << kErrorCodeShift) |
+                                     (static_cast<std::uint32_t>(event->request_code) << kRequestCodeShift) | static_cast<std::uint32_t>(event->minor_code);
+        std::uint32_t expected = 0u;
+        bestFrame->capturedError.compare_exchange_strong(expected, packed, std::memory_order_acq_rel);
+        return 0;
     }
 
     if (auto const previous = gPreviousXErrorHandler.load(std::memory_order_acquire); previous != nullptr)
@@ -191,21 +206,34 @@ void XFreeDeleter::operator()(void* const ptr) const noexcept
 // LCOV_EXCL_START
 ScopedXErrorHandler::ScopedXErrorHandler(Display* const display) noexcept
     : mDisplay(display)
+    , mSlot(kMaxErrorHandlerDepth)
 {
-    gXErrorHandlerMutex.lock();
-    mDepth = gErrorFrameDepth.load(std::memory_order_relaxed);
-    if (mDepth < kMaxErrorHandlerDepth)
+    unsigned long const startSerial = display != nullptr ? NextRequest(display) : 0ul;
+    std::scoped_lock const lock(gXErrorHandlerMutex);
+    for (std::size_t index = 0u; index < kMaxErrorHandlerDepth; ++index)
     {
-        auto& frame = gErrorFrames[mDepth];
-        frame.capturedError.store(0u, std::memory_order_release);
-        frame.startSerial.store(display != nullptr ? NextRequest(display) : 0ul, std::memory_order_release);
-        frame.targetDisplay.store(display, std::memory_order_release);
-        gErrorFrameDepth.store(mDepth + 1u, std::memory_order_release);
-        if (mDepth == 0u)
+        if (!gErrorFrames[index].active.load(std::memory_order_relaxed))
+        {
+            mSlot = index;
+            break;
+        }
+    }
+
+    if (mSlot < kMaxErrorHandlerDepth)
+    {
+        auto& frame = gErrorFrames[mSlot];
+        frame.capturedError.store(0u, std::memory_order_relaxed);
+        frame.startSerial.store(startSerial, std::memory_order_relaxed);
+        frame.sequence.store(++gNextErrorFrameSequence, std::memory_order_relaxed);
+        frame.targetDisplay.store(display, std::memory_order_relaxed);
+        frame.active.store(true, std::memory_order_release);
+
+        if (gActiveErrorHandlerCount == 0u)
         {
             auto const previous = XSetErrorHandler(&handleX11Error);
             gPreviousXErrorHandler.store(previous, std::memory_order_release);
         }
+        ++gActiveErrorHandlerCount;
     }
 }
 
@@ -215,23 +243,20 @@ ScopedXErrorHandler::~ScopedXErrorHandler() noexcept
     {
         XSync(mDisplay, False);
     }
-    if (mDepth < kMaxErrorHandlerDepth)
+
+    std::scoped_lock const lock(gXErrorHandlerMutex);
+    if (mSlot < kMaxErrorHandlerDepth)
     {
-        if (mDepth == 0u)
+        auto& frame = gErrorFrames[mSlot];
+        frame.active.store(false, std::memory_order_release);
+        frame.targetDisplay.store(nullptr, std::memory_order_release);
+        --gActiveErrorHandlerCount;
+        if (gActiveErrorHandlerCount == 0u)
         {
-            auto const previous = gPreviousXErrorHandler.load(std::memory_order_acquire);
+            auto const previous = gPreviousXErrorHandler.exchange(nullptr, std::memory_order_acq_rel);
             XSetErrorHandler(previous);
-            gErrorFrameDepth.store(0u, std::memory_order_release);
-            gErrorFrames[0u].targetDisplay.store(nullptr, std::memory_order_release);
-            gPreviousXErrorHandler.store(nullptr, std::memory_order_release);
-        }
-        else
-        {
-            gErrorFrameDepth.store(mDepth, std::memory_order_release);
-            gErrorFrames[mDepth].targetDisplay.store(nullptr, std::memory_order_release);
         }
     }
-    gXErrorHandlerMutex.unlock();
 }
 
 auto ScopedXErrorHandler::syncAndCheck() noexcept -> bool
@@ -240,21 +265,21 @@ auto ScopedXErrorHandler::syncAndCheck() noexcept -> bool
     {
         XSync(mDisplay, False);
     }
-    if (mDepth >= kMaxErrorHandlerDepth)
+    if (mSlot >= kMaxErrorHandlerDepth)
     {
         return false;
     }
-    return (gErrorFrames[mDepth].capturedError.load(std::memory_order_acquire) & kErrorOccurredBit) != 0u;
+    return (gErrorFrames[mSlot].capturedError.load(std::memory_order_acquire) & kErrorOccurredBit) != 0u;
 }
 
 auto ScopedXErrorHandler::describeOrDefault(std::string_view const fallback) const -> std::string
 {
-    if (mDepth >= kMaxErrorHandlerDepth)
+    if (mSlot >= kMaxErrorHandlerDepth)
     {
         return std::string{fallback};
     }
 
-    auto const captured = gErrorFrames[mDepth].capturedError.load(std::memory_order_acquire);
+    auto const captured = gErrorFrames[mSlot].capturedError.load(std::memory_order_acquire);
     if ((captured & kErrorOccurredBit) == 0u)
     {
         return std::string{fallback};
