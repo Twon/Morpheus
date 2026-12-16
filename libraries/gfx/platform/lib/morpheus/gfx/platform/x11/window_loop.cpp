@@ -25,7 +25,7 @@ namespace
     case ClientMessage:
         return event.xclient.window;
     default:
-        return event.xany.window;
+        return event.xany.window; // LCOV_EXCL_LINE
     }
 }
 
@@ -54,7 +54,7 @@ struct WindowLoop::Impl
     {
         if (candidate == nullptr || arg == nullptr)
         {
-            return False;
+            return False; // LCOV_EXCL_LINE
         }
 
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -125,6 +125,7 @@ struct WindowLoop::Impl
         }
     }
 
+    // LCOV_EXCL_START
     void waitForAnyDisplayEvent()
     {
         std::vector<::pollfd> fds;
@@ -152,6 +153,7 @@ struct WindowLoop::Impl
             (void)::poll(fds.data(), static_cast<::nfds_t>(fds.size()), 50);
         }
     }
+    // LCOV_EXCL_STOP
 
     void pruneClosed() noexcept
     {

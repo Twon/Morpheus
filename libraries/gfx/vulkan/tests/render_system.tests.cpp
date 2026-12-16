@@ -1,6 +1,7 @@
 #include <morpheus/core/base/platform.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
+#include <morpheus/gfx/platform/window_loop.hpp>
 #include <morpheus/gfx/vulkan/render_system.hpp>
 
 #include <catch2/catch_all.hpp>
@@ -157,6 +158,12 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
 
         window.resize();
         window.show();
+
+        WindowLoop loop;
+        bool updated = false;
+        REQUIRE(loop.addWindow(window, [&] { updated = true; }));
+        REQUIRE(loop.pollEvents());
+        REQUIRE(updated);
 
         // Move construction, self-move, and move assignment preserve lifetime ordering (surface before window)
         RenderWindow moved{std::move(window)};

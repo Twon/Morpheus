@@ -318,6 +318,39 @@ TEST_CASE("Shared-display WindowLoop filters queued events by wrapped window", "
         REQUIRE(loopB.addWindow(wrappedBResult.value()));
         loopB.run();
     }
+
+    // Shared-display multi-window WindowLoop handles ConfigureNotify and DestroyNotify for both windows.
+    {
+        XEvent configEventA{};
+        configEventA.type = ConfigureNotify;
+        configEventA.xconfigure.display = rawDisplay;
+        configEventA.xconfigure.event = rawWindowA;
+        configEventA.xconfigure.window = rawWindowA;
+        configEventA.xconfigure.width = 128;
+        configEventA.xconfigure.height = 96;
+
+        XEvent destroyEventA{};
+        destroyEventA.type = DestroyNotify;
+        destroyEventA.xdestroywindow.display = rawDisplay;
+        destroyEventA.xdestroywindow.event = rawWindowA;
+        destroyEventA.xdestroywindow.window = rawWindowA;
+
+        XEvent destroyEventB{};
+        destroyEventB.type = DestroyNotify;
+        destroyEventB.xdestroywindow.display = rawDisplay;
+        destroyEventB.xdestroywindow.event = rawWindowB;
+        destroyEventB.xdestroywindow.window = rawWindowB;
+
+        XPutBackEvent(rawDisplay, &destroyEventB);
+        XPutBackEvent(rawDisplay, &destroyEventA);
+        XPutBackEvent(rawDisplay, &configEventA);
+
+        gfx::WindowLoop sharedLoop;
+        REQUIRE(sharedLoop.addWindow(wrappedAResult.value()));
+        REQUIRE(sharedLoop.addWindow(wrappedBResult.value()));
+        sharedLoop.run();
+        REQUIRE(sharedLoop.empty());
+    }
 }
 
 } // namespace morpheus::gfx::x11
