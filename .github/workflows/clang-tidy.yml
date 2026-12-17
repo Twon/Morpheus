@@ -18,9 +18,8 @@
 name: Clang Tidy
 
 on:
+  workflow_call:
   workflow_dispatch:
-  schedule:
-    - cron: "0 2 * * *"   # Every day at 02:00 UTC
 
 env:
   BUILD_TYPE: Debug
