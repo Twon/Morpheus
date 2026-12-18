@@ -41,6 +41,6 @@ struct morpheus::conf::fmt::formatter<morpheus::gfx::win32::Luid> : morpheus::co
     constexpr auto format(morpheus::gfx::win32::Luid const& value, Context& context) const
     {
         auto const& luid = value.get();
-        return morpheus::conf::fmt::format_to(context.out(), "{}:{}", luid.get().LowPart, luid.get().HighPart);
+        return morpheus::conf::fmt::format_to(context.out(), "{}:{}", luid.LowPart, luid.HighPart);
     }
 };
