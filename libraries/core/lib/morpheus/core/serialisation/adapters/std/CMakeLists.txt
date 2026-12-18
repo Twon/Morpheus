@@ -6,6 +6,7 @@ target_sources(MorpheusCore
             bitset.hpp
             chrono.hpp
             deque.hpp
+            expected.hpp
             forward_list.hpp
             indirect.hpp
             list.hpp

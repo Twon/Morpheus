@@ -94,6 +94,15 @@ class Morpheus(ConanFile):
         return not std_support
 
     @property
+    def useExpected(self):
+        """ Does the current compiler version lack support for std::expected via the STL. """
+        compiler = self.settings.compiler
+        version = Version(self.settings.compiler.version)
+        std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("13")) or \
+                      (compiler == "clang" and version >= Version("17")) or (compiler == "apple-clang" and version >= Version("15"))
+        return not std_support
+
+    @property
     def useFMT(self):
         """ Does the current compiler version lack support for std::format or std::print via the STL. """
         compiler = self.settings.compiler
@@ -181,6 +190,9 @@ class Morpheus(ConanFile):
 
         if self.useDate:
             self.requires("date/3.0.4", transitive_headers=True, transitive_libs=True)
+
+        if self.useExpected:
+            self.requires("tl-expected/20190710", transitive_headers=True)
 
         if self.useFMT:
             self.requires("fmt/12.1.0", transitive_headers=True, transitive_libs=True)
@@ -334,6 +346,9 @@ class Morpheus(ConanFile):
 
         if self.useDate:
             core.requires.append("date::date")
+
+        if self.useExpected:
+            core.requires.append("tl-expected::tl-expected")
 
         if self.useFMT:
             core.requires.append("fmt::fmt")
