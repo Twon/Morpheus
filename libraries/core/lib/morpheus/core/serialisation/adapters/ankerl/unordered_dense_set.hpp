@@ -14,6 +14,6 @@ template <typename K, typename H, typename E, typename A, typename B, typename B
 inline constexpr bool isEnabledForRangeSerialisation<ankerl::unordered_dense::segmented_set<K, H, E, A, B, BC>> = true;
 
 template <typename K, typename A>
-inline constexpr bool isEnabledForRangeSerialisation<morpheus::containers::UnorderedDenseSet<K, A>> = true;
+inline constexpr bool isEnabledForRangeSerialisation<morpheus::containers::details::UnorderdDenseSet<K, A>> = true;
 
 } // namespace morpheus::serialisation::detail

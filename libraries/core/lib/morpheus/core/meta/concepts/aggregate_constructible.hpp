@@ -1,8 +1,8 @@
 #pragma once
 
-#include "core/meta/concepts/aggregate.hpp"
-#include "core/meta/concepts/constructible.hpp"
-#include "core/meta/detail/aggregate.hpp"
+#include "morpheus/core/meta/concepts/aggregate.hpp"
+#include "morpheus/core/meta/concepts/constructible.hpp"
+#include "morpheus/core/meta/detail/aggregate.hpp"
 #include <type_traits>
 #include <utility>
 
