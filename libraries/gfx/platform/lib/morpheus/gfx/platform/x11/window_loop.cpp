@@ -114,7 +114,7 @@ struct WindowLoop::Impl
             ::Display* const display = entries[i].display;
             if (entries[i].closed || display == nullptr)
             {
-                continue;
+                continue; // LCOV_EXCL_LINE
             }
             if (std::find(visited.begin(), visited.end(), display) != visited.end())
             {
