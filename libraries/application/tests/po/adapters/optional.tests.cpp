@@ -35,8 +35,7 @@ struct OptionalConfig
 
 template <typename>
 struct OptionalLoggingFixture : LoggingFixture
-{
-};
+{};
 
 TEMPLATE_TEST_CASE_METHOD(OptionalLoggingFixture,
                           "Test parsing of optional-like wrapped type",
