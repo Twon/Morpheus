@@ -387,21 +387,18 @@ auto RenderWindow::create(Config const& config) -> Expected
     HINSTANCE const hInstance = wil::GetModuleInstanceHandle();
     RenderWindow thisWindow(config);
 
-    auto const registerClassAndIgnoreDuplicates = [&config, hInstance](WindowPlacement placement) -> fn::expected<RegisteredComponents, std::string>
+    auto const registerClassAndIgnoreDuplicates = [hInstance, &config](WindowPlacement placement) -> fn::expected<RegisteredComponents, std::string>
     {
-        auto const makeTuple = [&placement](detail::UniqueWindowClass classAtom) -> RegisteredComponents
-        { return RegisteredComponents{std::move(placement), std::move(classAtom)}; };
-        auto const ignoreAlreadyRegistered = [&placement](DWORD error) -> fn::expected<RegisteredComponents, DWORD>
+        auto classResult = registerClass(hInstance, config.windowName);
+        if (!classResult)
         {
-            if (error == ERROR_CLASS_ALREADY_EXISTS)
+            if (classResult.error() == ERROR_CLASS_ALREADY_EXISTS)
             {
                 return RegisteredComponents{std::move(placement), detail::UniqueWindowClass{}};
             }
-            return fn::unexpected(error);
-        };
-        auto const toString = [](DWORD error) -> std::string { return GetLastErrorString(error); };
-
-        return registerClass(hInstance, config.windowName).transform(makeTuple).or_else(ignoreAlreadyRegistered).transform_error(toString);
+            return fn::unexpected(GetLastErrorString(classResult.error()));
+        }
+        return RegisteredComponents{std::move(placement), std::move(classResult).value()};
     };
 
     auto const constructWindow = [&config, &thisWindow, hInstance](RegisteredComponents&& registered) -> fn::expected<CreatedComponents, std::string>
