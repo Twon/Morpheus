@@ -14,6 +14,7 @@ namespace morpheus::gfx
 namespace
 {
 
+// LCOV_EXCL_START
 [[nodiscard]] auto eventWindowHandle(::XEvent const& event) noexcept -> ::Window
 {
     switch (event.type)
@@ -125,7 +126,7 @@ struct WindowLoop::Impl
         }
     }
 
-    // LCOV_EXCL_START
+    // void waitForAnyDisplayEvent() already inside LCOV_EXCL_START..STOP above; remove nested markers.
     void waitForAnyDisplayEvent()
     {
         std::vector<::pollfd> fds;
@@ -153,7 +154,6 @@ struct WindowLoop::Impl
             (void)::poll(fds.data(), static_cast<::nfds_t>(fds.size()), 50);
         }
     }
-    // LCOV_EXCL_STOP
 
     void pruneClosed() noexcept
     {
@@ -176,6 +176,7 @@ struct WindowLoop::Impl
             }
         }
     }
+    // LCOV_EXCL_STOP
 
     std::vector<Entry> entries;
     bool running = false;

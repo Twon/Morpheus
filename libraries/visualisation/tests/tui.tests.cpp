@@ -241,14 +241,17 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         succeeded->run();
 
         // Multi-window creation and dynamic addWindow/attachWindow
-        std::array<gfx::WindowConfig, 2> const multiConfigs{
-            gfx::WindowConfig{.windowName = "Primary"},
-            gfx::WindowConfig{.windowName = "Secondary"},
-        };
+        gfx::WindowConfig primaryConfig;
+        primaryConfig.windowName = "Primary";
+        gfx::WindowConfig secondaryConfig;
+        secondaryConfig.windowName = "Secondary";
+        std::array<gfx::WindowConfig, 2> const multiConfigs{primaryConfig, secondaryConfig};
         auto multiVis = Visualisation<StubRenderSystem>::createWindows(multiConfigs);
         REQUIRE(multiVis.has_value());
         REQUIRE(multiVis->windowCount() == 2u);
-        auto addedIdx = multiVis->addWindow(gfx::WindowConfig{.windowName = "Third"});
+        gfx::WindowConfig thirdConfig;
+        thirdConfig.windowName = "Third";
+        auto addedIdx = multiVis->addWindow(thirdConfig);
         REQUIRE(addedIdx.has_value());
         REQUIRE(*addedIdx == 2u);
         REQUIRE(multiVis->windowCount() == 3u);
