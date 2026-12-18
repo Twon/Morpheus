@@ -1,7 +1,8 @@
 #pragma once
 
+#include <fn/optional.hpp>
+
 #include <cstdint>
-#include <optional>
 
 namespace morpheus::gfx
 {
@@ -15,6 +16,6 @@ enum class Vendor : std::uint32_t
     NVidia = 0x8086
 };
 
-std::optional<Vendor> vendorFromPciId(std::uint32_t const pciId);
+fn::optional<Vendor> vendorFromPciId(std::uint32_t const pciId);
 
 } // namespace morpheus::gfx

@@ -1,9 +1,10 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/d3d12/prerequisites.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
+
+#include <fn/expected.hpp>
 
 #include <algorithm>
 #include <compare>
@@ -84,24 +85,24 @@ struct PresentParameters
                                              std::uint32_t const height,
                                              gfx::WindowConfig const& config,
                                              SwapChainOptions const& options,
-                                             bool const tearingSupported) -> conf::exp::expected<DXGI_SWAP_CHAIN_DESC1, std::string>
+                                             bool const tearingSupported) -> fn::expected<DXGI_SWAP_CHAIN_DESC1, std::string>
 {
     if (options.bufferCount < kMinSwapChainBufferCount || options.bufferCount > kMaxSwapChainBufferCount)
     {
-        return conf::exp::unexpected(conf::fmt::format(
+        return fn::unexpected(conf::fmt::format(
             "Invalid D3D12 swap chain buffer count {}: must be between {} and {}.", options.bufferCount, kMinSwapChainBufferCount, kMaxSwapChainBufferCount));
     }
 
     if (!isSupportedFlipSwapEffect(options.swapEffect))
     {
-        return conf::exp::unexpected(
+        return fn::unexpected(
             std::string{"Invalid D3D12 swap effect: DirectX 12 requires DXGI_SWAP_EFFECT_FLIP_DISCARD or DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL."});
     }
 
     DXGI_FORMAT const resolvedFormat = selectBackBufferFormat(config.colourDepth, options.format);
     if (!isSupportedFlipModelFormat(resolvedFormat))
     {
-        return conf::exp::unexpected(conf::fmt::format("Unsupported DXGI flip-model swap chain format ({}).", static_cast<int>(resolvedFormat)));
+        return fn::unexpected(conf::fmt::format("Unsupported DXGI flip-model swap chain format ({}).", static_cast<int>(resolvedFormat)));
     }
 
     UINT const swapChainFlags = (options.allowTearing && tearingSupported) ? static_cast<UINT>(DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING) : 0u;

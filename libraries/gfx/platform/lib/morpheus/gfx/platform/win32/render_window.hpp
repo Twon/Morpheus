@@ -1,14 +1,14 @@
 #pragma once
 
 #include <morpheus/core/base/prerequisites.hpp>
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/core/functional/function_ref.hpp>
 #include <morpheus/core/functional/overload.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
 #include <wil/resource.h>
 
-#include <optional>
 #include <string>
 #include <variant>
 
@@ -40,7 +40,7 @@ class RenderWindow : protected gfx::RenderWindow
 public:
     using WindowHandle = HWND;
     using Config = gfx::RenderWindow::Config;
-    using Expected = conf::exp::expected<RenderWindow, std::string>;
+    using Expected = fn::expected<RenderWindow, std::string>;
     using ResizeCallback = conf::fr::function_ref<void()>;
 
     explicit RenderWindow() = default;
@@ -97,7 +97,7 @@ public:
     [[nodiscard]] bool fullScreen() const noexcept { return gfx::RenderWindow::fullScreen(); }
 
     /// \copydoc gfx::RenderWindow::monitor()
-    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
+    [[nodiscard]] auto monitor() const noexcept -> fn::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
 
     [[nodiscard]] bool visible() const noexcept;
 
@@ -137,7 +137,7 @@ public:
     [[nodiscard]] auto getInstance() const noexcept -> HINSTANCE { return mHInstance.value_or(nullptr); }
 
     /// Registers an optional non-owning callback invoked after client dimensions change during resize().
-    void setResizeCallback(std::optional<ResizeCallback> callback) noexcept { mResizeCallback = callback; }
+    void setResizeCallback(fn::optional<ResizeCallback> callback) noexcept { mResizeCallback = callback; }
 
 private:
     explicit RenderWindow(Config const& config)
@@ -153,10 +153,10 @@ private:
 
     // Declaration order guarantees reverse-order teardown:
     // mResizeCallback -> mWindow (DestroyWindow if owned) -> mWindowClass (UnregisterClass) -> mHInstance.
-    std::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
+    fn::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
     detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
     detail::MaybeOwnedHwnd mWindow;                ///< Owned or borrowed OS window handle.
-    std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
+    fn::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };
 
 } // namespace morpheus::gfx::win32

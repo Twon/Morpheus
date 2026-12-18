@@ -4,6 +4,8 @@
 #include "morpheus/core/meta/concepts/constructible.hpp"
 #include "morpheus/core/serialisation/concepts/reader.hpp"
 
+#include <fn/optional.hpp>
+
 #include <cstddef>
 #include <optional>
 #include <string_view>
@@ -17,7 +19,7 @@ auto makeScopedValue(concepts::Reader auto& reader, std::string_view const key)
     return ScopedAction([&reader, key] { reader.beginValue(key); }, [&reader] { reader.endValue(); });
 }
 
-auto makeScopedSequence(concepts::Reader auto& reader, std::optional<std::size_t> const = std::nullopt)
+auto makeScopedSequence(concepts::Reader auto& reader, fn::optional<std::size_t> const = std::nullopt)
 {
     return ScopedAction([&reader] { return reader.beginSequence(); }, [&reader] { reader.endSequence(); });
 }

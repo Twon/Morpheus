@@ -371,9 +371,9 @@ struct StringConverter<std::chrono::duration<Rep, Period>>
     /// \param value The string representation to convert.
     /// \return An expected containing the std::chrono::duration if the conversion was successful, or an unexpected error if it failed.
     /// \note The string representation should be in the format of a count followed by the period's unit (e.g., "5s", "10ms").
-    static constexpr conf::exp::expected<std::chrono::duration<Rep, Period>, std::string_view> fromString(std::string_view const value)
+    static constexpr fn::expected<std::chrono::duration<Rep, Period>, std::string_view> fromString(std::string_view const value)
     {
-        constexpr auto matchString = []<ctll::fixed_string T>(auto const searchStr) -> conf::exp::expected<std::chrono::duration<Rep, Period>, std::string_view>
+        constexpr auto matchString = []<ctll::fixed_string T>(auto const searchStr) -> fn::expected<std::chrono::duration<Rep, Period>, std::string_view>
         {
             if (auto m = ctre::match<T>(searchStr))
             {
@@ -381,7 +381,7 @@ struct StringConverter<std::chrono::duration<Rep, Period>>
             }
             else
             {
-                return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::duration"});
+                return fn::unexpected(std::string_view{"Unable to parse std::chrono::duration"});
             }
         };
 
@@ -446,7 +446,7 @@ struct StringConverter<conf::date::time_zone>
     /// \param value The string representation to convert.
     /// \return An expected containing the conf::date::time_zone if the conversion was successful, or an unexpected error if it failed.
     /// \note The string representation should be the name of the time zone as defined in the IANA Time Zone Database.
-    static conf::exp::expected<std::reference_wrapper<conf::date::time_zone const>, std::string> fromString(std::string_view const value)
+    static fn::expected<std::reference_wrapper<conf::date::time_zone const>, std::string> fromString(std::string_view const value)
     {
         try
         {
@@ -455,7 +455,7 @@ struct StringConverter<conf::date::time_zone>
         }
         catch (std::runtime_error const& e)
         {
-            return conf::exp::unexpected(conf::fmt::format("Unable to locate timezone, encountered error: {}", e.what()));
+            return fn::unexpected(conf::fmt::format("Unable to locate timezone, encountered error: {}", e.what()));
         }
     }
 };

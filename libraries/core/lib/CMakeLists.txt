@@ -14,6 +14,7 @@ target_include_directories(MorpheusCore
 
 find_package(ctre REQUIRED)
 find_package(libassert REQUIRED)
+find_package(libfn REQUIRED)
 find_package(magic_enum REQUIRED)
 find_package(Microsoft.GSL REQUIRED)
 find_package(unordered_dense REQUIRED)
@@ -23,6 +24,7 @@ target_link_libraries(MorpheusCore
         Boost::headers
         Boost::log
         ctre::ctre
+        libfn::fn
         magic_enum::magic_enum
         morpheus::config
         unordered_dense::unordered_dense

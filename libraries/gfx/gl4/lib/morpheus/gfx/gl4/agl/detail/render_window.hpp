@@ -3,8 +3,9 @@
 #include <morpheus/gfx/gl4/agl/context.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
+#include <fn/optional.hpp>
+
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 namespace morpheus::gfx::gl4::agl::detail
@@ -19,7 +20,7 @@ struct PixelFormatOptions
     std::uint8_t stencilBits = 8u;           ///< Stencil buffer bit depth (0 to omit).
     std::uint8_t samples = 0u;               ///< MSAA sample count (0 or 1 disables multisampling).
     bool doubleBuffer = true;                ///< Request double-buffered drawable.
-    std::optional<std::uint32_t> rendererId; ///< Optional CGL renderer ID (from agl::Adapter::id()).
+    fn::optional<std::uint32_t> rendererId; ///< Optional CGL renderer ID (from agl::Adapter::id()).
 };
 
 /// Build a null-terminated CGL pixel format attribute list from surface pixel format options.

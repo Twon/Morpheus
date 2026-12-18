@@ -1,11 +1,12 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/gl4/prerequisites.hpp>
 #include <morpheus/gfx/gl4/xgl/detail/context.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
 #include <boost/scope/unique_resource.hpp>
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -93,7 +94,7 @@ class Context
 {
 public:
     /// Expected result type for Context creation and activation functions.
-    using Expected = conf::exp::expected<Context, std::string>;
+    using Expected = fn::expected<Context, std::string>;
 
     /// Underlying X11 display connection handle (::Display*).
     using DisplayHandle = gfx::x11::Display*;
@@ -203,11 +204,11 @@ public:
     /// Sets the vertical synchronisation swap interval (0 = disabled, 1 = sync to vertical retrace).
     /// \param interval The swap interval value to configure.
     /// \return An expected holding void on success or an error message on failure.
-    [[nodiscard]] auto setSwapInterval(std::int32_t interval) -> conf::exp::expected<void, std::string>;
+    [[nodiscard]] auto setSwapInterval(std::int32_t interval) -> fn::expected<void, std::string>;
 
     /// Queries the current vertical synchronisation swap interval from GLX.
     /// \return An expected containing the swap interval value or an error message on failure.
-    [[nodiscard]] auto swapInterval() const -> conf::exp::expected<std::int32_t, std::string>;
+    [[nodiscard]] auto swapInterval() const -> fn::expected<std::int32_t, std::string>;
 
     /// Gets the X11 display connection handle associated with this context.
     [[nodiscard]] auto getDisplay() const noexcept -> DisplayHandle { return mDisplay; }
@@ -225,7 +226,7 @@ public:
     [[nodiscard]] auto getGL() const noexcept -> GLContextHandle { return mGLContext.get(); }
 
     /// Gets the owning X11 window handle when attached to a window, or std::nullopt otherwise.
-    [[nodiscard]] auto getWindow() const noexcept -> std::optional<WindowHandle> { return mOwningWindow; }
+    [[nodiscard]] auto getWindow() const noexcept -> fn::optional<WindowHandle> { return mOwningWindow; }
 
 private:
     friend class ContextTestFixture;
@@ -236,7 +237,7 @@ private:
                                              Attributes const& contextAttributes,
                                              GLContextHandle shareContext) -> Expected;
 
-    explicit Context(std::optional<WindowHandle> window,
+    explicit Context(fn::optional<WindowHandle> window,
                      DisplayHandle display,
                      DrawableHandle drawable,
                      FBConfigHandle fbConfig,
@@ -245,7 +246,7 @@ private:
                      detail::PbufferResource&& ownedPbuffer,
                      detail::GLContextResource&& glContext) noexcept;
 
-    std::optional<WindowHandle> mOwningWindow; ///< Optional X11 window owning the drawable (non-owning).
+    fn::optional<WindowHandle> mOwningWindow; ///< Optional X11 window owning the drawable (non-owning).
     DisplayHandle mDisplay = nullptr;          ///< Active X11 display connection (external or owned).
     DrawableHandle mDrawable = 0;              ///< Active GLX draw drawable (X11 Window or owned GLXPbuffer).
     DrawableHandle mReadDrawable = 0;          ///< Active GLX read drawable (usually identical to mDrawable).

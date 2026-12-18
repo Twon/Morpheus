@@ -1,13 +1,14 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/gl4/prerequisites.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
+
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
 
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -21,7 +22,7 @@ class Context
 {
 public:
     /// Expected result type for the Context creation and activation functions.
-    using Expected = conf::exp::expected<Context, std::string>;
+    using Expected = fn::expected<Context, std::string>;
 
     /// Opaque Cocoa window or view handle (NSWindow* or NSView*).
     using WindowHandle = gfx::macos::RenderWindow::WindowHandle;
@@ -73,11 +74,11 @@ public:
     /// Sets the vertical synchronisation swap interval (0 = disabled, 1 = sync to vertical retrace).
     /// \param interval The swap interval value to configure.
     /// \return An expected holding void on success or an error message on failure.
-    [[nodiscard]] auto setSwapInterval(std::int32_t interval) -> conf::exp::expected<void, std::string>;
+    [[nodiscard]] auto setSwapInterval(std::int32_t interval) -> fn::expected<void, std::string>;
 
     /// Queries the current vertical synchronisation swap interval from the CGL context.
     /// \return An expected containing the swap interval value or an error message on failure.
-    [[nodiscard]] auto swapInterval() const -> conf::exp::expected<std::int32_t, std::string>;
+    [[nodiscard]] auto swapInterval() const -> fn::expected<std::int32_t, std::string>;
 
     /// Gets the current CGL pixel format handle.
     [[nodiscard]] auto getPixelFormat() const noexcept -> CGLPixelFormatObj { return mPixelFormat.get(); }
@@ -126,9 +127,9 @@ private:
     ///     Rule of zero managed Cocoa NSOpenGLContext handle.
     using NativeContext = ResourceWrapper<NativeContextHandle>;
 
-    explicit Context(std::optional<WindowHandle> const window, PixelFormat pixelFormat, GLContext glContext, NativeContext nativeContext);
+    explicit Context(fn::optional<WindowHandle> const window, PixelFormat pixelFormat, GLContext glContext, NativeContext nativeContext);
 
-    std::optional<WindowHandle> mOwningWindow; /// Optional Cocoa window or view owning the drawable.
+    fn::optional<WindowHandle> mOwningWindow; /// Optional Cocoa window or view owning the drawable.
     PixelFormat mPixelFormat;                  /// The CGL pixel format handle.
     GLContext mGLContext;                      /// The CGL OpenGL context handle.
     NativeContext mNativeContext;              /// Optional Cocoa NSOpenGLContext wrapper (destroyed first).

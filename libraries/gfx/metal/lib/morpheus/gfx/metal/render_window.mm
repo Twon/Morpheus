@@ -12,7 +12,7 @@ namespace morpheus::gfx::metal
 namespace
 {
 
-[[nodiscard]] auto configureMetalLayer(gfx::macos::RenderWindow& window) -> conf::exp::expected<void, std::string>
+[[nodiscard]] auto configureMetalLayer(gfx::macos::RenderWindow& window) -> fn::expected<void, std::string>
 {
     @autoreleasepool
     {
@@ -27,7 +27,7 @@ namespace
             acquiredDevice = MTLCreateSystemDefaultDevice();
             if (acquiredDevice == nil)
             {
-                return conf::exp::unexpected(std::string{"Failed to acquire default Metal device"});
+                return fn::unexpected(std::string{"Failed to acquire default Metal device"});
             }
         }
 
@@ -35,7 +35,7 @@ namespace
         if (!layerResult)
         {
             [acquiredDevice release];
-            return conf::exp::unexpected(std::move(layerResult).error());
+            return fn::unexpected(std::move(layerResult).error());
         }
 
         auto* const metalLayer = static_cast<CAMetalLayer*>(layerResult.value());
@@ -61,12 +61,12 @@ auto RenderWindow::create(Config const& config) -> Expected
     auto windowResult = gfx::macos::RenderWindow::create(config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     if (auto layerResult = configureMetalLayer(windowResult.value()); !layerResult)
     {
-        return conf::exp::unexpected(std::move(layerResult).error());
+        return fn::unexpected(std::move(layerResult).error());
     }
 
     return Expected(RenderWindow(std::move(windowResult).value()));
@@ -77,12 +77,12 @@ auto RenderWindow::attach(WindowHandle const handle, Config const& config) -> Ex
     auto windowResult = gfx::macos::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     if (auto layerResult = configureMetalLayer(windowResult.value()); !layerResult)
     {
-        return conf::exp::unexpected(std::move(layerResult).error());
+        return fn::unexpected(std::move(layerResult).error());
     }
 
     return Expected(RenderWindow(std::move(windowResult).value()));

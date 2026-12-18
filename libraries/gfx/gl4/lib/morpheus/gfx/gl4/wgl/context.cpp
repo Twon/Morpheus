@@ -16,21 +16,21 @@ namespace
 {
 
 template <typename T>
-using WGLExpected = conf::exp::expected<T, std::string>;
+using WGLExpected = fn::expected<T, std::string>;
 
 auto createDC(HWND const window) -> WGLExpected<detail::DeviceContext>
 {
     DEBUG_ASSERT(window);
     auto const hDC = GetDC(window);
     if (!hDC)
-        return conf::exp::unexpected(getLastErrorMessage());
+        return fn::unexpected(getLastErrorMessage());
     return detail::DeviceContext(hDC, {[window](HDC const dc) { ReleaseDC(window, dc); }});
 }
 
 auto choosePixelFormat(HDC const hdc, PIXELFORMATDESCRIPTOR const& pfd) -> WGLExpected<int>
 {
     if (auto const format = ChoosePixelFormat(hdc, &pfd); format == 0)
-        return conf::exp::unexpected(conf::fmt::format("Failed to choose pixel format: {}", getLastErrorMessage()));
+        return fn::unexpected(conf::fmt::format("Failed to choose pixel format: {}", getLastErrorMessage()));
     else
         return format;
 }
@@ -39,17 +39,17 @@ auto setPixelFormat(HDC hdc, int format) -> WGLExpected<void>
 {
     PIXELFORMATDESCRIPTOR pfd;
     if (!DescribePixelFormat(hdc, format, sizeof(pfd), &pfd))
-        return conf::exp::unexpected(conf::fmt::format("Failed to describe pixel format: {}", getLastErrorMessage()));
+        return fn::unexpected(conf::fmt::format("Failed to describe pixel format: {}", getLastErrorMessage()));
 
     if (!SetPixelFormat(hdc, format, &pfd))
-        return conf::exp::unexpected(conf::fmt::format("Failed to set pixel format: {}", getLastErrorMessage()));
+        return fn::unexpected(conf::fmt::format("Failed to set pixel format: {}", getLastErrorMessage()));
     return {};
 }
 
 auto createGLContext(HDC hdc) -> WGLExpected<detail::GLContext>
 {
     if (auto const hglrc = wglCreateContext(hdc); !hglrc)
-        return conf::exp::unexpected(conf::fmt::format("Failed to create OpenGL context: {}", getLastErrorMessage()));
+        return fn::unexpected(conf::fmt::format("Failed to create OpenGL context: {}", getLastErrorMessage()));
     else
         return detail::GLContext(hglrc, {[](HGLRC const rc) { wglDeleteContext(rc); }});
 }
@@ -61,7 +61,7 @@ auto Context::create(HWND const window, PIXELFORMATDESCRIPTOR const& pfd) -> Exp
     auto dcResult = createDC(window);
     if (!dcResult)
     {
-        return conf::exp::unexpected(std::move(dcResult).error());
+        return fn::unexpected(std::move(dcResult).error());
     }
 
     if (::GetPixelFormat(dcResult.value().get()) == 0)
@@ -70,14 +70,14 @@ auto Context::create(HWND const window, PIXELFORMATDESCRIPTOR const& pfd) -> Exp
             choosePixelFormat(dcResult.value().get(), pfd).and_then([hdc = dcResult.value().get()](int const format) { return setPixelFormat(hdc, format); });
         if (!pixelFormatResult)
         {
-            return conf::exp::unexpected(std::move(pixelFormatResult).error());
+            return fn::unexpected(std::move(pixelFormatResult).error());
         }
     }
 
     auto glResult = createGLContext(dcResult.value().get());
     if (!glResult)
     {
-        return conf::exp::unexpected(std::move(glResult).error());
+        return fn::unexpected(std::move(glResult).error());
     }
 
     auto const resolveProcAddress = [](char const* const name) -> glbinding::ProcAddress
@@ -128,7 +128,7 @@ Context::Expected Context::enable()
     Context currenContext{};
     if (!wglMakeCurrent(mDeviceContext.get(), mGLContext.get()))
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to make OpenGL context current: {}", getLastErrorMessage()));
+        return fn::unexpected(conf::fmt::format("Failed to make OpenGL context current: {}", getLastErrorMessage()));
     }
     return currenContext;
 }

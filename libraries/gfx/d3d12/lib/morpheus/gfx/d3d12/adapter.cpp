@@ -1,4 +1,3 @@
-#include "morpheus/core/conformance/expected.hpp"
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conformance/outptr.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
@@ -8,6 +7,7 @@
 #include "morpheus/gfx/d3d12/verify.hpp"
 
 #include <d3d12.h>
+#include <fn/expected.hpp>
 
 #include <libassert/assert.hpp>
 
@@ -48,7 +48,7 @@ auto createDXGIFactory() -> DXGIExpected<DXGIFactory>
     DXGIFactory dxgiFactory;
     HRESULT hr = CreateDXGIFactory1(__uuidof(IDXGIFactory1), conf::ptr::out_ptr(dxgiFactory));
     if (FAILED(hr))
-        return conf::exp::unexpected(hr);
+        return fn::unexpected(hr);
     return dxgiFactory;
 }
 
@@ -57,7 +57,7 @@ auto getAdapterDescription(DXGIAdapter const& adapter) -> DXGIExpected<DXGI_ADAP
     DXGI_ADAPTER_DESC1 desc{};
     HRESULT hr = adapter->GetDesc1(&desc);
     if (FAILED(hr))
-        return conf::exp::unexpected(hr);
+        return fn::unexpected(hr);
     return desc;
 }
 
@@ -66,7 +66,7 @@ auto getOutputModes(DXGIOutput const& output) -> DXGIExpected<std::vector<DXGI_M
     UINT numModes = 0;
     HRESULT hr = output->GetDisplayModeList(DXGI_FORMAT_R8G8B8A8_UNORM, 0, &numModes, nullptr);
     if (FAILED(hr))
-        return conf::exp::unexpected(hr);
+        return fn::unexpected(hr);
 
     if (numModes == 0)
         return std::vector<DXGI_MODE_DESC>{};
@@ -74,7 +74,7 @@ auto getOutputModes(DXGIOutput const& output) -> DXGIExpected<std::vector<DXGI_M
     std::vector<DXGI_MODE_DESC> displayModes(numModes);
     hr = output->GetDisplayModeList(DXGI_FORMAT_R8G8B8A8_UNORM, 0, &numModes, displayModes.data());
     if (FAILED(hr))
-        return conf::exp::unexpected(hr);
+        return fn::unexpected(hr);
     return displayModes;
 }
 

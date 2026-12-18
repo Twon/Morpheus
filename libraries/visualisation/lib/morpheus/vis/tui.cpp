@@ -1,3 +1,4 @@
+
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
 #include "morpheus/core/conformance/ranges_to.hpp"
@@ -7,6 +8,7 @@
 #include "morpheus/vis/render_system_factory.hpp"
 #include "morpheus/vis/tui.hpp"
 
+#include <fn/optional.hpp>
 #include <ftxui/component/captured_mouse.hpp>
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/component_options.hpp>
@@ -90,7 +92,7 @@ auto getAvailableMonitors() -> std::vector<gfx::Monitor>
 }
 
 /// \brief Query available monitors and resolve initial monitor selection.
-auto getMonitorsInfo(std::optional<gfx::Monitor> const& initialMonitor, std::function<std::vector<gfx::Monitor>()> const& queryMonitors)
+auto getMonitorsInfo(fn::optional<gfx::Monitor> const& initialMonitor, std::function<std::vector<gfx::Monitor>()> const& queryMonitors)
     -> std::tuple<std::vector<gfx::Monitor>, std::vector<std::string>, int>
 {
     auto monitors = queryMonitors ? queryMonitors() : getAvailableMonitors();
@@ -1038,7 +1040,7 @@ struct Tui::Impl
         onExit();
     }
 
-    [[nodiscard]] auto buildResult() const -> std::optional<VisualisationConfig>
+    [[nodiscard]] auto buildResult() const -> fn::optional<VisualisationConfig>
     {
         if (!context.confirmed)
         {
@@ -1123,14 +1125,14 @@ auto Tui::isFinished() const noexcept -> bool
     return mImpl->finished;
 }
 
-auto Tui::result() const -> std::optional<VisualisationConfig>
+auto Tui::result() const -> fn::optional<VisualisationConfig>
 {
     return mImpl->buildResult();
 }
 
 // LCOV_EXCL_START
 // Requires an interactive TTY to run ScreenInteractive::Loop.
-auto Tui::run(VisualisationConfig const& initial) -> std::optional<VisualisationConfig>
+auto Tui::run(VisualisationConfig const& initial) -> fn::optional<VisualisationConfig>
 {
     Tui tui(initial);
     auto screen = ftxui::ScreenInteractive::TerminalOutput();

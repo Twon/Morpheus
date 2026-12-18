@@ -17,7 +17,7 @@ namespace
     auto contextResult = Context::create(window.getHandle(), attributes, shareContext);
     if (!contextResult)
     {
-        return conf::exp::unexpected(std::move(contextResult).error());
+        return fn::unexpected(std::move(contextResult).error());
     }
 
     return constructWindow(std::move(window), std::move(contextResult).value());
@@ -53,7 +53,7 @@ auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAt
     auto windowResult = gfx::macos::RenderWindow::create(config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContextToWindow(std::move(windowResult).value(),
@@ -69,7 +69,7 @@ auto RenderWindow::attach(WindowHandle const handle, Config const& config, CGLCo
     auto windowResult = gfx::macos::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContextToWindow(std::move(windowResult).value(),
@@ -85,7 +85,7 @@ auto RenderWindow::attach(WindowHandle const handle, std::span<Context::PixelFor
     auto windowResult = gfx::macos::RenderWindow::attach(handle);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContextToWindow(std::move(windowResult).value(),
@@ -106,12 +106,12 @@ void RenderWindow::swapBuffers()
     mContext.flushBuffer();
 }
 
-auto RenderWindow::setVSync(bool const enabled) -> conf::exp::expected<void, std::string>
+auto RenderWindow::setVSync(bool const enabled) -> fn::expected<void, std::string>
 {
     return mContext.setSwapInterval(enabled ? 1 : 0);
 }
 
-auto RenderWindow::vsync() const -> conf::exp::expected<bool, std::string>
+auto RenderWindow::vsync() const -> fn::expected<bool, std::string>
 {
     return mContext.swapInterval().transform([](std::int32_t const interval) { return interval != 0; });
 }

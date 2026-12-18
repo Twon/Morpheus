@@ -1,9 +1,11 @@
+
 #include <morpheus/gfx/gl4/xgl/context.hpp>
 #include <morpheus/gfx/gl4/xgl/detail/context.hpp>
 #include <morpheus/gfx/gl4/xgl/verify.hpp>
 #include <morpheus/gfx/platform/x11/render_window.hpp>
 
 #include <catch2/catch_all.hpp>
+#include <fn/optional.hpp>
 
 #include <array>
 #include <cstdlib>
@@ -97,7 +99,7 @@ auto clearCurrentGlxContext() noexcept -> void
 class ContextTestFixture
 {
 protected:
-    static auto createContext(std::optional<Context::WindowHandle> const window,
+    static auto createContext(fn::optional<Context::WindowHandle> const window,
                               Context::DisplayHandle const display,
                               Context::DrawableHandle const drawable,
                               Context::FBConfigHandle const fbConfig,
@@ -979,9 +981,9 @@ TEST_CASE("XGL Context switching, sharing, lifecycle, and error handling", "[mor
         REQUIRE(target);
         REQUIRE(victim);
 
-        std::optional<Context> toDestroy(std::move(victim).value());
+        fn::optional<Context> toDestroy(std::move(victim).value());
         bool callbackInvoked = false;
-        static std::optional<Context>* activeVictim = nullptr;
+        static fn::optional<Context>* activeVictim = nullptr;
         static bool* activeFlag = nullptr;
         static bool callbackRegistered = false;
 

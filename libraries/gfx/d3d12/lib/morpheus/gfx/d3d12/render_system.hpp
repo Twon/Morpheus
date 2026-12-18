@@ -1,11 +1,12 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/d3d12/adapter.hpp>
 #include <morpheus/gfx/d3d12/prerequisites.hpp>
 #include <morpheus/gfx/d3d12/render_window.hpp>
 #include <morpheus/gfx/d3d12/types.hpp>
 #include <morpheus/gfx/platform/render_system.hpp>
+
+#include <fn/expected.hpp>
 
 #include <string>
 #include <string_view>
@@ -40,12 +41,12 @@ public:
     [[nodiscard]] static auto enumerateAdapters() -> concurrency::Generator<Adapter> { return d3d12::enumerateAdapters(); }
 
     /// Creates the D3D12 render system using the default DirectX 12 adapter (falling back to WARP if needed).
-    [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
+    [[nodiscard]] static auto create() -> fn::expected<RenderSystem, std::string>;
 
     /// Creates the D3D12 render system on the specified graphics adapter.
     /// \param[in] adapter
     ///     The graphics adapter to create the device on.
-    [[nodiscard]] static auto create(Adapter const& adapter) -> conf::exp::expected<RenderSystem, std::string>;
+    [[nodiscard]] static auto create(Adapter const& adapter) -> fn::expected<RenderSystem, std::string>;
 
     /// Creates a DirectX 12 render window backed by a Win32 platform window and DXGI flip-model swap chain.
     /// \param[in] config

@@ -1,10 +1,11 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
 
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
+
 #include <cstdint>
-#include <optional>
 #include <string>
 
 namespace morpheus::gfx::metal
@@ -21,7 +22,7 @@ class RenderWindow
 public:
     using WindowHandle = gfx::macos::RenderWindow::WindowHandle;
     using Config = gfx::macos::RenderWindow::Config;
-    using Expected = conf::exp::expected<RenderWindow, std::string>;
+    using Expected = fn::expected<RenderWindow, std::string>;
 
     explicit RenderWindow(RenderWindow const&) = delete;
     auto operator=(RenderWindow const&) -> RenderWindow& = delete;
@@ -72,7 +73,7 @@ public:
     [[nodiscard]] auto fullScreen() const noexcept -> bool { return mWindow.fullScreen(); }
 
     /// \copydoc gfx::RenderWindow::monitor()
-    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return mWindow.monitor(); }
+    [[nodiscard]] auto monitor() const noexcept -> fn::optional<Monitor> const& { return mWindow.monitor(); }
 
     /// Queries whether the window is currently visible.
     [[nodiscard]] auto visible() const noexcept -> bool { return mWindow.visible(); }

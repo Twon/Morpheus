@@ -1,6 +1,8 @@
+
 #include "morpheus/core/base/platform.hpp"
 #include "morpheus/gfx/vulkan/render_system.hpp"
 
+#include <fn/optional.hpp>
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -17,7 +19,7 @@ namespace morpheus::gfx::vulkan
 namespace detail
 {
 
-auto findMatchingAdapterIndex(AdapterList const& candidates, std::optional<Adapter> const& requested) -> std::optional<std::size_t>
+auto findMatchingAdapterIndex(AdapterList const& candidates, fn::optional<Adapter> const& requested) -> fn::optional<std::size_t>
 {
     if (candidates.empty())
     {
@@ -108,7 +110,7 @@ auto createInstance(vk::raii::Context const& context, std::string_view const app
     return vk::raii::Instance(context, instanceCreateInfo);
 }
 
-auto resolvePhysicalDevice(vk::raii::Instance const& instance, std::optional<Adapter> const& requested) -> std::optional<vk::raii::PhysicalDevice>
+auto resolvePhysicalDevice(vk::raii::Instance const& instance, fn::optional<Adapter> const& requested) -> fn::optional<vk::raii::PhysicalDevice>
 {
     auto physicalDevices = instance.enumeratePhysicalDevices();
     if (physicalDevices.empty())
@@ -145,17 +147,17 @@ RenderSystem::RenderSystem(std::string_view const appName, std::string_view cons
     : RenderSystem(appName, engineName, std::nullopt)
 {}
 
-RenderSystem::RenderSystem(std::string_view const appName, std::string_view const engineName, std::optional<Adapter> const& requestedAdapter)
+RenderSystem::RenderSystem(std::string_view const appName, std::string_view const engineName, fn::optional<Adapter> const& requestedAdapter)
     : mInstance(createInstance(mContext, appName, engineName))
     , mPhysicalDevice(resolvePhysicalDevice(mInstance, requestedAdapter))
     , mVulkanVersion(mContext.enumerateInstanceVersion())
     , mAvailableExtensions(mContext.enumerateInstanceExtensionProperties())
     , mAvailableLayers(mContext.enumerateInstanceLayerProperties())
     , mAdapters(vulkan::enumerateAdapters(mInstance))
-    , mSelectedAdapter(mPhysicalDevice.has_value() ? std::optional<Adapter>(Adapter(*mPhysicalDevice)) : std::nullopt)
+    , mSelectedAdapter(mPhysicalDevice.has_value() ? fn::optional<Adapter>(Adapter(*mPhysicalDevice)) : std::nullopt)
 {}
 
-auto RenderSystem::create(std::string_view const appName, std::string_view const engineName) -> conf::exp::expected<RenderSystem, std::string>
+auto RenderSystem::create(std::string_view const appName, std::string_view const engineName) -> fn::expected<RenderSystem, std::string>
 {
     try
     {
@@ -163,25 +165,25 @@ auto RenderSystem::create(std::string_view const appName, std::string_view const
     }
     catch (std::exception const& ex)
     {
-        return conf::exp::unexpected(std::string(ex.what()));
+        return fn::unexpected(std::string(ex.what()));
     }
 }
 
 auto RenderSystem::create(Adapter const& adapter, std::string_view const appName, std::string_view const engineName)
-    -> conf::exp::expected<RenderSystem, std::string>
+    -> fn::expected<RenderSystem, std::string>
 {
     try
     {
         RenderSystem system(appName, engineName, adapter);
         if (!system.mPhysicalDevice.has_value())
         {
-            return conf::exp::unexpected("Requested Vulkan adapter '" + std::string(adapter.name()) + "' was not found.");
+            return fn::unexpected("Requested Vulkan adapter '" + std::string(adapter.name()) + "' was not found.");
         }
         return system;
     }
     catch (std::exception const& ex)
     {
-        return conf::exp::unexpected(std::string(ex.what()));
+        return fn::unexpected(std::string(ex.what()));
     }
 }
 

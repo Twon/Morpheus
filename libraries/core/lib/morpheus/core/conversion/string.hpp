@@ -1,6 +1,7 @@
 #pragma once
 
-#include "morpheus/core/conformance/expected.hpp"
+
+#include <fn/expected.hpp>
 
 #include <string>
 #include <string_view>

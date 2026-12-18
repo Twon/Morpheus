@@ -6,6 +6,7 @@
 #include "morpheus/core/serialisation/exceptions.hpp"
 
 #include <boost/numeric/conversion/cast.hpp>
+#include <fn/optional.hpp>
 
 #include <libassert/assert.hpp>
 
@@ -22,7 +23,6 @@
 #include <istream>
 #include <limits>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -81,7 +81,7 @@ public:
     void endValue();
 
     /// \copydoc morpheus::serialisation::concepts::ReaderArchetype::beginSequence()
-    std::optional<std::size_t> beginSequence();
+    fn::optional<std::size_t> beginSequence();
 
     /// \copydoc morpheus::serialisation::concepts::ReaderArchetype::endSequence()
     void endSequence();
@@ -170,7 +170,7 @@ public:
     /// \param size The number of elements to read, if known.
     /// \return A generator yielding the elements of the sequence.
     template <typename T, typename Fn>
-    concurrency::Generator<T> readElements(Fn readOne, std::optional<std::size_t> size)
+    concurrency::Generator<T> readElements(Fn readOne, fn::optional<std::size_t> size)
     {
         if (size)
         {
@@ -199,7 +199,7 @@ private:
 
     friend struct JsonExtracter;
     using FundamentalValue = std::variant<bool, std::int64_t, std::uint64_t, float, double, std::string>;
-    using PossibleValue = std::optional<FundamentalValue>;
+    using PossibleValue = fn::optional<FundamentalValue>;
     using EventValue = std::tuple<Event, PossibleValue>;
 
     [[nodiscard]] EventValue getNext();
@@ -211,7 +211,7 @@ private:
     std::unique_ptr<rapidjson::IStreamWrapper> mStream;
     std::unique_ptr<rapidjson::Reader> mJsonReader;
     std::unique_ptr<struct JsonExtracter> mExtractor;
-    std::optional<EventValue> mPendingEvent;
+    fn::optional<EventValue> mPendingEvent;
     bool mValidate = true;
 };
 

@@ -1,8 +1,9 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 // #include <morpheus/gfx/gl4/prerequisites.hpp>
 #include <morpheus/gfx/platform/render_system.hpp>
+
+#include <fn/expected.hpp>
 
 #include <string>
 #include <string_view>
@@ -37,7 +38,7 @@ public:
     /// Enumerate available OpenGL 4 adapters before constructing a RenderSystem.
     [[nodiscard]] static auto enumerateAdapters() { return T::enumerateAdapters(); }
 
-    [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
+    [[nodiscard]] static auto create() -> fn::expected<RenderSystem, std::string>;
 
     /// Creates an OpenGL 4 render window backed by the platform OS window and OpenGL context.
     [[nodiscard]] auto createWindow(typename Window::Config const& config = {}) const -> typename Window::Expected { return Window::create(config); }
@@ -54,7 +55,7 @@ private:
 };
 
 template <class T>
-auto RenderSystem<T>::create() -> conf::exp::expected<RenderSystem<T>, std::string>
+auto RenderSystem<T>::create() -> fn::expected<RenderSystem<T>, std::string>
 {
     return RenderSystem<T>{};
 }

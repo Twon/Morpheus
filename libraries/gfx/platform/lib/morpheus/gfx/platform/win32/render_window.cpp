@@ -1,8 +1,10 @@
+
 #include <morpheus/core/base/debugging.hpp>
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/platform/win32/error.hpp>
 #include <morpheus/gfx/platform/win32/render_window.hpp>
 
+#include <fn/optional.hpp>
 #include <libassert/assert.hpp>
 
 #include <wil/resource.h>
@@ -225,7 +227,7 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 namespace
 {
 
-auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::exp::expected<detail::UniqueWindowClass, DWORD>
+auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> fn::expected<detail::UniqueWindowClass, DWORD>
 {
     ::WNDCLASS const wcex{.style = CS_OWNDC,
                           .lpfnWndProc = WndProc,
@@ -242,7 +244,7 @@ auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::
     ATOM const classAtom = ::RegisterClass(&wcex);
     if (classAtom == 0)
     {
-        return conf::exp::unexpected(GetLastError());
+        return fn::unexpected(GetLastError());
     }
     return detail::UniqueWindowClass{classAtom};
 }
@@ -254,11 +256,11 @@ struct WindowPlacement
     int width = 0;
     int height = 0;
     DWORD style = 0;
-    std::optional<Monitor> monitor;
+    fn::optional<Monitor> monitor;
 };
 
 auto createWindow(RenderWindow::Config const& config, RenderWindow& window, WindowPlacement const& placement, HINSTANCE hInstance)
-    -> conf::exp::expected<HWND, std::string>
+    -> fn::expected<HWND, std::string>
 {
     auto const windowHandle = ::CreateWindow(config.windowName.c_str(),
                                              config.windowName.c_str(),
@@ -273,19 +275,19 @@ auto createWindow(RenderWindow::Config const& config, RenderWindow& window, Wind
                                              &window);
     if (!windowHandle)
     {
-        return conf::exp::unexpected(GetLastErrorString(GetLastError()));
+        return fn::unexpected(GetLastErrorString(GetLastError()));
     }
     return windowHandle;
 }
 
-auto resolveWindowPlacement(RenderWindow::Config const& config) -> conf::exp::expected<WindowPlacement, std::string>
+auto resolveWindowPlacement(RenderWindow::Config const& config) -> fn::expected<WindowPlacement, std::string>
 {
     auto const monitors = gfx::enumerateMonitors();
 
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
     {
-        return conf::exp::unexpected(conf::fmt::format("Requested monitor '{}' was not found", config.monitor->name()));
+        return fn::unexpected(conf::fmt::format("Requested monitor '{}' was not found", config.monitor->name()));
     }
 
     // The style of the window depends on the selected settings of our window.
@@ -315,7 +317,7 @@ auto resolveWindowPlacement(RenderWindow::Config const& config) -> conf::exp::ex
     RECT wndRect = {0, 0, static_cast<LONG>(config.width), static_cast<LONG>(config.height)};
     if (!::AdjustWindowRect(&wndRect, dwWindowStyle, FALSE))
     {
-        return conf::exp::unexpected(GetLastErrorString(GetLastError()));
+        return fn::unexpected(GetLastErrorString(GetLastError()));
     }
 
     int const adjustedWidth = static_cast<int>(wndRect.right - wndRect.left);
@@ -385,30 +387,30 @@ auto RenderWindow::create(Config const& config) -> Expected
     HINSTANCE const hInstance = wil::GetModuleInstanceHandle();
     RenderWindow thisWindow(config);
 
-    auto const registerClassAndIgnoreDuplicates = [&config, hInstance](WindowPlacement placement) -> conf::exp::expected<RegisteredComponents, std::string>
+    auto const registerClassAndIgnoreDuplicates = [&config, hInstance](WindowPlacement placement) -> fn::expected<RegisteredComponents, std::string>
     {
         auto const makeTuple = [&placement](detail::UniqueWindowClass classAtom) -> RegisteredComponents
         { return RegisteredComponents{std::move(placement), std::move(classAtom)}; };
-        auto const ignoreAlreadyRegistered = [&placement](DWORD error) -> conf::exp::expected<RegisteredComponents, DWORD>
+        auto const ignoreAlreadyRegistered = [&placement](DWORD error) -> fn::expected<RegisteredComponents, DWORD>
         {
             if (error == ERROR_CLASS_ALREADY_EXISTS)
             {
                 return RegisteredComponents{std::move(placement), detail::UniqueWindowClass{}};
             }
-            return conf::exp::unexpected(error);
+            return fn::unexpected(error);
         };
         auto const toString = [](DWORD error) -> std::string { return GetLastErrorString(error); };
 
         return registerClass(hInstance, config.windowName).transform(makeTuple).or_else(ignoreAlreadyRegistered).transform_error(toString);
     };
 
-    auto const constructWindow = [&config, &thisWindow, hInstance](RegisteredComponents&& registered) -> conf::exp::expected<CreatedComponents, std::string>
+    auto const constructWindow = [&config, &thisWindow, hInstance](RegisteredComponents&& registered) -> fn::expected<CreatedComponents, std::string>
     {
         auto [placement, classAtom] = std::move(registered);
         auto windowResult = createWindow(config, thisWindow, placement, hInstance);
         if (!windowResult)
         {
-            return conf::exp::unexpected(std::move(windowResult).error());
+            return fn::unexpected(std::move(windowResult).error());
         }
         return CreatedComponents{std::move(placement), std::move(classAtom), windowResult.value()};
     };
@@ -417,7 +419,7 @@ auto RenderWindow::create(Config const& config) -> Expected
 
     if (!components)
     {
-        return conf::exp::unexpected(components.error());
+        return fn::unexpected(components.error());
     }
 
     auto [placement, classAtom, hWnd] = std::move(components.value());
@@ -432,7 +434,7 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
 {
     if (window == nullptr || !::IsWindow(window))
     {
-        return conf::exp::unexpected(std::string{"Failed to wrap Win32 window handle: handle is null or not a valid window"});
+        return fn::unexpected(std::string{"Failed to wrap Win32 window handle: handle is null or not a valid window"});
     }
 
     Config resolvedConfig = config;
@@ -460,7 +462,7 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
 
     resolvedConfig.visible = (::IsWindowVisible(window) == TRUE);
 
-    std::optional<Monitor> resolvedMonitor;
+    fn::optional<Monitor> resolvedMonitor;
     RECT windowRect{};
     if (::GetWindowRect(window, &windowRect))
     {

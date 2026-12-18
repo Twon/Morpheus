@@ -21,7 +21,7 @@ namespace
 {
 
 [[nodiscard]] auto createPlatformSurface(vk::raii::Instance const& instance, gfx::os::RenderWindow& window)
-    -> conf::exp::expected<vk::raii::SurfaceKHR, std::string>
+    -> fn::expected<vk::raii::SurfaceKHR, std::string>
 {
     try
     {
@@ -29,13 +29,13 @@ namespace
         auto layerResult = window.ensureMetalLayer();
         if (!layerResult)
         {
-            return conf::exp::unexpected(std::move(layerResult).error()); // LCOV_EXCL_LINE
+            return fn::unexpected(std::move(layerResult).error()); // LCOV_EXCL_LINE
         }
 
         auto const createMetalSurface = reinterpret_cast<PFN_vkCreateMetalSurfaceEXT>(instance.getProcAddr("vkCreateMetalSurfaceEXT"));
         if (createMetalSurface == nullptr)
         {
-            return conf::exp::unexpected(std::string{"Failed to resolve vkCreateMetalSurfaceEXT; ensure VK_EXT_metal_surface is enabled."}); // LCOV_EXCL_LINE
+            return fn::unexpected(std::string{"Failed to resolve vkCreateMetalSurfaceEXT; ensure VK_EXT_metal_surface is enabled."}); // LCOV_EXCL_LINE
         }
 
         VkMetalSurfaceCreateInfoEXT const createInfo{
@@ -48,7 +48,7 @@ namespace
         VkSurfaceKHR rawSurface = VK_NULL_HANDLE;
         if (VkResult const result = createMetalSurface(static_cast<VkInstance>(*instance), &createInfo, nullptr, &rawSurface); result != VK_SUCCESS)
         {
-            return conf::exp::unexpected("Failed to create Vulkan Metal surface: " + vk::to_string(static_cast<vk::Result>(result))); // LCOV_EXCL_LINE
+            return fn::unexpected("Failed to create Vulkan Metal surface: " + vk::to_string(static_cast<vk::Result>(result))); // LCOV_EXCL_LINE
         }
 
         return vk::raii::SurfaceKHR(instance, rawSurface);
@@ -56,14 +56,14 @@ namespace
         auto const createWin32Surface = reinterpret_cast<PFN_vkCreateWin32SurfaceKHR>(instance.getProcAddr("vkCreateWin32SurfaceKHR"));
         if (createWin32Surface == nullptr)
         {
-            return conf::exp::unexpected(std::string{"Failed to resolve vkCreateWin32SurfaceKHR; ensure VK_KHR_win32_surface is enabled."}); // LCOV_EXCL_LINE
+            return fn::unexpected(std::string{"Failed to resolve vkCreateWin32SurfaceKHR; ensure VK_KHR_win32_surface is enabled."}); // LCOV_EXCL_LINE
         }
 
         HINSTANCE const hInstance = window.getInstance();
         HWND const hWnd = window.getHandle();
         if (hInstance == nullptr || hWnd == nullptr)
         {
-            return conf::exp::unexpected(std::string{"Failed to create Vulkan Win32 surface: invalid Win32 window or module handle."}); // LCOV_EXCL_LINE
+            return fn::unexpected(std::string{"Failed to create Vulkan Win32 surface: invalid Win32 window or module handle."}); // LCOV_EXCL_LINE
         }
 
         VkWin32SurfaceCreateInfoKHR const createInfo{
@@ -77,7 +77,7 @@ namespace
         VkSurfaceKHR rawSurface = VK_NULL_HANDLE;
         if (VkResult const result = createWin32Surface(static_cast<VkInstance>(*instance), &createInfo, nullptr, &rawSurface); result != VK_SUCCESS)
         {
-            return conf::exp::unexpected("Failed to create Vulkan Win32 surface: " + vk::to_string(static_cast<vk::Result>(result))); // LCOV_EXCL_LINE
+            return fn::unexpected("Failed to create Vulkan Win32 surface: " + vk::to_string(static_cast<vk::Result>(result))); // LCOV_EXCL_LINE
         }
 
         return vk::raii::SurfaceKHR(instance, rawSurface);
@@ -85,14 +85,14 @@ namespace
         auto const createXlibSurface = reinterpret_cast<PFN_vkCreateXlibSurfaceKHR>(instance.getProcAddr("vkCreateXlibSurfaceKHR"));
         if (createXlibSurface == nullptr)
         {
-            return conf::exp::unexpected(std::string{"Failed to resolve vkCreateXlibSurfaceKHR; ensure VK_KHR_xlib_surface is enabled."}); // LCOV_EXCL_LINE
+            return fn::unexpected(std::string{"Failed to resolve vkCreateXlibSurfaceKHR; ensure VK_KHR_xlib_surface is enabled."}); // LCOV_EXCL_LINE
         }
 
         ::Display* const display = window.getDisplay();
         ::Window const xWindow = window.getHandle();
         if (display == nullptr || xWindow == 0)
         {
-            return conf::exp::unexpected(std::string{"Failed to create Vulkan Xlib surface: invalid X11 display or window handle."}); // LCOV_EXCL_LINE
+            return fn::unexpected(std::string{"Failed to create Vulkan Xlib surface: invalid X11 display or window handle."}); // LCOV_EXCL_LINE
         }
 
         VkXlibSurfaceCreateInfoKHR const createInfo{
@@ -106,7 +106,7 @@ namespace
         VkSurfaceKHR rawSurface = VK_NULL_HANDLE;
         if (VkResult const result = createXlibSurface(static_cast<VkInstance>(*instance), &createInfo, nullptr, &rawSurface); result != VK_SUCCESS)
         {
-            return conf::exp::unexpected("Failed to create Vulkan Xlib surface: " + vk::to_string(static_cast<vk::Result>(result))); // LCOV_EXCL_LINE
+            return fn::unexpected("Failed to create Vulkan Xlib surface: " + vk::to_string(static_cast<vk::Result>(result))); // LCOV_EXCL_LINE
         }
 
         return vk::raii::SurfaceKHR(instance, rawSurface);
@@ -114,14 +114,14 @@ namespace
         // LCOV_EXCL_START
         (void)instance;
         (void)window;
-        return conf::exp::unexpected(std::string{"Vulkan presentation surface creation is not supported on this platform."});
+        return fn::unexpected(std::string{"Vulkan presentation surface creation is not supported on this platform."});
         // LCOV_EXCL_STOP
 #endif
     }
     // LCOV_EXCL_START
     catch (std::exception const& ex)
     {
-        return conf::exp::unexpected(std::string(ex.what()));
+        return fn::unexpected(std::string(ex.what()));
     }
     // LCOV_EXCL_STOP
 }
@@ -151,14 +151,14 @@ auto RenderWindow::create(vk::raii::Instance const& instance, Config const& conf
     auto windowResult = gfx::os::RenderWindow::create(config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     gfx::os::RenderWindow window(std::move(windowResult).value());
     auto surfaceResult = createPlatformSurface(instance, window);
     if (!surfaceResult)
     {
-        return conf::exp::unexpected(std::move(surfaceResult).error()); // LCOV_EXCL_LINE
+        return fn::unexpected(std::move(surfaceResult).error()); // LCOV_EXCL_LINE
     }
 
     return Expected(RenderWindow(std::move(window), std::move(surfaceResult).value()));
@@ -169,14 +169,14 @@ auto RenderWindow::attach(vk::raii::Instance const& instance, WindowHandle const
     auto windowResult = gfx::os::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     gfx::os::RenderWindow window(std::move(windowResult).value());
     auto surfaceResult = createPlatformSurface(instance, window);
     if (!surfaceResult)
     {
-        return conf::exp::unexpected(std::move(surfaceResult).error()); // LCOV_EXCL_LINE
+        return fn::unexpected(std::move(surfaceResult).error()); // LCOV_EXCL_LINE
     }
 
     return Expected(RenderWindow(std::move(window), std::move(surfaceResult).value()));

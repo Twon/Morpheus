@@ -3,9 +3,10 @@
 #include "morpheus/core/conformance/ranges.hpp"
 #include "morpheus/gfx/platform/monitor.hpp"
 
+#include <fn/optional.hpp>
+
 #include <concepts>
 #include <cstdint>
-#include <optional>
 #include <string_view>
 #include <type_traits>
 
@@ -31,7 +32,7 @@ concept RenderWindow = requires(T t, T const ct) {
     { ct.startY() } -> std::convertible_to<std::uint32_t>;
     { ct.refreshRate() } -> std::convertible_to<std::uint32_t>;
     { ct.fullScreen() } -> std::same_as<bool>;
-    { ct.monitor() } -> std::convertible_to<std::optional<Monitor> const&>;
+    { ct.monitor() } -> std::convertible_to<fn::optional<Monitor> const&>;
     { ct.visible() } -> std::same_as<bool>;
     { ct.hasFocus() } -> std::same_as<bool>;
     { ct.backingScaleFactor() } -> std::convertible_to<double>;

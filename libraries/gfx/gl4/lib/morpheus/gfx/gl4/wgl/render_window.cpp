@@ -42,21 +42,21 @@ auto RenderWindow::operator=(RenderWindow&& rhs) noexcept -> RenderWindow&
     return *this;
 }
 
-auto RenderWindow::create(Config const& config) -> conf::exp::expected<RenderWindow, std::string>
+auto RenderWindow::create(Config const& config) -> fn::expected<RenderWindow, std::string>
 {
     auto windowResult = gfx::win32::RenderWindow::create(config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     auto contextResult = Context::create(windowResult.value().getHandle(), calculatePixelFormatDescriptor(config));
     if (!contextResult)
     {
-        return conf::exp::unexpected(std::move(contextResult).error());
+        return fn::unexpected(std::move(contextResult).error());
     }
 
-    return conf::exp::expected<RenderWindow, std::string>{RenderWindow(std::move(windowResult).value(), std::move(contextResult).value())};
+    return fn::expected<RenderWindow, std::string>{RenderWindow(std::move(windowResult).value(), std::move(contextResult).value())};
 }
 
 auto RenderWindow::attach(WindowHandle const handle, Config const& config) -> Expected
@@ -64,13 +64,13 @@ auto RenderWindow::attach(WindowHandle const handle, Config const& config) -> Ex
     auto windowResult = gfx::win32::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     auto contextResult = Context::create(windowResult->getHandle(), calculatePixelFormatDescriptor(config));
     if (!contextResult)
     {
-        return conf::exp::unexpected(std::move(contextResult).error());
+        return fn::unexpected(std::move(contextResult).error());
     }
 
     return Expected(RenderWindow(std::move(windowResult).value(), std::move(contextResult).value()));

@@ -6,7 +6,6 @@ target_sources(MorpheusCore
             coro.hpp
             date.hpp
             format.hpp
-            expected.hpp
             outptr.hpp
             print.hpp
             ranges.hpp
@@ -24,14 +23,6 @@ morpheus_conformance_check(
     RESULT DATE_SUPPORTED
     MSVC_VERSION "19.26"
     GNU_VERSION "14"
-)
-
-morpheus_conformance_check(
-    RESULT EXPECTED_SUPPORTED
-    MSVC_VERSION "19.36"
-    GNU_VERSION "13"
-    CLANG_VERSION "17"
-    APPLECLANG_VERSION "15"
 )
 
 # Used for <format> and <print> support, so take the greatest version of both from https://en.cppreference.com/w/cpp/compiler_support
@@ -66,11 +57,6 @@ if (NOT ${DATE_SUPPORTED})
     find_package(date REQUIRED)
     message(STATUS "Morpheus: Conformance fallback support for date.")
 endif (NOT ${DATE_SUPPORTED})
-
-if (NOT ${EXPECTED_SUPPORTED})
-    find_package(tl-expected REQUIRED)
-    message(STATUS "Morpheus: Conformance fallback support for expected.")
-endif (NOT ${EXPECTED_SUPPORTED})
 
 if (NOT ${FORMAT_SUPPORTED})
     find_package(fmt REQUIRED)
@@ -114,7 +100,6 @@ target_link_libraries(MorpheusCore
         $<$<NOT:$<BOOL:${RANGES_SUPPORTED}>>:range-v3::range-v3>
         $<$<NOT:$<BOOL:${VALUE_TYPES_SUPPORTED}>>:value_types::value_types>
         scn::scn
-        $<$<NOT:$<BOOL:${EXPECTED_SUPPORTED}>>:tl::expected>
         $<$<AND:$<CXX_COMPILER_ID:GNU>,$<BOOL:${GCC_STACKTRACE_SUPPORTED}>,$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,12>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,14>>:-lstdc++_libbacktrace>
         $<$<AND:$<CXX_COMPILER_ID:GNU>,$<BOOL:${GCC_STACKTRACE_SUPPORTED}>,$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,14>>:-lstdc++exp>
 )
