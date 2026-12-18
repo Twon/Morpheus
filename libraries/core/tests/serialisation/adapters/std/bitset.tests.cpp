@@ -1,3 +1,4 @@
+
 #include "morpheus/core/conformance/ranges.hpp"
 #include "morpheus/core/serialisation/adapters/std/bitset.hpp"
 #include "morpheus/core/serialisation/mock/reader.hpp"
@@ -7,6 +8,7 @@
 #include "morpheus/core/serialisation/write_serialiser.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <fn/optional.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -88,7 +90,7 @@ TEST_CASE("Verify serialisation of std::bitset", "[morpheus.serialisation.bitset
             InSequence const seq;
             MockedWriteSerialiser serialiser;
             EXPECT_CALL(serialiser.writer(), isTextual()).WillOnce(Return(false));
-            EXPECT_CALL(serialiser.writer(), beginSequence(std::optional(value.size()))).Times(1);
+            EXPECT_CALL(serialiser.writer(), beginSequence(fn::optional(value.size()))).Times(1);
             for (std::size_t i = 0uz; i < actualValues.size(); ++i)
             {
                 EXPECT_CALL(serialiser.writer(), write(Matcher<std::uint64_t>(Eq(actualValues[i])))).Times(1);
@@ -153,7 +155,7 @@ TEST_CASE("Verify deserialisation of std::bitset", "[morpheus.serialisation.bits
         {
             InSequence const seq;
             MockedReadSerialiser<false> serialiser;
-            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional(actualValues.size())));
+            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(fn::optional(actualValues.size())));
             for (std::size_t i = 0uz; i < actualValues.size(); ++i)
             {
                 EXPECT_CALL(serialiser.reader(), read(An<std::uint64_t>())).WillOnce(Return(actualValues[i]));

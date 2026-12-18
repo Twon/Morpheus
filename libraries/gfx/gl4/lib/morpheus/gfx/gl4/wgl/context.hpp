@@ -1,11 +1,12 @@
 #pragma once
 
-#include "morpheus/core/conformance/expected.hpp"
 #include "morpheus/gfx/gl4/prerequisites.hpp"
+
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
 
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 
 namespace morpheus::gfx::gl4::wgl
@@ -55,7 +56,7 @@ class Context
 {
 public:
     /// Expected result type for the Context creation function.
-    using Expected = conf::exp::expected<Context, std::string>;
+    using Expected = fn::expected<Context, std::string>;
 
     /// Creates a new OpenGL context for the given window.
     /// \param window The window to create the OpenGL context for.
@@ -93,9 +94,9 @@ private:
 
     explicit Context(HWND const window, DeviceContext&& hdc, GLContext&& hglrc) noexcept;
 
-    std::optional<HWND> mOwningWindow; /// Window owning the context.
-    DeviceContext mDeviceContext;      /// The windows device context handle.
-    GLContext mGLContext;              /// The OpenGL context handle.
+    fn::optional<HWND> mOwningWindow; /// Window owning the context.
+    DeviceContext mDeviceContext;     /// The windows device context handle.
+    GLContext mGLContext;             /// The OpenGL context handle.
 };
 
 } // namespace morpheus::gfx::gl4::wgl

@@ -5,6 +5,7 @@
 #include <morpheus/vis/visualisation.hpp>
 
 #include <boost/hana.hpp>
+#include <fn/optional.hpp>
 
 #include <catch2/catch_all.hpp>
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
@@ -244,7 +245,7 @@ using AvailableRenderSystems = typename decltype(+boost::hana::unpack(boost::han
                                                                       boost::hana::template_<std::tuple>))::type;
 
 template <gfx::concepts::RenderSystem RS>
-[[nodiscard]] auto tryCreateRenderSystem() -> std::optional<RS>
+[[nodiscard]] auto tryCreateRenderSystem() -> fn::optional<RS>
 {
     if constexpr (std::default_initializable<RS>)
     {

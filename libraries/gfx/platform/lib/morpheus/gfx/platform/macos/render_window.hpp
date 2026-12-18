@@ -1,11 +1,12 @@
 #pragma once
 
 #include <morpheus/core/base/prerequisites.hpp>
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
+
 #include <cstdint>
-#include <optional>
 #include <string>
 
 namespace morpheus::gfx::macos
@@ -27,7 +28,7 @@ public:
     using ViewHandle = void*;       ///< Opaque Cocoa NSView* handle.
     using MetalLayerHandle = void*; ///< Opaque QuartzCore CAMetalLayer* handle.
     using Config = gfx::RenderWindow::Config;
-    using Expected = conf::exp::expected<RenderWindow, std::string>;
+    using Expected = fn::expected<RenderWindow, std::string>;
 
     explicit RenderWindow(RenderWindow const&) = delete;
     RenderWindow& operator=(RenderWindow const&) = delete;
@@ -86,7 +87,7 @@ public:
     [[nodiscard]] bool fullScreen() const noexcept { return gfx::RenderWindow::fullScreen(); }
 
     /// \copydoc gfx::RenderWindow::monitor()
-    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
+    [[nodiscard]] auto monitor() const noexcept -> fn::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
 
     [[nodiscard]] bool visible() const noexcept;
 
@@ -123,13 +124,13 @@ public:
     /// synchronising its contentsScale and drawableSize with the current view bounds and backing scale factor.
     /// \return
     ///     An expected containing the CAMetalLayer* handle, or an error message if the window has no valid view.
-    [[nodiscard]] auto ensureMetalLayer() -> conf::exp::expected<MetalLayerHandle, std::string>;
+    [[nodiscard]] auto ensureMetalLayer() -> fn::expected<MetalLayerHandle, std::string>;
 
     /// Access the attached CAMetalLayer* handle if one has already been configured on the underlying NSView, or nullptr otherwise.
     [[nodiscard]] auto getMetalLayer() const noexcept -> MetalLayerHandle;
 
 private:
-    explicit RenderWindow(Config const& config, WindowHandle handle, bool ownsHandle, std::optional<Monitor> monitor, std::uint16_t refreshRate) noexcept;
+    explicit RenderWindow(Config const& config, WindowHandle handle, bool ownsHandle, fn::optional<Monitor> monitor, std::uint16_t refreshRate) noexcept;
 
     void releaseHandle() noexcept;
 
@@ -145,6 +146,6 @@ private:
 ///     Opaque Cocoa NSWindow* or NSView* handle.
 /// \return
 ///     An expected containing the resolved NSView* handle, or an error message if the handle is null, invalid, or has no content view.
-[[nodiscard]] auto resolveViewHandle(RenderWindow::WindowHandle handle) -> conf::exp::expected<RenderWindow::ViewHandle, std::string>;
+[[nodiscard]] auto resolveViewHandle(RenderWindow::WindowHandle handle) -> fn::expected<RenderWindow::ViewHandle, std::string>;
 
 } // namespace morpheus::gfx::macos

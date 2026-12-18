@@ -6,12 +6,12 @@
 #include "morpheus/core/serialisation/write_serialiser.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <fn/optional.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -37,7 +37,7 @@ TEST_CASE("Verify serialisation of std::tuple", "[morpheus.serialisation.tuple.s
         {
             InSequence const seq;
             MockedWriteSerialiser serialiser;
-            EXPECT_CALL(serialiser.writer(), beginSequence(std::optional<std::size_t>(4))).Times(1);
+            EXPECT_CALL(serialiser.writer(), beginSequence(fn::optional<std::size_t>(4))).Times(1);
             EXPECT_CALL(serialiser.writer(), write(firstValue)).Times(1);
             EXPECT_CALL(serialiser.writer(), write(Matcher<std::int64_t>(Eq(secondValue)))).Times(1);
             EXPECT_CALL(serialiser.writer(), write(Matcher<bool>(Eq(thirdValue)))).Times(1);
@@ -63,7 +63,7 @@ TEST_CASE("Verify deserialisation of std::tuple", "[morpheus.serialisation.tuple
         THEN("Expect the following sequence of operations on the underlying reader")
         {
             MockedReadSerialiser<> serialiser;
-            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(std::tuple_size_v<ExpectedTuple>)));
+            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(fn::optional<std::size_t>(std::tuple_size_v<ExpectedTuple>)));
 
             [&]<std::size_t... Index>(std::index_sequence<Index...>)
             {

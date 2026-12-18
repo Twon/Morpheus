@@ -1,7 +1,8 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/core/conformance/format.hpp>
+
+#include <fn/expected.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -100,16 +101,16 @@ inline constexpr unsigned int kSwapIntervalExt = 0x20F1u;
 ///     an unterminated list has even length (whose last value may itself be 0, e.g. GLX_ALPHA_SIZE, 0).
 ///     An early None (0) in any key position before the final terminator is rejected so trailing attributes
 ///     are never silently ignored by GLX.
-[[nodiscard]] inline auto normaliseFBConfigAttributes(std::span<int const> const attributes) -> conf::exp::expected<std::vector<int>, std::string>
+[[nodiscard]] inline auto normaliseFBConfigAttributes(std::span<int const> const attributes) -> fn::expected<std::vector<int>, std::string>
 {
     if (attributes.empty() || (attributes.size() == 1u && attributes.front() == 0))
     {
-        return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: attribute list is empty"});
+        return fn::unexpected(std::string{"Failed to choose GLX framebuffer configuration: attribute list is empty"});
     }
 
     if ((attributes.size() % 2u) == 1u && attributes.back() != 0)
     {
-        return conf::exp::unexpected(
+        return fn::unexpected(
             std::string{"Failed to choose GLX framebuffer configuration: attribute list has an odd number of elements without a trailing None terminator"});
     }
 
@@ -118,7 +119,7 @@ inline constexpr unsigned int kSwapIntervalExt = 0x20F1u;
     {
         if (attributes[pairIndex * 2u] == 0)
         {
-            return conf::exp::unexpected(
+            return fn::unexpected(
                 std::string{"Failed to choose GLX framebuffer configuration: attribute list contains an early None terminator before the end of the list"});
         }
     }
@@ -137,16 +138,16 @@ inline constexpr unsigned int kSwapIntervalExt = 0x20F1u;
 
 /// Validates OpenGL context creation attributes and builds the None-terminated attribute list for glXCreateContextAttribsARB.
 [[nodiscard]] inline auto buildContextAttributes(ContextAttributes const& attributes, bool const supportsProfileMask)
-    -> conf::exp::expected<std::vector<int>, std::string>
+    -> fn::expected<std::vector<int>, std::string>
 {
     if (attributes.majorVersion < 1 || attributes.minorVersion < 0)
     {
-        return conf::exp::unexpected(conf::fmt::format("Invalid OpenGL context version {}.{}", attributes.majorVersion, attributes.minorVersion));
+        return fn::unexpected(conf::fmt::format("Invalid OpenGL context version {}.{}", attributes.majorVersion, attributes.minorVersion));
     }
 
     if (attributes.forwardCompatible && attributes.majorVersion < 3)
     {
-        return conf::exp::unexpected(conf::fmt::format(
+        return fn::unexpected(conf::fmt::format(
             "Forward-compatible OpenGL contexts require version 3.0 or higher (requested {}.{})", attributes.majorVersion, attributes.minorVersion));
     }
 

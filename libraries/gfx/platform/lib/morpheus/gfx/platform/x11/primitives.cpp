@@ -298,28 +298,28 @@ auto ScopedXErrorHandler::describeOrDefault(std::string_view const fallback) con
         "X11 error {} (request {}, minor {}): {}", errorCode, requestCode, minorCode, buffer.front() != '\0' ? buffer.data() : "Unknown X11 error");
 }
 
-conf::exp::expected<DisplayPtr, std::string> makeDisplay()
+fn::expected<DisplayPtr, std::string> makeDisplay()
 {
     ::Display* display = XOpenDisplay(nullptr);
     if (!display)
     {
-        return conf::exp::unexpected("Failed to create display!"s);
+        return fn::unexpected("Failed to create display!"s);
     }
     return DisplayPtr(display);
 }
 
-conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(DisplayPtr&& display, WindowConfig const& config)
+fn::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(DisplayPtr&& display, WindowConfig const& config)
 {
     if (!display)
     {
-        return conf::exp::unexpected("Display pointer is null!"s);
+        return fn::unexpected("Display pointer is null!"s);
     }
 
     auto const monitors = gfx::enumerateMonitors();
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
     {
-        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+        return fn::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
     }
 
     auto const rect = calculateWindowRect(config, targetMonitor);
@@ -336,7 +336,7 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
 
     if (!window)
     {
-        return conf::exp::unexpected("Failed to create window!"s);
+        return fn::unexpected("Failed to create window!"s);
     }
 
     configureCreatedWindow(display.get(), window, config, rect);
@@ -345,19 +345,19 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
     return std::tuple{std::move(display), std::move(windowPtr)};
 }
 
-conf::exp::expected<std::tuple<DisplayPtr, ColormapPtr, WindowPtr>, std::string>
+fn::expected<std::tuple<DisplayPtr, ColormapPtr, WindowPtr>, std::string>
 makeWindow(DisplayPtr&& display, WindowConfig const& config, int const screen, VisualID const visualId)
 {
     if (!display)
     {
-        return conf::exp::unexpected("Display pointer is null!"s);
+        return fn::unexpected("Display pointer is null!"s);
     }
 
     auto const monitors = gfx::enumerateMonitors();
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
     {
-        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+        return fn::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
     }
 
     XVisualInfo visualTemplate{};
@@ -367,7 +367,7 @@ makeWindow(DisplayPtr&& display, WindowConfig const& config, int const screen, V
     XFreePtr<XVisualInfo> const visualInfo(XGetVisualInfo(display.get(), VisualIDMask | VisualScreenMask, &visualTemplate, &visualCount));
     if (!visualInfo || visualCount <= 0 || visualInfo->visual == nullptr)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to resolve X11 visual 0x{:x} on screen {}", static_cast<unsigned long>(visualId), screen));
+        return fn::unexpected(conf::fmt::format("Failed to resolve X11 visual 0x{:x} on screen {}", static_cast<unsigned long>(visualId), screen));
     }
 
     auto const rect = calculateWindowRect(config, targetMonitor);
@@ -383,7 +383,7 @@ makeWindow(DisplayPtr&& display, WindowConfig const& config, int const screen, V
             {
                 XFreeColormap(display.get(), rawColormap);
             }
-            return conf::exp::unexpected(conf::fmt::format("Failed to create X11 colormap: {}", errorHandler.describeOrDefault("XCreateColormap failed")));
+            return fn::unexpected(conf::fmt::format("Failed to create X11 colormap: {}", errorHandler.describeOrDefault("XCreateColormap failed")));
         }
     }
     ColormapPtr colormapPtr(rawColormap, detail::XFreeColormapDispatch(display.get()));
@@ -415,7 +415,7 @@ makeWindow(DisplayPtr&& display, WindowConfig const& config, int const screen, V
             {
                 XDestroyWindow(display.get(), window);
             }
-            return conf::exp::unexpected(conf::fmt::format("Failed to create window: {}", errorHandler.describeOrDefault("XCreateWindow failed")));
+            return fn::unexpected(conf::fmt::format("Failed to create window: {}", errorHandler.describeOrDefault("XCreateWindow failed")));
         }
     }
 
@@ -425,52 +425,52 @@ makeWindow(DisplayPtr&& display, WindowConfig const& config, int const screen, V
     return std::tuple{std::move(display), std::move(colormapPtr), std::move(windowPtr)};
 }
 
-conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* display, ::Window window)
+fn::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* display, ::Window window)
 {
     ::XRRScreenResources* resources = XRRGetScreenResources(display, window);
     if (!resources)
     {
-        return conf::exp::unexpected("Failed to get screen resources!"s);
+        return fn::unexpected("Failed to get screen resources!"s);
     }
 
     return ScreenResourcePtr(resources, detail::XDestroyScreenResource());
 }
 
-conf::exp::expected<OutputInfoPtr, std::string> makeOutputInfo(Display* display, ScreenResources* resources, RROutput output)
+fn::expected<OutputInfoPtr, std::string> makeOutputInfo(Display* display, ScreenResources* resources, RROutput output)
 {
     if (!display)
     {
-        return conf::exp::unexpected("Display pointer is null!"s);
+        return fn::unexpected("Display pointer is null!"s);
     }
     if (!resources)
     {
-        return conf::exp::unexpected("Screen resources pointer is null!"s);
+        return fn::unexpected("Screen resources pointer is null!"s);
     }
 
     ::XRROutputInfo* outputInfo = XRRGetOutputInfo(display, resources, output);
     if (!outputInfo)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to get output info for output {}!", output));
+        return fn::unexpected(conf::fmt::format("Failed to get output info for output {}!", output));
     }
 
     return OutputInfoPtr(outputInfo, detail::XFreeOutputInfoDispatch());
 }
 
-conf::exp::expected<CrtcInfoPtr, std::string> makeCrtcInfo(Display* display, ScreenResources* resources, RRCrtc crtc)
+fn::expected<CrtcInfoPtr, std::string> makeCrtcInfo(Display* display, ScreenResources* resources, RRCrtc crtc)
 {
     if (!display)
     {
-        return conf::exp::unexpected("Display pointer is null!"s);
+        return fn::unexpected("Display pointer is null!"s);
     }
     if (!resources)
     {
-        return conf::exp::unexpected("Screen resources pointer is null!"s);
+        return fn::unexpected("Screen resources pointer is null!"s);
     }
 
     ::XRRCrtcInfo* crtcInfo = XRRGetCrtcInfo(display, resources, crtc);
     if (!crtcInfo)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to get CRTC info for CRTC {}!", crtc));
+        return fn::unexpected(conf::fmt::format("Failed to get CRTC info for CRTC {}!", crtc));
     }
 
     return CrtcInfoPtr(crtcInfo, detail::XFreeCrtcInfoDispatch());

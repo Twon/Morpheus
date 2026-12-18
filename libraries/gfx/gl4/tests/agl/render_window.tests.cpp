@@ -1,3 +1,4 @@
+
 #include <morpheus/gfx/gl4/agl/detail/render_window.hpp>
 #include <morpheus/gfx/gl4/agl/render_window.hpp>
 #include <morpheus/gfx/gl4/render_system.hpp>
@@ -5,6 +6,7 @@
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
 
 #include <catch2/catch_all.hpp>
+#include <fn/optional.hpp>
 
 #include <algorithm>
 #include <array>
@@ -26,7 +28,7 @@ namespace
 }
 
 [[nodiscard]] auto findAttributeValue(std::span<Context::PixelFormatAttribute const> const attributes, Context::PixelFormatAttribute const key)
-    -> std::optional<Context::PixelFormatAttribute>
+    -> fn::optional<Context::PixelFormatAttribute>
 {
     for (std::size_t i = 0; i + 1u < attributes.size(); ++i)
     {

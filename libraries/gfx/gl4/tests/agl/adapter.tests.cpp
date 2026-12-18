@@ -8,6 +8,7 @@
 #include <morpheus/gfx/platform/monitor.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <fn/optional.hpp>
 #include <gmock/gmock.h>
 
 #include <array>
@@ -35,7 +36,7 @@ public:
     MOCK_METHOD(detail::RendererError, queryRendererInfo, (std::uint32_t, detail::RendererInfoHandle*, std::int32_t*), (const));
     MOCK_METHOD(detail::RendererError, destroyRendererInfo, (detail::RendererInfoHandle), (const));
     MOCK_METHOD(detail::RendererError, describeRenderer, (detail::RendererInfoHandle, std::int32_t, std::int32_t, std::int32_t*), (const));
-    MOCK_METHOD(std::optional<detail::RendererStrings>, queryRendererStrings, (std::uint32_t), (const));
+    MOCK_METHOD(fn::optional<detail::RendererStrings>, queryRendererStrings, (std::uint32_t), (const));
 };
 
 static_assert(detail::CglRendererApi<MockCglRendererApi>);
@@ -43,7 +44,7 @@ static_assert(detail::CglRendererApi<MockCglRendererApi>);
 struct FakeRenderer
 {
     std::unordered_map<std::int32_t, std::int32_t> properties;
-    std::optional<detail::RendererStrings> strings;
+    fn::optional<detail::RendererStrings> strings;
 };
 
 void

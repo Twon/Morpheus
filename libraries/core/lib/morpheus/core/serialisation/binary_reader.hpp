@@ -3,12 +3,13 @@
 #include "morpheus/core/serialisation/concepts/reader_archetype.hpp"
 #include "morpheus/core/serialisation/exceptions.hpp"
 
+#include <fn/optional.hpp>
+
 #include <array>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <istream>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -49,7 +50,7 @@ public:
     void endValue() noexcept {}
 
     /// \copydoc morpheus::serialisation::concepts::ReaderArchetype::beginSequence()
-    std::optional<std::size_t> beginSequence() { return static_cast<std::size_t>(read<std::uint64_t>()); }
+    fn::optional<std::size_t> beginSequence() { return static_cast<std::size_t>(read<std::uint64_t>()); }
 
     /// \copydoc morpheus::serialisation::concepts::ReaderArchetype::endSequence()
     void endSequence() noexcept {}
@@ -106,7 +107,7 @@ public:
     /// \param size The number of elements to read, if known.
     /// \return A generator yielding the elements of the sequence.
     template <typename T, typename Fn>
-    concurrency::Generator<T> readElements(Fn readOne, std::optional<std::size_t> size)
+    concurrency::Generator<T> readElements(Fn readOne, fn::optional<std::size_t> size)
     {
         if (!size)
              throwBinaryException("Binary sequences must have a known size.");

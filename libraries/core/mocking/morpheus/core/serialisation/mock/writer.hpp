@@ -3,11 +3,11 @@
 #include "morpheus/core/serialisation/concepts/writer.hpp"
 #include "morpheus/core/serialisation/concepts/writer_archetype.hpp"
 
+#include <fn/optional.hpp>
 #include <gmock/gmock.h>
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string_view>
 
@@ -34,7 +34,7 @@ public:
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::endValue()
     MOCK_METHOD(void, endValue, (), ());
     /// Begin writing a sequence of values.
-    MOCK_METHOD(void, beginSequence, (std::optional<std::size_t>), ());
+    MOCK_METHOD(void, beginSequence, (fn::optional<std::size_t>), ());
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::endSequence()
     MOCK_METHOD(void, endSequence, (), ());
     /// Begin writing a nullable value.

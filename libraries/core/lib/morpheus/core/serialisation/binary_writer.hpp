@@ -5,6 +5,8 @@
 #include "morpheus/core/serialisation/concepts/writer_archetype.hpp"
 #include "morpheus/core/serialisation/exceptions.hpp"
 
+#include <fn/optional.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -48,7 +50,7 @@ public:
     void endValue() noexcept {}
 
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::beginSequence()
-    void beginSequence(std::optional<std::size_t> size = std::nullopt)
+    void beginSequence(fn::optional<std::size_t> size = std::nullopt)
     {
         if (size)
             write(static_cast<std::uint64_t>(size.value()));

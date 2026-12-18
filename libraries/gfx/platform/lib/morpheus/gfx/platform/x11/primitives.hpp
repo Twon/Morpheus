@@ -1,9 +1,9 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
 #include <boost/scope/unique_resource.hpp>
+#include <fn/expected.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -140,13 +140,13 @@ private:
 
 /// Creates a display for the X11 platform.
 /// \return An expected containing the display pointer or an error message.
-conf::exp::expected<DisplayPtr, std::string> makeDisplay();
+fn::expected<DisplayPtr, std::string> makeDisplay();
 
 /// Creates a window for the X11 platform using the default root visual.
 /// \param display The display pointer.
 /// \param config The configuration for the window.
 /// \return An expected containing a tuple of the display pointer and the window pointer, or an error message.
-conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(DisplayPtr&& display, WindowConfig const& config);
+fn::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(DisplayPtr&& display, WindowConfig const& config);
 
 /// Creates a window for the X11 platform using a specific X11 visual and dedicated colormap.
 /// \param display The display pointer.
@@ -154,27 +154,27 @@ conf::exp::expected<std::tuple<DisplayPtr, WindowPtr>, std::string> makeWindow(D
 /// \param screen The X11 screen index associated with \p visualId.
 /// \param visualId The X11 visual identifier to create the window and colormap with.
 /// \return An expected containing a tuple of the display, colormap, and window handles, or an error message.
-conf::exp::expected<std::tuple<DisplayPtr, ColormapPtr, WindowPtr>, std::string>
+fn::expected<std::tuple<DisplayPtr, ColormapPtr, WindowPtr>, std::string>
 makeWindow(DisplayPtr&& display, WindowConfig const& config, int screen, VisualID visualId);
 
 /// Creates a screen resource for the X11 platform.
 /// \param display The display pointer.
 /// \param window The window.
 /// \return An expected containing the screen resource pointer or an error message.
-conf::exp::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* display, Window window);
+fn::expected<ScreenResourcePtr, std::string> makeScreenResource(Display* display, Window window);
 
 /// Queries XRandR output information for the specified output.
 /// \param display The display pointer.
 /// \param resources The screen resources pointer.
 /// \param output The XRandR output identifier.
 /// \return An expected containing the output info pointer or an error message.
-conf::exp::expected<OutputInfoPtr, std::string> makeOutputInfo(Display* display, ScreenResources* resources, RROutput output);
+fn::expected<OutputInfoPtr, std::string> makeOutputInfo(Display* display, ScreenResources* resources, RROutput output);
 
 /// Queries XRandR CRTC information for the specified CRTC.
 /// \param display The display pointer.
 /// \param resources The screen resources pointer.
 /// \param crtc The XRandR CRTC identifier.
 /// \return An expected containing the CRTC info pointer or an error message.
-conf::exp::expected<CrtcInfoPtr, std::string> makeCrtcInfo(Display* display, ScreenResources* resources, RRCrtc crtc);
+fn::expected<CrtcInfoPtr, std::string> makeCrtcInfo(Display* display, ScreenResources* resources, RRCrtc crtc);
 
 } // namespace morpheus::gfx::x11

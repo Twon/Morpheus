@@ -2,6 +2,8 @@
 
 #include "morpheus/core/serialisation/write_serialiser_decl.hpp"
 
+#include <fn/optional.hpp>
+
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -34,7 +36,7 @@ struct WriterArchetype
 
     /// Begin writing a sequence of values.
     /// \param[in] size Optionally provide the size of the sequence to be written.
-    consteval void beginSequence(std::optional<std::size_t> size = std::nullopt);
+    consteval void beginSequence(fn::optional<std::size_t> size = std::nullopt);
 
     /// End writing a sequence of values.
     consteval void endSequence();

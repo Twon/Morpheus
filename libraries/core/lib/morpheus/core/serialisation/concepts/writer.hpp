@@ -1,9 +1,10 @@
 #pragma once
 
+#include <fn/optional.hpp>
+
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -17,7 +18,7 @@ template <typename T>
 concept Writer = requires(T t) {
     { t.isTextual() } -> std::same_as<bool>;
 
-    { t.beginSequence(std::optional<std::size_t>{}) } -> std::same_as<void>;
+    { t.beginSequence(fn::optional<std::size_t>{}) } -> std::same_as<void>;
     { t.endSequence() } -> std::same_as<void>;
     { t.beginComposite() } -> std::same_as<void>;
     { t.endComposite() } -> std::same_as<void>;

@@ -3,8 +3,9 @@
 #include <morpheus/gfx/gl4/agl/context.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 
+#include <fn/optional.hpp>
+
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 namespace morpheus::gfx::gl4::agl::detail
@@ -14,12 +15,12 @@ namespace morpheus::gfx::gl4::agl::detail
 ///     Options controlling the CGL pixel format attributes built for an AGL render window.
 struct PixelFormatOptions
 {
-    std::uint16_t colourDepth = 32u;         ///< Requested colour depth in bits per pixel.
-    std::uint8_t depthBits = 24u;            ///< Depth buffer bit depth (0 to omit).
-    std::uint8_t stencilBits = 8u;           ///< Stencil buffer bit depth (0 to omit).
-    std::uint8_t samples = 0u;               ///< MSAA sample count (0 or 1 disables multisampling).
-    bool doubleBuffer = true;                ///< Request double-buffered drawable.
-    std::optional<std::uint32_t> rendererId; ///< Optional CGL renderer ID (from agl::Adapter::id()).
+    std::uint16_t colourDepth = 32u;        ///< Requested colour depth in bits per pixel.
+    std::uint8_t depthBits = 24u;           ///< Depth buffer bit depth (0 to omit).
+    std::uint8_t stencilBits = 8u;          ///< Stencil buffer bit depth (0 to omit).
+    std::uint8_t samples = 0u;              ///< MSAA sample count (0 or 1 disables multisampling).
+    bool doubleBuffer = true;               ///< Request double-buffered drawable.
+    fn::optional<std::uint32_t> rendererId; ///< Optional CGL renderer ID (from agl::Adapter::id()).
 };
 
 /// Build a null-terminated CGL pixel format attribute list from surface pixel format options.

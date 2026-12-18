@@ -78,19 +78,19 @@ constexpr std::uint64_t kDeviceRemovedFenceValue = std::numeric_limits<std::uint
 ///     DirectX 12 direct command queue pointer to validate.
 /// \return An empty expected on success, or an error describing the first null interface.
 [[nodiscard]] auto validateCreationInputs(IDXGIFactory4 const* const factory, ID3D12Device const* const device, ID3D12CommandQueue const* const commandQueue)
-    -> conf::exp::expected<void, std::string>
+    -> fn::expected<void, std::string>
 {
     if (factory == nullptr)
     {
-        return conf::exp::unexpected(std::string{"Cannot create D3D12 render window: DXGI factory is null."});
+        return fn::unexpected(std::string{"Cannot create D3D12 render window: DXGI factory is null."});
     }
     if (device == nullptr)
     {
-        return conf::exp::unexpected(std::string{"Cannot create D3D12 render window: D3D12 device is null."});
+        return fn::unexpected(std::string{"Cannot create D3D12 render window: D3D12 device is null."});
     }
     if (commandQueue == nullptr)
     {
-        return conf::exp::unexpected(std::string{"Cannot create D3D12 render window: D3D12 command queue is null."});
+        return fn::unexpected(std::string{"Cannot create D3D12 render window: D3D12 command queue is null."});
     }
     return {};
 }
@@ -122,7 +122,7 @@ constexpr std::uint64_t kDeviceRemovedFenceValue = std::numeric_limits<std::uint
 ///     Number of back buffers configured on \p swapChain.
 /// \return An expected containing the acquired back buffer resources in index order, or an error message on failure.
 [[nodiscard]] auto acquireBackBuffers(IDXGISwapChain3* const swapChain, std::uint32_t const bufferCount)
-    -> conf::exp::expected<std::vector<D3D12Resource>, std::string>
+    -> fn::expected<std::vector<D3D12Resource>, std::string>
 {
     std::vector<D3D12Resource> buffers;
     buffers.reserve(bufferCount);
@@ -132,7 +132,7 @@ constexpr std::uint64_t kDeviceRemovedFenceValue = std::numeric_limits<std::uint
         HRESULT const hr = swapChain->GetBuffer(index, __uuidof(ID3D12Resource), conf::ptr::out_ptr(buffer));
         if (FAILED(hr))
         {
-            return conf::exp::unexpected(formatHResultError("Failed to acquire DXGI swap chain back buffer", hr));
+            return fn::unexpected(formatHResultError("Failed to acquire DXGI swap chain back buffer", hr));
         }
         buffers.push_back(std::move(buffer));
     }
@@ -339,7 +339,7 @@ auto RenderWindow::attachSwapChain(IDXGIFactory4* const factory,
     auto descResult = detail::buildSwapChainDesc(clientWidth, clientHeight, config, swapChainOptions, canTear);
     if (!descResult)
     {
-        return conf::exp::unexpected(std::move(descResult).error());
+        return fn::unexpected(std::move(descResult).error());
     }
     DXGI_SWAP_CHAIN_DESC1 const desc = descResult.value();
 
@@ -347,7 +347,7 @@ auto RenderWindow::attachSwapChain(IDXGIFactory4* const factory,
     HRESULT hr = factory->CreateSwapChainForHwnd(commandQueue, window.getHandle(), &desc, nullptr, nullptr, conf::ptr::out_ptr(swapChain1));
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to create DXGI swap chain for Win32 window", hr));
+        return fn::unexpected(formatHResultError("Failed to create DXGI swap chain for Win32 window", hr));
     }
 
     // Prevent DXGI from intercepting Alt+Enter and switching to exclusive fullscreen unexpectedly.
@@ -357,26 +357,26 @@ auto RenderWindow::attachSwapChain(IDXGIFactory4* const factory,
     hr = swapChain1->QueryInterface(__uuidof(IDXGISwapChain3), conf::ptr::out_ptr(swapChain));
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to query IDXGISwapChain3 interface", hr));
+        return fn::unexpected(formatHResultError("Failed to query IDXGISwapChain3 interface", hr));
     }
 
     D3D12Fence fence;
     hr = device->CreateFence(0u, D3D12_FENCE_FLAG_NONE, __uuidof(ID3D12Fence), conf::ptr::out_ptr(fence));
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to create D3D12 presentation fence", hr));
+        return fn::unexpected(formatHResultError("Failed to create D3D12 presentation fence", hr));
     }
 
     wil::unique_handle fenceEvent{::CreateEventW(nullptr, FALSE, FALSE, nullptr)};
     if (!fenceEvent)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to create Win32 fence event: {}", gfx::win32::GetLastErrorString(::GetLastError())));
+        return fn::unexpected(conf::fmt::format("Failed to create Win32 fence event: {}", gfx::win32::GetLastErrorString(::GetLastError())));
     }
 
     auto buffersResult = acquireBackBuffers(swapChain.get(), desc.BufferCount);
     if (!buffersResult)
     {
-        return conf::exp::unexpected(std::move(buffersResult).error());
+        return fn::unexpected(std::move(buffersResult).error());
     }
 
     commandQueue->AddRef();
@@ -406,13 +406,13 @@ auto RenderWindow::create(IDXGIFactory4* const factory,
 {
     if (auto valid = validateCreationInputs(factory, device, commandQueue); !valid)
     {
-        return conf::exp::unexpected(std::move(valid).error());
+        return fn::unexpected(std::move(valid).error());
     }
 
     auto windowResult = gfx::win32::RenderWindow::create(config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachSwapChain(factory, device, commandQueue, std::move(windowResult).value(), config, swapChainOptions);
@@ -427,13 +427,13 @@ auto RenderWindow::attach(IDXGIFactory4* const factory,
 {
     if (auto valid = validateCreationInputs(factory, device, commandQueue); !valid)
     {
-        return conf::exp::unexpected(std::move(valid).error());
+        return fn::unexpected(std::move(valid).error());
     }
 
     auto windowResult = gfx::win32::RenderWindow::attach(handle, config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachSwapChain(factory, device, commandQueue, std::move(windowResult).value(), config, swapChainOptions);
@@ -456,11 +456,11 @@ auto RenderWindow::run() -> void
 }
 // LCOV_EXCL_STOP
 
-auto RenderWindow::present() -> conf::exp::expected<void, std::string>
+auto RenderWindow::present() -> fn::expected<void, std::string>
 {
     if (!mSwapChain)
     {
-        return conf::exp::unexpected(std::string{"Cannot present on a moved-from or uninitialized D3D12 render window."});
+        return fn::unexpected(std::string{"Cannot present on a moved-from or uninitialized D3D12 render window."});
     }
 
     BOOL isFullscreen = FALSE;
@@ -470,21 +470,21 @@ auto RenderWindow::present() -> conf::exp::expected<void, std::string>
     HRESULT const hr = mSwapChain->Present(params.syncInterval, params.flags);
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to present DXGI swap chain", hr));
+        return fn::unexpected(formatHResultError("Failed to present DXGI swap chain", hr));
     }
 
     return {};
 }
 
-auto RenderWindow::resizeSwapChain(std::uint32_t const newWidth, std::uint32_t const newHeight) -> conf::exp::expected<void, std::string>
+auto RenderWindow::resizeSwapChain(std::uint32_t const newWidth, std::uint32_t const newHeight) -> fn::expected<void, std::string>
 {
     if (!mSwapChain)
     {
-        return conf::exp::unexpected(std::string{"Cannot resize swap chain on a moved-from or uninitialized D3D12 render window."});
+        return fn::unexpected(std::string{"Cannot resize swap chain on a moved-from or uninitialized D3D12 render window."});
     }
     if (newWidth == 0u || newHeight == 0u)
     {
-        return conf::exp::unexpected(std::string{"Cannot resize D3D12 swap chain to zero width or height."});
+        return fn::unexpected(std::string{"Cannot resize D3D12 swap chain to zero width or height."});
     }
 
     bool const hasBackBuffers = (mBackBuffers.size() == mBufferCount);
@@ -498,7 +498,7 @@ auto RenderWindow::resizeSwapChain(std::uint32_t const newWidth, std::uint32_t c
         auto buffersResult = acquireBackBuffers(mSwapChain.get(), mBufferCount);
         if (!buffersResult)
         {
-            return conf::exp::unexpected(std::move(buffersResult).error());
+            return fn::unexpected(std::move(buffersResult).error());
         }
         mBackBuffers = std::move(buffersResult).value();
         return {};
@@ -506,7 +506,7 @@ auto RenderWindow::resizeSwapChain(std::uint32_t const newWidth, std::uint32_t c
 
     if (auto waitResult = waitForGpu(); !waitResult)
     {
-        return conf::exp::unexpected(std::move(waitResult).error());
+        return fn::unexpected(std::move(waitResult).error());
     }
 
     mBackBuffers.clear();
@@ -519,7 +519,7 @@ auto RenderWindow::resizeSwapChain(std::uint32_t const newWidth, std::uint32_t c
         {
             mBackBuffers = std::move(restored).value();
         }
-        return conf::exp::unexpected(formatHResultError("Failed to resize DXGI swap chain buffers", hr));
+        return fn::unexpected(formatHResultError("Failed to resize DXGI swap chain buffers", hr));
     }
 
     // DXGI has committed the new dimensions; record them before reacquiring buffers so a
@@ -530,14 +530,14 @@ auto RenderWindow::resizeSwapChain(std::uint32_t const newWidth, std::uint32_t c
     auto buffersResult = acquireBackBuffers(mSwapChain.get(), mBufferCount);
     if (!buffersResult)
     {
-        return conf::exp::unexpected(std::move(buffersResult).error());
+        return fn::unexpected(std::move(buffersResult).error());
     }
 
     mBackBuffers = std::move(buffersResult).value();
     return {};
 }
 
-auto RenderWindow::waitForGpu() -> conf::exp::expected<void, std::string>
+auto RenderWindow::waitForGpu() -> fn::expected<void, std::string>
 {
     if (!mCommandQueue || !mFence || !mFenceEvent)
     {
@@ -549,13 +549,13 @@ auto RenderWindow::waitForGpu() -> conf::exp::expected<void, std::string>
     HRESULT hr = mCommandQueue->Signal(mFence.get(), targetValue);
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to signal D3D12 command queue fence", hr));
+        return fn::unexpected(formatHResultError("Failed to signal D3D12 command queue fence", hr));
     }
 
     std::uint64_t const completedBeforeWait = mFence->GetCompletedValue();
     if (completedBeforeWait == kDeviceRemovedFenceValue)
     {
-        return conf::exp::unexpected(formatDeviceRemovedError(mFence.get()));
+        return fn::unexpected(formatDeviceRemovedError(mFence.get()));
     }
 
     if (completedBeforeWait < targetValue)
@@ -563,19 +563,18 @@ auto RenderWindow::waitForGpu() -> conf::exp::expected<void, std::string>
         hr = mFence->SetEventOnCompletion(targetValue, mFenceEvent.get());
         if (FAILED(hr))
         {
-            return conf::exp::unexpected(formatHResultError("Failed to associate Win32 event with D3D12 fence", hr));
+            return fn::unexpected(formatHResultError("Failed to associate Win32 event with D3D12 fence", hr));
         }
 
         DWORD const waitResult = ::WaitForSingleObject(mFenceEvent.get(), INFINITE);
         if (waitResult != WAIT_OBJECT_0)
         {
-            return conf::exp::unexpected(
-                conf::fmt::format("Failed while waiting for D3D12 GPU fence event: {}", gfx::win32::GetLastErrorString(::GetLastError())));
+            return fn::unexpected(conf::fmt::format("Failed while waiting for D3D12 GPU fence event: {}", gfx::win32::GetLastErrorString(::GetLastError())));
         }
 
         if (mFence->GetCompletedValue() == kDeviceRemovedFenceValue)
         {
-            return conf::exp::unexpected(formatDeviceRemovedError(mFence.get()));
+            return fn::unexpected(formatDeviceRemovedError(mFence.get()));
         }
     }
 

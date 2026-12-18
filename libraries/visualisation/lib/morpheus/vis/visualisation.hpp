@@ -1,10 +1,11 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 #include <morpheus/vis/render_system_factory.hpp>
 #include <morpheus/vis/tui.hpp>
+
+#include <fn/expected.hpp>
 
 #include <string>
 #include <utility>
@@ -37,13 +38,13 @@ public:
     /// \param[in] config
     ///     The configuration parameters for creating the internal render window.
     /// \return An expected containing the created Visualisation or an error message.
-    [[nodiscard]] static auto create(R&& renderSystem, gfx::WindowConfig const& config = {}) -> conf::exp::expected<Visualisation, std::string>;
+    [[nodiscard]] static auto create(R&& renderSystem, gfx::WindowConfig const& config = {}) -> fn::expected<Visualisation, std::string>;
 
     /// Create a visualisation instance by instantiating the render system via `R::create()` and creating its window.
     /// \param[in] config
     ///     The configuration parameters for creating the internal render window.
     /// \return An expected containing the created Visualisation or an error message.
-    [[nodiscard]] static auto create(gfx::WindowConfig const& config = {}) -> conf::exp::expected<Visualisation, std::string>
+    [[nodiscard]] static auto create(gfx::WindowConfig const& config = {}) -> fn::expected<Visualisation, std::string>
     requires requires { R::create(); };
 
     /// Attach a visualisation instance encapsulating the given render system to an externally owned native window handle.
@@ -56,7 +57,7 @@ public:
     ///     Optional configuration parameters supplying defaults such as colour depth.
     /// \return An expected containing the attached Visualisation or an error message.
     [[nodiscard]] static auto attach(R&& renderSystem, WindowHandle externalWindowHandle, gfx::WindowConfig const& config = {})
-        -> conf::exp::expected<Visualisation, std::string>;
+        -> fn::expected<Visualisation, std::string>;
 
     /// Register program options for command-line parsing.
     /// \param[in,out] options
@@ -83,38 +84,38 @@ Visualisation<R>::Visualisation(RenderSystemType&& renderSystem, WindowType&& wi
 {}
 
 template <gfx::concepts::RenderSystem R>
-auto Visualisation<R>::create(R&& renderSystem, gfx::WindowConfig const& config) -> conf::exp::expected<Visualisation<R>, std::string>
+auto Visualisation<R>::create(R&& renderSystem, gfx::WindowConfig const& config) -> fn::expected<Visualisation<R>, std::string>
 {
     auto window = renderSystem.createWindow(config);
     if (!window)
     {
-        return conf::exp::unexpected(std::move(window).error());
+        return fn::unexpected(std::move(window).error());
     }
-    return conf::exp::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(window).value()));
+    return fn::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(window).value()));
 }
 
 template <gfx::concepts::RenderSystem R>
-auto Visualisation<R>::create(gfx::WindowConfig const& config) -> conf::exp::expected<Visualisation<R>, std::string>
+auto Visualisation<R>::create(gfx::WindowConfig const& config) -> fn::expected<Visualisation<R>, std::string>
 requires requires { R::create(); }
 {
     auto renderSystem = R::create();
     if (!renderSystem)
     {
-        return conf::exp::unexpected(std::move(renderSystem).error());
+        return fn::unexpected(std::move(renderSystem).error());
     }
     return create(std::move(renderSystem).value(), config);
 }
 
 template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::attach(R&& renderSystem, WindowHandle const externalWindowHandle, gfx::WindowConfig const& config)
-    -> conf::exp::expected<Visualisation<R>, std::string>
+    -> fn::expected<Visualisation<R>, std::string>
 {
     auto window = renderSystem.attachWindow(externalWindowHandle, config);
     if (!window)
     {
-        return conf::exp::unexpected(std::move(window).error());
+        return fn::unexpected(std::move(window).error());
     }
-    return conf::exp::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(window).value()));
+    return fn::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(window).value()));
 }
 
 template <gfx::concepts::RenderSystem R>

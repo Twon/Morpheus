@@ -1,15 +1,15 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/d3d12/detail/render_window.hpp>
 #include <morpheus/gfx/d3d12/prerequisites.hpp>
 #include <morpheus/gfx/d3d12/types.hpp>
 #include <morpheus/gfx/platform/win32/render_window.hpp>
 
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
 #include <wil/resource.h>
 
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -30,7 +30,7 @@ public:
     using WindowHandle = gfx::win32::RenderWindow::WindowHandle;
     using Config = gfx::win32::RenderWindow::Config;
     using SwapChainOptions = detail::SwapChainOptions;
-    using Expected = conf::exp::expected<RenderWindow, std::string>;
+    using Expected = fn::expected<RenderWindow, std::string>;
 
     explicit RenderWindow(RenderWindow const&) = delete;
     auto operator=(RenderWindow const&) -> RenderWindow& = delete;
@@ -107,7 +107,7 @@ public:
     [[nodiscard]] auto fullScreen() const noexcept -> bool { return mWindow.fullScreen(); }
 
     /// \copydoc gfx::RenderWindow::monitor()
-    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return mWindow.monitor(); }
+    [[nodiscard]] auto monitor() const noexcept -> fn::optional<Monitor> const& { return mWindow.monitor(); }
 
     /// Queries whether the window is currently visible.
     [[nodiscard]] auto visible() const noexcept -> bool { return mWindow.visible(); }
@@ -140,13 +140,13 @@ public:
     [[nodiscard]] auto getInstance() const noexcept -> HINSTANCE { return mWindow.getInstance(); }
 
     /// Presents the current back buffer to the window according to the configured VSync and tearing settings.
-    [[nodiscard]] auto present() -> conf::exp::expected<void, std::string>;
+    [[nodiscard]] auto present() -> fn::expected<void, std::string>;
 
     /// Explicitly waits for the GPU command queue and resizes the DXGI swap chain buffers to the requested pixel dimensions.
-    [[nodiscard]] auto resizeSwapChain(std::uint32_t width, std::uint32_t height) -> conf::exp::expected<void, std::string>;
+    [[nodiscard]] auto resizeSwapChain(std::uint32_t width, std::uint32_t height) -> fn::expected<void, std::string>;
 
     /// Blocks until all work submitted to the associated DirectX 12 command queue prior to this call has completed.
-    [[nodiscard]] auto waitForGpu() -> conf::exp::expected<void, std::string>;
+    [[nodiscard]] auto waitForGpu() -> fn::expected<void, std::string>;
 
     /// Enables or disables vertical synchronisation on present.
     auto setVSync(bool const enabled) noexcept -> void { mVSync = enabled; }

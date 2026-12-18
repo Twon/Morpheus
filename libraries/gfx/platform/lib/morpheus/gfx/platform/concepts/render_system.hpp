@@ -1,10 +1,11 @@
 #pragma once
 
-#include "morpheus/core/conformance/expected.hpp"
 #include "morpheus/core/meta/concepts/copyable.hpp"
 #include "morpheus/gfx/platform/concepts/adapter.hpp"
 #include "morpheus/gfx/platform/concepts/render_window.hpp"
 #include "morpheus/gfx/platform/render_window.hpp"
+
+#include <fn/expected.hpp>
 
 #include <concepts>
 #include <string>
@@ -31,8 +32,8 @@ concept RenderSystem = requires {
     { T::getGraphicsApiDescription() } -> std::same_as<std::string_view>;
     { T::enumerateAdapters() } -> AdapterRange;
 
-    { t.createWindow(config) } -> std::same_as<conf::exp::expected<typename T::Window, std::string>>;
-    { t.attachWindow(handle, config) } -> std::same_as<conf::exp::expected<typename T::Window, std::string>>;
+    { t.createWindow(config) } -> std::same_as<fn::expected<typename T::Window, std::string>>;
+    { t.attachWindow(handle, config) } -> std::same_as<fn::expected<typename T::Window, std::string>>;
 
     //    requires !meta::Copyable<T>;
     //    { t.adapters() } -> AdapterRange;

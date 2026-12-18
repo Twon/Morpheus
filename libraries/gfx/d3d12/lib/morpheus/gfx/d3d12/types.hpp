@@ -1,9 +1,9 @@
 #pragma once
 
-#include "morpheus/core/conformance/expected.hpp"
 #include "morpheus/gfx/d3d12/prerequisites.hpp"
 
 #include <d3d12.h>
+#include <fn/expected.hpp>
 
 #include <memory>
 
@@ -28,7 +28,7 @@ struct ComDeleter
 ///     An alias for an expected which take any value type, but returns an unexpected HRESULT type.
 ///
 template <typename T>
-using DXGIExpected = conf::exp::expected<T, HRESULT>;
+using DXGIExpected = fn::expected<T, HRESULT>;
 
 /// \using DXGIFactory
 ///     A RAII wrapper for the IDXGIFactory6 interface.

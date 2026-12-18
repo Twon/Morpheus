@@ -1,8 +1,9 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/metal/adapter.hpp>
 #include <morpheus/gfx/metal/render_window.hpp>
+
+#include <fn/expected.hpp>
 
 #include <string>
 #include <string_view>
@@ -39,7 +40,7 @@ public:
 
     /// Creates a Metal render system.
     /// \return An expected containing the created Metal render system, or an error message if creation failed.
-    [[nodiscard]] static auto create() -> conf::exp::expected<RenderSystem, std::string>;
+    [[nodiscard]] static auto create() -> fn::expected<RenderSystem, std::string>;
 
     /// Creates a Metal render window backed by the common macOS platform window.
     /// \param[in] config

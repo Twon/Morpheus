@@ -4,6 +4,7 @@
 #include "morpheus/core/base/platform.hpp"
 #include "morpheus/core/serialisation/concepts/writer_archetype.hpp"
 
+#include <fn/optional.hpp>
 #include <rapidjson/allocators.h>
 #include <rapidjson/encodings.h>
 #include <rapidjson/ostreamwrapper.h>
@@ -49,8 +50,8 @@ public:
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::endValue()
     void endValue();
 
-    /// \copydoc morpheus::serialisation::concepts::WriterArchetype::beginSequence(std::optional<std::size_t>)
-    void beginSequence(std::optional<std::size_t> size = std::nullopt);
+    /// \copydoc morpheus::serialisation::concepts::WriterArchetype::beginSequence(fn::optional<std::size_t>)
+    void beginSequence(fn::optional<std::size_t> size = std::nullopt);
 
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::endSequence()
     void endSequence();

@@ -1,3 +1,4 @@
+
 #include "morpheus/core/base/prerequisites.hpp"
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
@@ -7,6 +8,7 @@
 
 #include <boost/program_options/options_description.hpp>
 #include <boost/program_options/value_semantic.hpp>
+#include <fn/optional.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -73,7 +75,7 @@ void WindowConfig::addOptions(boost::program_options::options_description& optio
 
 //---------------------------------------------------------------------------------------------------------------------
 
-auto resolveMonitor(std::optional<Monitor> const& requested, std::span<Monitor const> const monitors) -> std::optional<Monitor>
+auto resolveMonitor(fn::optional<Monitor> const& requested, std::span<Monitor const> const monitors) -> fn::optional<Monitor>
 {
     if (requested.has_value())
     {
@@ -104,7 +106,7 @@ auto resolveMonitor(std::optional<Monitor> const& requested, std::span<Monitor c
 
 //---------------------------------------------------------------------------------------------------------------------
 
-auto calculateWindowRect(WindowConfig const& config, std::optional<Monitor> const& monitor) noexcept -> WindowRect
+auto calculateWindowRect(WindowConfig const& config, fn::optional<Monitor> const& monitor) noexcept -> WindowRect
 {
     if (!monitor.has_value() || monitor->width() == 0 || monitor->height() == 0)
     {

@@ -194,18 +194,18 @@ struct StubRenderSystem
     [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Stub"; }
     [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view { return "Stub test backend"; }
     [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
-    [[nodiscard]] static auto create() -> conf::exp::expected<StubRenderSystem, std::string> { return StubRenderSystem{}; }
-    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    [[nodiscard]] static auto create() -> fn::expected<StubRenderSystem, std::string> { return StubRenderSystem{}; }
+    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> fn::expected<Window, std::string>
     {
-        return conf::exp::expected<Window, std::string>(Window{});
+        return fn::expected<Window, std::string>(Window{});
     }
-    [[nodiscard]] static auto attachWindow(Window::WindowHandle const handle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    [[nodiscard]] static auto attachWindow(Window::WindowHandle const handle, gfx::WindowConfig const&) -> fn::expected<Window, std::string>
     {
         if (handle == nullptr)
         {
-            return conf::exp::unexpected(std::string("simulated null external handle failure"));
+            return fn::unexpected(std::string("simulated null external handle failure"));
         }
-        return conf::exp::expected<Window, std::string>(Window{});
+        return fn::expected<Window, std::string>(Window{});
     }
 };
 
@@ -217,17 +217,17 @@ struct FailingRenderSystem
     [[nodiscard]] static constexpr auto getGraphicsApi() noexcept -> std::string_view { return "Failing"; }
     [[nodiscard]] static constexpr auto getGraphicsApiDescription() noexcept -> std::string_view { return "Failing test backend"; }
     [[nodiscard]] static auto enumerateAdapters() -> std::vector<Adapter> { return {}; }
-    [[nodiscard]] static auto create() -> conf::exp::expected<FailingRenderSystem, std::string>
+    [[nodiscard]] static auto create() -> fn::expected<FailingRenderSystem, std::string>
     {
-        return conf::exp::unexpected(std::string("simulated render system failure"));
+        return fn::unexpected(std::string("simulated render system failure"));
     }
-    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    [[nodiscard]] static auto createWindow(gfx::WindowConfig const&) -> fn::expected<Window, std::string>
     {
-        return conf::exp::unexpected(std::string("simulated window failure"));
+        return fn::unexpected(std::string("simulated window failure"));
     }
-    [[nodiscard]] static auto attachWindow(Window::WindowHandle, gfx::WindowConfig const&) -> conf::exp::expected<Window, std::string>
+    [[nodiscard]] static auto attachWindow(Window::WindowHandle, gfx::WindowConfig const&) -> fn::expected<Window, std::string>
     {
-        return conf::exp::unexpected(std::string("simulated window failure"));
+        return fn::unexpected(std::string("simulated window failure"));
     }
 };
 
