@@ -1,4 +1,6 @@
 #include "morpheus/core/conformance/expected.hpp"
+#include "morpheus/core/meta/is_specialisation.hpp"
+#include "morpheus/core/serialisation/adapters/fn/expected.hpp"
 #include "morpheus/core/serialisation/adapters/std/expected.hpp"
 #include "morpheus/core/serialisation/mock/reader.hpp"
 #include "morpheus/core/serialisation/mock/serialisers.hpp"
@@ -6,7 +8,9 @@
 #include "morpheus/core/serialisation/read_serialiser.hpp"
 #include "morpheus/core/serialisation/write_serialiser.hpp"
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <fn/expected.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -20,12 +24,29 @@ namespace morpheus::serialisation
 using namespace ::testing;
 using namespace std::literals::string_view_literals;
 
-TEST_CASE("Verify serialisation of std::expected", "[morpheus.serialisation.expected.serialise]")
+namespace
 {
-    GIVEN("A std::expected holding a value")
+
+template <typename ExpectedType, typename ErrorType>
+auto makeUnexpected(ErrorType&& error) -> ExpectedType
+{
+    if constexpr (meta::IsSpecialisationOf<fn::expected, ExpectedType>)
+        return ExpectedType(fn::unexpected(std::forward<ErrorType>(error)));
+    else
+        return ExpectedType(conf::exp::unexpected(std::forward<ErrorType>(error)));
+}
+
+} // namespace
+
+TEMPLATE_TEST_CASE("Verify serialisation of expected-like types",
+                   "[morpheus.serialisation.expected.serialise]",
+                   (conf::exp::expected<std::int64_t, std::string>),
+                   (fn::expected<std::int64_t, std::string>))
+{
+    GIVEN("An expected holding a value")
     {
         constexpr std::int64_t actualValue = 10;
-        auto const value = conf::exp::expected<std::int64_t, std::string>(actualValue);
+        auto const value = TestType(actualValue);
 
         THEN("Expect the following sequence of operations on the underlying writer")
         {
@@ -40,16 +61,16 @@ TEST_CASE("Verify serialisation of std::expected", "[morpheus.serialisation.expe
             EXPECT_CALL(serialiser.writer(), endValue()).Times(1);
             EXPECT_CALL(serialiser.writer(), endComposite()).Times(1);
 
-            WHEN("Serialising the std::expected")
+            WHEN("Serialising the expected")
             {
                 serialiser.serialise(value);
             }
         }
     }
-    GIVEN("An std::expected holding an error")
+    GIVEN("An expected holding an error")
     {
         std::string const actualValue = "This string is an error";
-        auto const value = conf::exp::expected<std::int64_t, std::string>(conf::exp::unexpected(actualValue));
+        auto const value = makeUnexpected<TestType>(actualValue);
 
         THEN("Expect the following sequence of operations on the underlying writer")
         {
@@ -64,7 +85,7 @@ TEST_CASE("Verify serialisation of std::expected", "[morpheus.serialisation.expe
             EXPECT_CALL(serialiser.writer(), endValue()).Times(1);
             EXPECT_CALL(serialiser.writer(), endComposite()).Times(1);
 
-            WHEN("Serialising the std::expected")
+            WHEN("Serialising the expected")
             {
                 serialiser.serialise(value);
             }
@@ -72,9 +93,12 @@ TEST_CASE("Verify serialisation of std::expected", "[morpheus.serialisation.expe
     }
 }
 
-TEST_CASE("Verify deserialisation of std::expected", "[morpheus.serialisation.expected.deserialise]")
+TEMPLATE_TEST_CASE("Verify deserialisation of expected-like types",
+                   "[morpheus.serialisation.expected.deserialise]",
+                   (conf::exp::expected<std::int64_t, std::string>),
+                   (fn::expected<std::int64_t, std::string>))
 {
-    GIVEN("Expected contents of a std::expected holding a value")
+    GIVEN("Expected contents of an expected holding a value")
     {
         constexpr std::int64_t actualValue = 10;
 
@@ -90,15 +114,14 @@ TEST_CASE("Verify deserialisation of std::expected", "[morpheus.serialisation.ex
             EXPECT_CALL(serialiser.reader(), read(An<std::int64_t>())).WillOnce(Return(actualValue));
             EXPECT_CALL(serialiser.reader(), endValue()).Times(1);
             EXPECT_CALL(serialiser.reader(), endComposite()).Times(1);
-            WHEN("Deserialising the std::expected")
+            WHEN("Deserialising the expected")
             {
-                using ExpectedType = conf::exp::expected<std::int64_t, std::string>;
-                auto const expected = serialiser.deserialise<ExpectedType>();
+                auto const expected = serialiser.deserialise<TestType>();
                 REQUIRE(expected.value() == actualValue);
             }
         }
     }
-    GIVEN("Expected contents of a std::expected holding an error")
+    GIVEN("Expected contents of an expected holding an error")
     {
         std::string const actualValue = "This string is an error";
 
@@ -115,10 +138,9 @@ TEST_CASE("Verify deserialisation of std::expected", "[morpheus.serialisation.ex
             EXPECT_CALL(serialiser.reader(), endValue()).Times(1);
             EXPECT_CALL(serialiser.reader(), endComposite()).Times(1);
 
-            WHEN("Deserialising the std::expected")
+            WHEN("Deserialising the expected")
             {
-                using ExpectedType = conf::exp::expected<std::int64_t, std::string>;
-                auto const expected = serialiser.deserialise<ExpectedType>();
+                auto const expected = serialiser.deserialise<TestType>();
                 REQUIRE(expected.error() == actualValue);
             }
         }
