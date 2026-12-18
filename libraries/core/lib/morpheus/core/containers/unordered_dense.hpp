@@ -51,7 +51,7 @@ struct UnorderdDenseSet<std::string, A>
 
 /// Helper alias which ensure users get heterogeneous overloads where possible.
 template <typename K, typename V, typename A = std::allocator<std::pair<K, V>>>
-using UnorderedDenseMap = typename details::UnorderdDenseMap<K, V>::type;
+using UnorderedDenseMap = typename details::UnorderdDenseMap<K, V, A>::type;
 
 /// Helper alias which ensure users get heterogeneous overloads where possible.
 template <typename K, typename A = std::allocator<K>>

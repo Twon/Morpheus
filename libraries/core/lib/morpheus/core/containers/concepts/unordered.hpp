@@ -1,5 +1,6 @@
 #pragma once
 
+#include "morpheus/core/conformance/ranges.hpp"
 #include "morpheus/core/containers/concepts/allocator_aware.hpp"
 #include "morpheus/core/containers/concepts/detail/return_types.hpp"
 #include "morpheus/core/functional/concepts/hash.hpp"

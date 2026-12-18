@@ -1,0 +1,155 @@
+#
+# Copyright 2026 Antony Peacock
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+# documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+# rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+# persons to whom the Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+# Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+# WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+# COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+
+name: Verify Headers
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *"   # Every day at 02:00 UTC
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  BUILD_TYPE: Debug
+
+jobs:
+  verify-headers:
+    name: ${{ matrix.settings.name }}
+    runs-on: ${{ matrix.settings.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - {
+              name: "Ubuntu GCC-16",
+              os: ubuntu-latest,
+              compiler: { type: GCC, version: 16, conan: "gcc", cc: "gcc-16", cxx: "g++-16", std: 23 },
+              lib: "libstdc++11"
+            }
+          - {
+              name: "Ubuntu Clang-22 + libc++",
+              os: ubuntu-24.04, # Avoid ubuntu-latest because the image 20261116.202.1 added on 2026 Nov 19 causes failures.
+              compiler:
+                {
+                  type: CLANG,
+                  version: 22,
+                  conan: "clang",
+                  cc: "clang-22",
+                  cxx: "clang++-22",
+                  std: 26
+                },
+              lib: "libc++"
+            }
+          - {
+              name: "Visual Studio 2019",
+              os: windows-latest,
+              compiler: { type: VISUAL, version: 16, conan: "msvc", cc: "cl", cxx: "cl", std: 23 }
+            }
+          - {
+              name: "MacOS Apple Clang 17",
+              os: macos-15,
+              compiler:
+                {
+                  type: APPLE_CLANG,
+                  version: "16.4",
+                  conan: "apple-clang",
+                  cc: "clang",
+                  cxx: "clang++",
+                  std: 23
+                },
+              lib: "libc++"
+            }
+    steps:
+      - uses: actions/checkout@v6.0.2
+
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: ${{ matrix.settings.compiler.type }}
+          compiler-version: ${{ matrix.settings.compiler.version }}
+          stdlib: ${{ matrix.settings.lib || '' }}
+          os: ${{ matrix.settings.os }}
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Cache Conan Restore
+        uses: ./.github/actions/conan-cache-restore
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          conan-compiler: ${{ matrix.settings.compiler.conan }}
+          compiler-version: ${{ matrix.settings.compiler.version }}
+          cppstd: ${{ matrix.settings.compiler.std }}
+          stdlib: ${{ matrix.settings.lib || '' }}
+
+      - name: Setup Conan
+        uses: ./.github/actions/setup-conan
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          compiler-type: ${{ matrix.settings.compiler.type }}
+          compiler-version: ${{ matrix.settings.compiler.version }}
+          conan-compiler: ${{ matrix.settings.compiler.conan }}
+          stdlib: ${{ matrix.settings.lib || '' }}
+          cppstd: ${{ matrix.settings.compiler.std }}
+          generator: "Ninja Multi-Config"
+
+      - name: Conan Install
+        shell: bash
+        run: |
+          conan install "${{ github.workspace }}" --build missing -pr:b default
+
+      - name: Configure CMake (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
+          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=ON
+
+      - name: Configure CMake (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} -DCMAKE_VERIFY_INTERFACE_HEADER_SETS=ON
+
+      - name: Verify Interface Header Sets (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
+          cmake --build --preset ${{ env.CONAN_BUILD_PRESET }} --target all_verify_interface_header_sets
+
+      - name: Verify Interface Header Sets (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          cmake --build --preset ${{ env.CONAN_BUILD_PRESET }} --target all_verify_interface_header_sets
+
+      - name: Cache Conan Save
+        uses: ./.github/actions/conan-cache-save

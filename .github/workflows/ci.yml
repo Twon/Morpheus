@@ -80,10 +80,17 @@ jobs:
       contents: read
     uses: ./.github/workflows/clang-tidy.yml
 
+  verify-headers:
+    name: Verify Headers
+    needs: [pre-commit, integrity-checks]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify_headers.yml
+
   # Gate 3: CMake build across all compilers
   cmake:
     name: CMake
-    needs: [sanitizers, code-coverage, documentation, iwyu, clang-tidy]
+    needs: [sanitizers, code-coverage, documentation, iwyu, clang-tidy, verify-headers]
     permissions:
       contents: read
     uses: ./.github/workflows/cmake.yml

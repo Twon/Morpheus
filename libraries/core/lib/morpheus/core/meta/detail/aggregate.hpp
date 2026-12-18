@@ -1,7 +1,7 @@
 #pragma once
 
-#include "core/meta/concepts/aggregate.hpp"
-#include "core/meta/detail/any.hpp"
+#include "morpheus/core/meta/concepts/aggregate.hpp"
+#include "morpheus/core/meta/detail/any.hpp"
 
 namespace morpheus::meta::detail
 {

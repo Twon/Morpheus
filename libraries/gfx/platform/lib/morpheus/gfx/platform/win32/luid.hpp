@@ -33,16 +33,6 @@ private:
 template <>
 struct morpheus::conf::fmt::formatter<morpheus::gfx::win32::Luid> : morpheus::conf::fmt::formatter<std::string>
 {
-    /// Parse the format specifier for morpheus::gfx::win32::Luid.
-    /// \tparam Context The type of the format context.
-    /// \param ctx The format parse context.
-    /// \return An iterator to the end of the parsed format specifier.
-    template <typename Context>
-    constexpr auto parse(Context& context)
-    {
-        return std::begin(context);
-    }
-
     /// Format the morpheus::gfx::win32::Luid as a string.
     /// \tparam Context The type of the format context.
     /// \param value The version value to format.
@@ -51,6 +41,6 @@ struct morpheus::conf::fmt::formatter<morpheus::gfx::win32::Luid> : morpheus::co
     constexpr auto format(morpheus::gfx::win32::Luid const& value, Context& context) const
     {
         auto const& luid = value.get();
-        return morpheus::conf::fmt::format_to(context.out(), "{}:{}", luid.LowPart, value.HighPart);
+        return morpheus::conf::fmt::format_to(context.out(), "{}:{}", luid.LowPart, luid.HighPart);
     }
 };

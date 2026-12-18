@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <span>
 
 namespace morpheus::serialisation
 {
@@ -47,7 +49,7 @@ public:
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::write(std::string_view const)
     void write(std::string_view const value) {}
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::write(std::span<std::byte> const)
-    void write(std::span<std::bytes const> const value) {}
+    void write(std::span<std::byte const> const value) {}
 
 private:
     std::ostream& mStream;

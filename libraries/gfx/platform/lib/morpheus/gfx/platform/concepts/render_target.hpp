@@ -1,6 +1,7 @@
 #pragma once
 
-#include "core/gfx/concepts/video_mode.hpp"
+#include <concepts>
+#include <cstdint>
 
 namespace morpheus::gfx::concepts
 {
