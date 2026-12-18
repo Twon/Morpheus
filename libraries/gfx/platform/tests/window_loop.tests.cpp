@@ -109,6 +109,12 @@ TEST_CASE("WindowLoop manages multiple windows and per-window update callbacks",
     runLoop.clear();
     REQUIRE(runLoop.empty());
     REQUIRE(runLoop.windowCount() == 0u);
+
+    // Moved-from windows have null native handles and are rejected cleanly
+    os::RenderWindow movedFrom(std::move(winA));
+    REQUIRE_FALSE(runLoop.addWindow(winA));
+    REQUIRE_FALSE(runLoop.removeWindow(winA));
+    REQUIRE(runLoop.empty());
 }
 
 } // namespace morpheus::gfx
