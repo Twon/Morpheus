@@ -9,7 +9,6 @@
 
 #include <fn/expected.hpp>
 
-
 #include <type_traits>
 
 namespace morpheus::serialisation::detail
@@ -38,8 +37,7 @@ T deserialise(Serialiser& serialiser, std::type_identity<T>)
     if (has_value)
         return fn::expected<typename T::value_type, typename T::error_type>(serialiser.template deserialise<typename T::value_type>("value"));
     else
-        return fn::expected<typename T::value_type, typename T::error_type>(
-            fn::unexpected(serialiser.template deserialise<typename T::error_type>("error")));
+        return fn::expected<typename T::value_type, typename T::error_type>(fn::unexpected(serialiser.template deserialise<typename T::error_type>("error")));
 }
 
 } // namespace morpheus::serialisation::detail

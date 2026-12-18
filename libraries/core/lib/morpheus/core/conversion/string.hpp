@@ -1,6 +1,5 @@
 #pragma once
 
-
 #include <fn/expected.hpp>
 
 #include <string>

@@ -39,8 +39,8 @@ concept CustomProgramOptions = requires(T& t, boost::program_options::options_de
 ///     Holds common help documentation information for applications.
 struct HelpDocumentation
 {
-    std::string_view name;          ///< The name of the application, typically the executable name.
-    std::string_view synopsis;      ///< A brief synopsis of the application, typically a one-liner describing its purpose.
+    std::string_view name;         ///< The name of the application, typically the executable name.
+    std::string_view synopsis;     ///< A brief synopsis of the application, typically a one-liner describing its purpose.
     fn::optional<Version> version; ///< The version of the application, if available.
 };
 

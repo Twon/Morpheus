@@ -95,8 +95,7 @@ struct PresentParameters
 
     if (!isSupportedFlipSwapEffect(options.swapEffect))
     {
-        return fn::unexpected(
-            std::string{"Invalid D3D12 swap effect: DirectX 12 requires DXGI_SWAP_EFFECT_FLIP_DISCARD or DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL."});
+        return fn::unexpected(std::string{"Invalid D3D12 swap effect: DirectX 12 requires DXGI_SWAP_EFFECT_FLIP_DISCARD or DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL."});
     }
 
     DXGI_FORMAT const resolvedFormat = selectBackBufferFormat(config.colourDepth, options.format);

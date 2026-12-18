@@ -9,7 +9,6 @@
 
 #include <fn/optional.hpp>
 
-
 #include <type_traits>
 
 namespace morpheus::serialisation::detail

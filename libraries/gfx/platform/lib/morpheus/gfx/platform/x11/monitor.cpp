@@ -19,25 +19,24 @@ namespace morpheus::gfx::x11
 concurrency::Generator<Monitor> enumerateMonitors() noexcept
 {
     // LCOV_EXCL_START
-    auto gfxPimitives =
-        makeDisplay()
-            .and_then(
-                [](DisplayPtr&& display) -> fn::expected<std::tuple<DisplayPtr, Window>, std::string>
-                {
-                    auto window = DefaultRootWindow(display.get());
-                    return std::tuple{std::move(display), std::move(window)};
-                })
-            .and_then(
-                [](std::tuple<DisplayPtr, Window>&& resources) -> fn::expected<std::tuple<DisplayPtr, Window, ScreenResourcePtr>, std::string>
-                {
-                    auto&& [display, root] = std::move(resources);
-                    auto screenRes = makeScreenResource(display.get(), root);
-                    if (!screenRes.has_value())
-                    {
-                        return fn::unexpected("Failed to create screen resource!"s);
-                    }
-                    return std::tuple(std::move(display), std::move(root), std::move(screenRes).value());
-                });
+    auto gfxPimitives = makeDisplay()
+                            .and_then(
+                                [](DisplayPtr&& display) -> fn::expected<std::tuple<DisplayPtr, Window>, std::string>
+                                {
+                                    auto window = DefaultRootWindow(display.get());
+                                    return std::tuple{std::move(display), std::move(window)};
+                                })
+                            .and_then(
+                                [](std::tuple<DisplayPtr, Window>&& resources) -> fn::expected<std::tuple<DisplayPtr, Window, ScreenResourcePtr>, std::string>
+                                {
+                                    auto&& [display, root] = std::move(resources);
+                                    auto screenRes = makeScreenResource(display.get(), root);
+                                    if (!screenRes.has_value())
+                                    {
+                                        return fn::unexpected("Failed to create screen resource!"s);
+                                    }
+                                    return std::tuple(std::move(display), std::move(root), std::move(screenRes).value());
+                                });
 
     if (!gfxPimitives.has_value())
     {

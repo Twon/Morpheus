@@ -169,8 +169,7 @@ auto RenderSystem::create(std::string_view const appName, std::string_view const
     }
 }
 
-auto RenderSystem::create(Adapter const& adapter, std::string_view const appName, std::string_view const engineName)
-    -> fn::expected<RenderSystem, std::string>
+auto RenderSystem::create(Adapter const& adapter, std::string_view const appName, std::string_view const engineName) -> fn::expected<RenderSystem, std::string>
 {
     try
     {

@@ -270,8 +270,7 @@ auto RenderWindow::attach(Display* const display, WindowHandle const window, Con
         ScopedXErrorHandler errorHandler(display);
         if (XGetWindowAttributes(display, window, &attrs) == 0 || errorHandler.syncAndCheck())
         {
-            return fn::unexpected(
-                conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
+            return fn::unexpected(conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
         }
     }
 

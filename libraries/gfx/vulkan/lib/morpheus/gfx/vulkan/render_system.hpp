@@ -79,7 +79,7 @@ private:
 
     vk::raii::Context mContext;                                /// Vulkan context including loader.
     vk::raii::Instance mInstance;                              /// Vulkan instance stores all per instance state.
-    fn::optional<vk::raii::PhysicalDevice> mPhysicalDevice;   /// Selected Vulkan physical device, if resolved.
+    fn::optional<vk::raii::PhysicalDevice> mPhysicalDevice;    /// Selected Vulkan physical device, if resolved.
     Version mVulkanVersion;                                    /// The instance version of Vulkan available.
     std::vector<vk::ExtensionProperties> mAvailableExtensions; /// The available Vulkan extension properties.
     std::vector<vk::LayerProperties> mAvailableLayers;         /// The available Vulkan layer properties.

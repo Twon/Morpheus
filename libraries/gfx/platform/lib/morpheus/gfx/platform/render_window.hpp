@@ -32,7 +32,7 @@ struct WindowConfig
     std::uint16_t startY = 0;                  /// The starting Y position in pixels of the render window, relative to the target monitor.
     bool fullScreen = false;                   /// Start the window in full screen mode.
     bool visible = true;                       /// Should the window initially be visible.
-    fn::optional<Monitor> monitor;            /// The monitor on which to create the window (defaults to primary if unset).
+    fn::optional<Monitor> monitor;             /// The monitor on which to create the window (defaults to primary if unset).
 
     void addOptions(boost::program_options::options_description& options);
     void addOptions(boost::program_options::options_description& options, std::span<Monitor const> availableMonitors);
@@ -134,11 +134,11 @@ public:
     //    void isVisible(bool const visible) const noexcept
 
 protected:
-    std::uint16_t mStartX = 0;       ///< The starting X position in pixels of the render window.
-    std::uint16_t mStartY = 0;       ///< The starting Y position in pixels of the render window.
-    std::uint16_t mRefreshRate = 0;  ///< The refresh rate of the render window.
-    std::string mWindowName;         ///< The name of the window.
-    bool mFullScreen;                ///< Start the window in full screen mode.
+    std::uint16_t mStartX = 0;      ///< The starting X position in pixels of the render window.
+    std::uint16_t mStartY = 0;      ///< The starting Y position in pixels of the render window.
+    std::uint16_t mRefreshRate = 0; ///< The refresh rate of the render window.
+    std::string mWindowName;        ///< The name of the window.
+    bool mFullScreen;               ///< Start the window in full screen mode.
     fn::optional<Monitor> mMonitor; ///< The target monitor for the render window.
 };
 

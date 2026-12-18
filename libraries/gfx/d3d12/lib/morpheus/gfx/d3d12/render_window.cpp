@@ -569,8 +569,7 @@ auto RenderWindow::waitForGpu() -> fn::expected<void, std::string>
         DWORD const waitResult = ::WaitForSingleObject(mFenceEvent.get(), INFINITE);
         if (waitResult != WAIT_OBJECT_0)
         {
-            return fn::unexpected(
-                conf::fmt::format("Failed while waiting for D3D12 GPU fence event: {}", gfx::win32::GetLastErrorString(::GetLastError())));
+            return fn::unexpected(conf::fmt::format("Failed while waiting for D3D12 GPU fence event: {}", gfx::win32::GetLastErrorString(::GetLastError())));
         }
 
         if (mFence->GetCompletedValue() == kDeviceRemovedFenceValue)

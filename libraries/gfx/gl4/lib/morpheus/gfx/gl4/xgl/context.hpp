@@ -247,15 +247,15 @@ private:
                      detail::GLContextResource&& glContext) noexcept;
 
     fn::optional<WindowHandle> mOwningWindow; ///< Optional X11 window owning the drawable (non-owning).
-    DisplayHandle mDisplay = nullptr;          ///< Active X11 display connection (external or owned).
-    DrawableHandle mDrawable = 0;              ///< Active GLX draw drawable (X11 Window or owned GLXPbuffer).
-    DrawableHandle mReadDrawable = 0;          ///< Active GLX read drawable (usually identical to mDrawable).
-    FBConfigHandle mFBConfig = nullptr;        ///< Selected GLX framebuffer configuration handle.
-    int mScreen = 0;                           ///< X11 screen index associated with the drawable.
-    bool mOwnsGLContext = false;               ///< True when mGLContext owns the underlying GLXContext lifetime.
-    detail::DisplayResource mOwnedDisplay;     ///< Owned X11 display connection for headless contexts (destroyed last).
-    detail::PbufferResource mOwnedPbuffer;     ///< Owned GLX pbuffer drawable for headless contexts (destroyed second).
-    detail::GLContextResource mGLContext;      ///< Managed GLX OpenGL context handle (destroyed first).
+    DisplayHandle mDisplay = nullptr;         ///< Active X11 display connection (external or owned).
+    DrawableHandle mDrawable = 0;             ///< Active GLX draw drawable (X11 Window or owned GLXPbuffer).
+    DrawableHandle mReadDrawable = 0;         ///< Active GLX read drawable (usually identical to mDrawable).
+    FBConfigHandle mFBConfig = nullptr;       ///< Selected GLX framebuffer configuration handle.
+    int mScreen = 0;                          ///< X11 screen index associated with the drawable.
+    bool mOwnsGLContext = false;              ///< True when mGLContext owns the underlying GLXContext lifetime.
+    detail::DisplayResource mOwnedDisplay;    ///< Owned X11 display connection for headless contexts (destroyed last).
+    detail::PbufferResource mOwnedPbuffer;    ///< Owned GLX pbuffer drawable for headless contexts (destroyed second).
+    detail::GLContextResource mGLContext;     ///< Managed GLX OpenGL context handle (destroyed first).
 };
 
 } // namespace morpheus::gfx::gl4::xgl

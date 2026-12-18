@@ -245,8 +245,7 @@ struct RestoreCurrentContext
     ScopedXErrorHandler errorHandler(targetDisplay);
     if (glXMakeContextCurrent(targetDisplay, context.getDrawable(), context.getDrawable(), context.getGL()) == False || errorHandler.syncAndCheck())
     {
-        return fn::unexpected(
-            conf::fmt::format("Failed to make OpenGL context current: {}", errorHandler.describeOrDefault("glXMakeContextCurrent failed")));
+        return fn::unexpected(conf::fmt::format("Failed to make OpenGL context current: {}", errorHandler.describeOrDefault("glXMakeContextCurrent failed")));
     }
 
     return boost::scope::make_scope_exit(restore, true);
@@ -372,7 +371,7 @@ struct WindowTarget
 
     // LCOV_EXCL_START
     return fn::unexpected(conf::fmt::format("Failed to choose GLX framebuffer configuration: no matching FBConfig found for X11 window visual 0x{:x}",
-                                                   static_cast<unsigned long>(target.visualId)));
+                                            static_cast<unsigned long>(target.visualId)));
     // LCOV_EXCL_STOP
 }
 
@@ -459,8 +458,8 @@ createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbCon
     {
         // LCOV_EXCL_START
         return fn::unexpected(conf::fmt::format("Failed to create OpenGL {}.{} context: GLX_ARB_create_context extension is not supported",
-                                                       contextAttributes.majorVersion,
-                                                       contextAttributes.minorVersion));
+                                                contextAttributes.majorVersion,
+                                                contextAttributes.minorVersion));
         // LCOV_EXCL_STOP
     }
 
@@ -566,8 +565,7 @@ createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbCon
 
     if (interval < 0)
     {
-        return XGLExpected<void>{
-            fn::unexpected(std::string{"Failed to set swap interval: GLX_MESA_swap_control does not support negative swap intervals"})};
+        return XGLExpected<void>{fn::unexpected(std::string{"Failed to set swap interval: GLX_MESA_swap_control does not support negative swap intervals"})};
     }
 
     auto const swapIntervalMesa = resolveGlxExtension<SwapIntervalMesaFn>("glXSwapIntervalMESA");
@@ -590,8 +588,7 @@ createGLXContext(::Display* const display, int const screen, ::GLXFBConfig fbCon
     // LCOV_EXCL_STOP
 }
 
-[[nodiscard]] auto setSwapIntervalSgi(Context const& context, std::string_view const extensions, std::int32_t const interval)
-    -> fn::optional<XGLExpected<void>>
+[[nodiscard]] auto setSwapIntervalSgi(Context const& context, std::string_view const extensions, std::int32_t const interval) -> fn::optional<XGLExpected<void>>
 {
     if (!detail::hasExtension(extensions, "GLX_SGI_swap_control"))
     {
@@ -1043,8 +1040,7 @@ auto Context::swapInterval() const -> fn::expected<std::int32_t, std::string>
             {
                 if (glXGetCurrentContext() != mGLContext.get() || glXGetCurrentDrawable() != mDrawable)
                 {
-                    return fn::unexpected(
-                        std::string{"Failed to query swap interval: context and drawable must be current when using GLX_MESA_swap_control"});
+                    return fn::unexpected(std::string{"Failed to query swap interval: context and drawable must be current when using GLX_MESA_swap_control"});
                 }
                 return static_cast<std::int32_t>(getSwapIntervalMesa());
             }

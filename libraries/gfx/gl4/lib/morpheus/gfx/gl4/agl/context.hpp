@@ -130,9 +130,9 @@ private:
     explicit Context(fn::optional<WindowHandle> const window, PixelFormat pixelFormat, GLContext glContext, NativeContext nativeContext);
 
     fn::optional<WindowHandle> mOwningWindow; /// Optional Cocoa window or view owning the drawable.
-    PixelFormat mPixelFormat;                  /// The CGL pixel format handle.
-    GLContext mGLContext;                      /// The CGL OpenGL context handle.
-    NativeContext mNativeContext;              /// Optional Cocoa NSOpenGLContext wrapper (destroyed first).
+    PixelFormat mPixelFormat;                 /// The CGL pixel format handle.
+    GLContext mGLContext;                     /// The CGL OpenGL context handle.
+    NativeContext mNativeContext;             /// Optional Cocoa NSOpenGLContext wrapper (destroyed first).
 };
 
 } // namespace morpheus::gfx::gl4::agl

@@ -95,8 +95,8 @@ private:
     explicit Context(HWND const window, DeviceContext&& hdc, GLContext&& hglrc) noexcept;
 
     fn::optional<HWND> mOwningWindow; /// Window owning the context.
-    DeviceContext mDeviceContext;      /// The windows device context handle.
-    GLContext mGLContext;              /// The OpenGL context handle.
+    DeviceContext mDeviceContext;     /// The windows device context handle.
+    GLContext mGLContext;             /// The OpenGL context handle.
 };
 
 } // namespace morpheus::gfx::gl4::wgl

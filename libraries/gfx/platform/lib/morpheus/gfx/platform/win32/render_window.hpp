@@ -154,8 +154,8 @@ private:
     // Declaration order guarantees reverse-order teardown:
     // mResizeCallback -> mWindow (DestroyWindow if owned) -> mWindowClass (UnregisterClass) -> mHInstance.
     fn::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
-    detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
-    detail::MaybeOwnedHwnd mWindow;                ///< Owned or borrowed OS window handle.
+    detail::UniqueWindowClass mWindowClass;       ///< RAII handle unregistering the Win32 window class atom.
+    detail::MaybeOwnedHwnd mWindow;               ///< Owned or borrowed OS window handle.
     fn::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };
 

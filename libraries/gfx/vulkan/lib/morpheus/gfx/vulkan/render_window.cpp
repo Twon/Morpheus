@@ -20,8 +20,7 @@ namespace morpheus::gfx::vulkan
 namespace
 {
 
-[[nodiscard]] auto createPlatformSurface(vk::raii::Instance const& instance, gfx::os::RenderWindow& window)
-    -> fn::expected<vk::raii::SurfaceKHR, std::string>
+[[nodiscard]] auto createPlatformSurface(vk::raii::Instance const& instance, gfx::os::RenderWindow& window) -> fn::expected<vk::raii::SurfaceKHR, std::string>
 {
     try
     {
