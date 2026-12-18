@@ -10,6 +10,7 @@ target_sources(MorpheusGfxTests
         monitor.tests.cpp
         render_window.tests.cpp
         vendor.tests.cpp
+        window_loop.tests.cpp
 )
 
 target_link_libraries(MorpheusGfxTests

@@ -126,9 +126,6 @@ public:
     /// Synchronises stored dimensions with the underlying Cocoa window/view and updates the OpenGL drawable.
     auto resize() -> void;
 
-    /// Runs the macOS Cocoa application event loop for interactive rendering.
-    auto run() -> void { mWindow.run(); }
-
     /// Swaps the front and back buffers of the attached OpenGL drawable.
     auto swapBuffers() -> void;
 

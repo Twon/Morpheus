@@ -130,9 +130,6 @@ public:
     /// Synchronises stored dimensions with the underlying Win32 window and resizes the DXGI swap chain buffers.
     auto resize() -> void;
 
-    /// Runs the Win32 message loop for interactive rendering.
-    auto run() -> void;
-
     /// Access the underlying Win32 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 

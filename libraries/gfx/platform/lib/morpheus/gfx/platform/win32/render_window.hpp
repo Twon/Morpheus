@@ -121,9 +121,6 @@ public:
 
     void resize();
 
-    /// Runs the Win32 message loop for interactive rendering.
-    void run();
-
     /// Access the underlying OS Window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle
     {

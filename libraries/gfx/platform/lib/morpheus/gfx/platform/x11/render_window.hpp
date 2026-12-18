@@ -129,10 +129,6 @@ public:
     /// Synchronises stored dimensions with the underlying X11 window.
     void resize();
 
-    /// Runs the X11 event loop for interactive rendering.
-    /// \note No-op for externally owned windows wrapped by WindowHandle alone, whose event loop is managed by the host application.
-    void run();
-
     /// Access the underlying X11 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return hasValidNativeWindow() ? mWindowHandle : WindowHandle{}; }
 

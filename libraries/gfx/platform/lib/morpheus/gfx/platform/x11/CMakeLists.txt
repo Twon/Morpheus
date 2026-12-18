@@ -9,6 +9,7 @@ target_sources(MorpheusGfxPlatform
         monitor.cpp
         primitives.cpp
         render_window.cpp
+        window_loop.cpp
 )
 
 find_package(X11 REQUIRED)

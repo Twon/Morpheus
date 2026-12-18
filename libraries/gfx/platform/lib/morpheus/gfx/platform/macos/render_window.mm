@@ -1,4 +1,3 @@
-#include <morpheus/gfx/platform/macos/application_delegate.h>
 #include <morpheus/gfx/platform/macos/detail/monitor.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
 
@@ -351,39 +350,6 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
         return Expected(RenderWindow(resolvedConfig, window, false, std::move(resolvedMonitor), refreshRate));
     }
 }
-
-// LCOV_EXCL_START
-void RenderWindow::runEventLoop()
-{
-    @autoreleasepool
-    {
-        if ([NSThread currentThread] != [NSThread mainThread])
-        {
-            return;
-        }
-
-        [NSApplication sharedApplication];
-
-        ApplicationDelegate* createdDelegate = nil;
-        if ([NSApp delegate] == nil)
-        {
-            createdDelegate = [[ApplicationDelegate alloc] init];
-            [NSApp setDelegate:createdDelegate];
-        }
-
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-        [NSApp activateIgnoringOtherApps:YES];
-        [NSApp finishLaunching];
-        [NSApp run];
-
-        if (createdDelegate != nil)
-        {
-            [NSApp setDelegate:nil];
-            [createdDelegate release];
-        }
-    }
-}
-// LCOV_EXCL_STOP
 
 RenderWindow::RenderWindow(RenderWindow&& rhs) noexcept
     : gfx::RenderWindow(std::move(rhs))

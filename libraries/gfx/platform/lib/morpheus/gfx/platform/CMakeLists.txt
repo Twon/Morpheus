@@ -28,6 +28,7 @@ target_sources(MorpheusGfxPlatform
             render_window.hpp
             vendor.hpp
             video_mode.hpp
+            window_loop.hpp
     PRIVATE
         adapter.cpp
         image.cpp

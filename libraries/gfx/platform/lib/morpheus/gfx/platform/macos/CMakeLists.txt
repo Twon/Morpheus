@@ -13,6 +13,7 @@ target_sources(MorpheusGfxPlatform
         render_window.mm
         window_delegate.h
         window_delegate.mm
+        window_loop.mm
 )
 
 target_link_libraries(MorpheusGfxPlatform
