@@ -2,6 +2,7 @@
 #include <morpheus/gfx/platform/macos/monitor.hpp>
 
 #include <CoreGraphics/CoreGraphics.h>
+#include <CoreVideo/CoreVideo.h>
 
 #include <type_traits>
 #include <vector>
@@ -74,6 +75,28 @@ auto SystemCoreGraphicsApi::modeGetHeight(DisplayModeHandle const mode) noexcept
 auto SystemCoreGraphicsApi::modeGetRefreshRate(DisplayModeHandle const mode) noexcept -> double
 {
     return ::CGDisplayModeGetRefreshRate(static_cast<CGDisplayModeRef>(const_cast<void*>(mode)));
+}
+
+auto SystemCoreGraphicsApi::displayRefreshRate(DisplayId const displayId) noexcept -> double
+{
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    CVDisplayLinkRef displayLink = nullptr;
+    if (::CVDisplayLinkCreateWithCGDisplay(displayId, &displayLink) != kCVReturnSuccess || displayLink == nullptr)
+    {
+        return 0.0;
+    }
+
+    CVTime const time = ::CVDisplayLinkGetNominalOutputVideoRefreshPeriod(displayLink);
+    ::CVDisplayLinkRelease(displayLink);
+#pragma clang diagnostic pop
+
+    if ((time.flags & kCVTimeIsIndefinite) == 0 && time.timeScale > 0 && time.timeValue > 0)
+    {
+        return static_cast<double>(time.timeScale) / static_cast<double>(time.timeValue);
+    }
+
+    return 0.0;
 }
 // LCOV_EXCL_STOP
 

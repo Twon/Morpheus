@@ -33,6 +33,7 @@ public:
     MOCK_METHOD(std::size_t, modeGetWidth, (detail::DisplayModeHandle), (const));
     MOCK_METHOD(std::size_t, modeGetHeight, (detail::DisplayModeHandle), (const));
     MOCK_METHOD(double, modeGetRefreshRate, (detail::DisplayModeHandle), (const));
+    MOCK_METHOD(double, displayRefreshRate, (detail::DisplayId), (const));
 };
 
 static_assert(detail::CoreGraphicsDisplayApi<MockCoreGraphicsApi>);
@@ -300,6 +301,7 @@ TEST_CASE("enumerateVideoModes collects, deduplicates, and sorts modes for a spe
         stubModeQueries(api, mode4k60);
         stubModeQueries(api, mode1080ZeroHz);
         stubModeQueries(api, mode1080SixtyHz);
+        EXPECT_CALL(api, displayRefreshRate(1u)).WillOnce(Return(0.0));
 
         auto const primaryModes = detail::enumerateVideoModes(primaryMonitor, api);
         std::vector<VideoMode> const expectedPrimary{
@@ -346,6 +348,28 @@ TEST_CASE("enumerateVideoModes collects, deduplicates, and sorts modes for a spe
 
         auto const modes = detail::enumerateVideoModes(primaryMonitor, api);
         REQUIRE(modes.empty());
+    }
+
+    SECTION("Falls back to displayRefreshRate once when mode refresh rates are 0Hz and rounds fractional rates")
+    {
+        FakeDisplayMode const mode4kZeroHz{3840, 2160, 0.0};
+        FakeDisplayMode const mode1080ZeroHz{1920, 1080, 0.0};
+        FakeDisplayMode const mode1080Explicit120Hz{1920, 1080, 120.0};
+
+        std::vector<detail::DisplayModeHandle> const handles{toModeHandle(mode4kZeroHz), toModeHandle(mode1080ZeroHz), toModeHandle(mode1080Explicit120Hz)};
+        expectActiveDisplays(api, {1u});
+        expectModeList(api, 1u, handles);
+        stubModeQueries(api, mode4kZeroHz);
+        stubModeQueries(api, mode1080ZeroHz);
+        stubModeQueries(api, mode1080Explicit120Hz);
+        EXPECT_CALL(api, displayRefreshRate(1u)).WillOnce(Return(119.88));
+
+        auto const modes = detail::enumerateVideoModes(primaryMonitor, api);
+        std::vector<VideoMode> const expected{
+            VideoMode{1920, 1080, 32, 120},
+            VideoMode{3840, 2160, 32, 120},
+        };
+        REQUIRE(modes == expected);
     }
 }
 

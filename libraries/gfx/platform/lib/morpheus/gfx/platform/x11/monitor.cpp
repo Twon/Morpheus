@@ -16,7 +16,7 @@ using namespace std::literals;
 namespace morpheus::gfx::x11
 {
 
-concurrency::Generator<Monitor> enumerateMonitors() noexcept
+auto enumerateMonitors() noexcept -> concurrency::Generator<Monitor>
 {
     // LCOV_EXCL_START
     auto gfxPimitives =
