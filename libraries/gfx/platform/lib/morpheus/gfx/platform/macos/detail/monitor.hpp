@@ -9,11 +9,13 @@
 #include <boost/iterator/iterator_facade.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <compare>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -58,6 +60,7 @@ concept CoreGraphicsDisplayApi = requires(T const& api,
     { api.modeGetWidth(mode) } -> std::convertible_to<std::size_t>;
     { api.modeGetHeight(mode) } -> std::convertible_to<std::size_t>;
     { api.modeGetRefreshRate(mode) } -> std::convertible_to<double>;
+    { api.displayRefreshRate(displayId) } -> std::convertible_to<double>;
 };
 
 struct SystemCoreGraphicsApi
@@ -72,6 +75,7 @@ struct SystemCoreGraphicsApi
     [[nodiscard]] static auto modeGetWidth(DisplayModeHandle mode) noexcept -> std::size_t;
     [[nodiscard]] static auto modeGetHeight(DisplayModeHandle mode) noexcept -> std::size_t;
     [[nodiscard]] static auto modeGetRefreshRate(DisplayModeHandle mode) noexcept -> double;
+    [[nodiscard]] static auto displayRefreshRate(DisplayId displayId) noexcept -> double;
 };
 
 static_assert(CoreGraphicsDisplayApi<SystemCoreGraphicsApi>);
@@ -323,10 +327,34 @@ template <CoreGraphicsDisplayApi Api>
         return modes;
     }
 
-    auto const getRefreshRate = [&api](DisplayModeHandle const mode)
+    auto const toRoundedRefreshRate = [](double const rate) noexcept -> std::uint16_t
     {
-        auto const refreshRate = static_cast<std::uint16_t>(api.modeGetRefreshRate(mode));
-        return refreshRate == 0 ? static_cast<std::uint16_t>(60u) : refreshRate;
+        if (rate <= 0.0)
+        {
+            return 0u;
+        }
+        auto const maxVal = static_cast<double>(std::numeric_limits<std::uint16_t>::max());
+        return static_cast<std::uint16_t>(std::min(std::round(rate), maxVal));
+    };
+
+    std::optional<std::uint16_t> fallbackRefreshRate;
+    auto const getFallbackRefreshRate = [&]() -> std::uint16_t
+    {
+        if (!fallbackRefreshRate.has_value())
+        {
+            // CGDisplayModeGetRefreshRate returns 0 on some built-in/ProMotion displays (glfw#137);
+            // fall back to the display's nominal refresh rate before defaulting to 60Hz.
+            // Details here: https://github.com/glfw/glfw/issues/137
+            auto const rate = toRoundedRefreshRate(api.displayRefreshRate(*displayId));
+            fallbackRefreshRate = rate == 0u ? static_cast<std::uint16_t>(60u) : rate;
+        }
+        return *fallbackRefreshRate;
+    };
+
+    auto const getRefreshRate = [&](DisplayModeHandle const mode) -> std::uint16_t
+    {
+        auto const refreshRate = toRoundedRefreshRate(api.modeGetRefreshRate(mode));
+        return refreshRate == 0u ? getFallbackRefreshRate() : refreshRate;
     };
 
     for (auto const mode : DisplayModeList{*displayId, api})

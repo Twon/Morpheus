@@ -110,14 +110,18 @@ namespace
     }
 
     auto const displayId = static_cast<CGDirectDisplayID>([screenNumber unsignedIntValue]);
-    CGDisplayModeRef const mode = ::CGDisplayCopyDisplayMode(displayId);
-    if (mode == nullptr)
+    double rate = 0.0;
+    if (CGDisplayModeRef const mode = ::CGDisplayCopyDisplayMode(displayId); mode != nullptr)
     {
-        return 0u;
+        rate = ::CGDisplayModeGetRefreshRate(mode);
+        ::CGDisplayModeRelease(mode);
     }
 
-    double const rate = ::CGDisplayModeGetRefreshRate(mode);
-    ::CGDisplayModeRelease(mode);
+    if (rate <= 0.0)
+    {
+        rate = detail::SystemCoreGraphicsApi::displayRefreshRate(displayId);
+    }
+
     auto const roundedRate = clampToUint16(static_cast<CGFloat>(rate));
     return roundedRate == 0u ? static_cast<std::uint16_t>(60u) : roundedRate;
 }
