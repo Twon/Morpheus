@@ -27,7 +27,7 @@ BOOL CALLBACK MonitorEnumProc(HMONITOR hMon, HDC, LPRECT, LPARAM lParam)
     // LCOV_EXCL_STOP
 }
 
-concurrency::Generator<Monitor> enumerateMonitors() noexcept
+auto enumerateMonitors() noexcept -> concurrency::Generator<Monitor>
 {
     // LCOV_EXCL_START
     std::vector<Monitor> result;
