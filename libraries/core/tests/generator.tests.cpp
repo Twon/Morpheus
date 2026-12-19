@@ -1,3 +1,4 @@
+#include "morpheus/core/base/compiler.hpp"
 #include "morpheus/core/base/noinline.hpp"
 #include "morpheus/core/concurrency/generator.hpp"
 #include "morpheus/core/conformance/coro.hpp"
@@ -151,6 +152,14 @@ Generator<int, CountingAllocator<>> preventHalo(Generator<int, CountingAllocator
 }
 
 } // namespace
+
+#if (MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER)
+// GCC < 15 emits a false-positive -Wmismatched-new-delete when a coroutine promise's operator new
+// accepts std::allocator_arg_t and extra arguments while operator delete takes (void*, std::size_t)
+// (GCC Bug 109224).
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Wmismatched-new-delete"
+#endif // (MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER)
 
 TEST_CASE("Generator allocates the coroutine frame with the supplied allocator", "[morpheus.concurrency.generator.allocator]")
 {
@@ -372,5 +381,9 @@ TEST_CASE("Move-assigning a generator destroys its previous coroutine frame via 
     REQUIRE(allocations.size() == 2);
     REQUIRE(deallocations.size() == 2);
 }
+
+#if (MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER)
+    #pragma GCC diagnostic pop
+#endif // (MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER)
 
 } // namespace morpheus::concurrency
