@@ -9,4 +9,6 @@ cmake-build-debug
 env/*
 [Oo]ut
 
+__cmake_systeminformation
+
 CMakeUserPresets.json
