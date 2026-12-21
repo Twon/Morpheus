@@ -18,10 +18,6 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 include(morpheus_add_library)
 include(warnings)
 
-# Enable colored compiler diagnostics by default where supported (e.g. -fdiagnostics-color=always on GCC,
-# -fcolor-diagnostics on Clang/AppleClang). Can be overridden via -DCMAKE_COLOR_DIAGNOSTICS=OFF or environment.
-option(CMAKE_COLOR_DIAGNOSTICS "Enable colored diagnostics throughout." ON)
-
 morpheus_add_library(
     NAME MorpheusConfig
     ALIAS morpheus::config
