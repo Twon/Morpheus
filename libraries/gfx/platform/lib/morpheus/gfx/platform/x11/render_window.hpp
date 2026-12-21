@@ -161,6 +161,17 @@ private:
     ColormapPtr mOwnedColormap;   ///< Owned X11 colormap handle (destroyed after window, before display).
     WindowPtr mOwnedWindow;       ///< Owned X11 window handle (destroyed first).
 };
+
+/// Extracts the X11 display connection pointer for \p window if exposed, or nullptr otherwise.
+template <typename Window>
+[[nodiscard]] auto getNativeDisplay(Window const& window) noexcept -> void*
+{
+    if constexpr (requires { window.getDisplay(); })
+    {
+        return static_cast<void*>(window.getDisplay());
+    }
+    return nullptr;
+}
 // LCOV_EXCL_STOP
 
 } // namespace morpheus::gfx::x11

@@ -141,4 +141,11 @@ private:
 ///     An expected containing the resolved NSView* handle, or an error message if the handle is null, invalid, or has no content view.
 [[nodiscard]] auto resolveViewHandle(RenderWindow::WindowHandle handle) -> conf::exp::expected<RenderWindow::ViewHandle, std::string>;
 
+/// Extracts the platform display pointer for a window (unused on macOS).
+template <typename Window>
+[[nodiscard]] constexpr auto getNativeDisplay(Window const& /*window*/) noexcept -> void*
+{
+    return nullptr;
+}
+
 } // namespace morpheus::gfx::macos

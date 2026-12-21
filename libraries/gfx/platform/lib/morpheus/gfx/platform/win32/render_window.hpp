@@ -156,4 +156,11 @@ private:
     std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };
 
+/// Extracts the platform display pointer for a window (unused on Win32).
+template <typename Window>
+[[nodiscard]] constexpr auto getNativeDisplay(Window const& /*window*/) noexcept -> void*
+{
+    return nullptr;
+}
+
 } // namespace morpheus::gfx::win32

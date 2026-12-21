@@ -2,6 +2,7 @@
 
 #include <morpheus/core/conformance/value_types.hpp>
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
+#include <morpheus/gfx/platform/os.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -47,14 +48,8 @@ public:
             return false;
         }
 
-        void* nativeDisplay = nullptr;
-        if constexpr (requires { window.getDisplay(); })
-        {
-            nativeDisplay = static_cast<void*>(window.getDisplay());
-        }
-
         ResizeCallback onResize = [&window]() { window.resize(); };
-        return addWindowImpl(nativeHandle, nativeDisplay, std::move(onResize), std::move(onUpdate));
+        return addWindowImpl(nativeHandle, os::getNativeDisplay(window), std::move(onResize), std::move(onUpdate));
     }
 
     /// Unregisters a previously added RenderWindow from the loop.
@@ -64,12 +59,7 @@ public:
     template <concepts::RenderWindow Window>
     auto removeWindow(Window const& window) noexcept -> bool
     {
-        void* nativeDisplay = nullptr;
-        if constexpr (requires { window.getDisplay(); })
-        {
-            nativeDisplay = static_cast<void*>(window.getDisplay());
-        }
-        return removeWindowImpl(toNativeHandle(window.getHandle()), nativeDisplay);
+        return removeWindowImpl(toNativeHandle(window.getHandle()), os::getNativeDisplay(window));
     }
 
     /// Removes all registered windows from the loop.
