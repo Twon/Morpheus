@@ -1,6 +1,8 @@
 #include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/window_loop.hpp>
 
+#include <boost/scope/scope_exit.hpp>
+
 #ifndef NOMINMAX
     #define NOMINMAX
 #endif
@@ -17,26 +19,6 @@
 
 namespace morpheus::gfx
 {
-
-namespace
-{
-
-/// \struct RunningGuard
-///     Scope guard that resets the loop's running flag and active thread ID on any exit
-///     from run(), including early returns or exceptions thrown by callbacks, so isRunning()
-///     never remains stuck at true and stop() does not target a stale thread ID.
-struct RunningGuard
-{
-    bool& flag;
-    std::atomic<DWORD>& threadId;
-    ~RunningGuard() noexcept
-    {
-        flag = false;
-        threadId.store(0u, std::memory_order_release);
-    }
-};
-
-} // namespace
 
 struct WindowLoop::Impl
 {
@@ -147,8 +129,7 @@ void WindowLoop::clear() noexcept
 
 auto WindowLoop::windowCount() const noexcept -> std::size_t
 {
-    return static_cast<std::size_t>(
-        conf::ranges::count_if(mImpl->entries, [](Impl::Entry const& entry) { return ::IsWindow(entry.hwnd) != FALSE; }));
+    return static_cast<std::size_t>(conf::ranges::count_if(mImpl->entries, [](Impl::Entry const& entry) { return ::IsWindow(entry.hwnd) != FALSE; }));
 }
 
 // LCOV_EXCL_START
@@ -194,7 +175,12 @@ void WindowLoop::run()
     mImpl->stopRequested.store(false, std::memory_order_release);
     mImpl->runThreadId.store(::GetCurrentThreadId(), std::memory_order_release);
     mImpl->running = true;
-    RunningGuard const runningGuard{mImpl->running, mImpl->runThreadId};
+    auto const runningGuard = boost::scope::make_scope_exit(
+        [this]() noexcept
+        {
+            mImpl->running = false;
+            mImpl->runThreadId.store(0u, std::memory_order_release);
+        });
 
     ::MSG msg{};
     while (!mImpl->stopRequested.load(std::memory_order_acquire) && !mImpl->entries.empty())

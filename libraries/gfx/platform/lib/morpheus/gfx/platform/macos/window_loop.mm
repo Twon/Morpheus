@@ -2,6 +2,8 @@
 #include <morpheus/gfx/platform/macos/application_delegate.h>
 #include <morpheus/gfx/platform/window_loop.hpp>
 
+#include <boost/scope/scope_exit.hpp>
+
 #import <Cocoa/Cocoa.h>
 
 #include <cstdint>
@@ -35,22 +37,10 @@ namespace
     return nil;
 }
 
-/// \struct RunningGuard
-///     Scope guard that resets the loop's running flag on any exit from run(),
-///     including early returns or exceptions thrown by resize/update callbacks,
-///     so isRunning() never remains stuck at true.
-struct RunningGuard
-{
-    bool& flag;
-    ~RunningGuard() noexcept { flag = false; }
-};
-
 } // namespace
 
-struct WindowLoop::Impl
-{
-    struct Entry
-    {
+struct WindowLoop::Impl {
+    struct Entry {
         std::uint64_t entryId = 0u;
         std::uintptr_t nativeHandle = 0u;
         NSWindow* hostWindow = nil;
@@ -61,7 +51,10 @@ struct WindowLoop::Impl
         bool closed = false;
     };
 
-    ~Impl() { clearEntries(); }
+    ~Impl()
+    {
+        clearEntries();
+    }
 
     void removeObservers(Entry& entry) noexcept
     {
@@ -94,16 +87,14 @@ struct WindowLoop::Impl
     {
         @autoreleasepool
         {
-            std::erase_if(entries,
-                          [this](Entry& entry)
-                          {
-                              if (!entry.closed)
-                              {
-                                  return false;
-                              }
-                              removeObservers(entry);
-                              return true;
-                          });
+            std::erase_if(entries, [this](Entry& entry) {
+                if (!entry.closed)
+                {
+                    return false;
+                }
+                removeObservers(entry);
+                return true;
+            });
         }
     }
 
@@ -159,8 +150,8 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
         return false;
     }
 
-    auto const duplicate = conf::ranges::any_of(
-        mImpl->entries, [nativeHandle](Impl::Entry const& entry) { return !entry.closed && entry.nativeHandle == nativeHandle; });
+    auto const duplicate =
+        conf::ranges::any_of(mImpl->entries, [nativeHandle](Impl::Entry const& entry) { return !entry.closed && entry.nativeHandle == nativeHandle; });
     if (duplicate)
     {
         return false;
@@ -190,8 +181,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
         entry.closeObserver = [center addObserverForName:NSWindowWillCloseNotification
                                                   object:hostWindow
                                                    queue:nil
-                                              usingBlock:^(NSNotification* /*note*/)
-                                              {
+                                              usingBlock:^(NSNotification* /*note*/) {
                                                   for (auto& candidate : impl->entries)
                                                   {
                                                       if (candidate.nativeHandle == nativeHandle)
@@ -205,8 +195,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
         entry.resizeObserver = [center addObserverForName:NSWindowDidResizeNotification
                                                    object:hostWindow
                                                     queue:nil
-                                               usingBlock:^(NSNotification* /*note*/)
-                                               {
+                                               usingBlock:^(NSNotification* /*note*/) {
                                                    ResizeCallback resizeCallback;
                                                    for (auto& candidate : impl->entries)
                                                    {
@@ -327,7 +316,7 @@ void WindowLoop::run()
 
         mImpl->stopRequested = false;
         mImpl->running = true;
-        RunningGuard const runningGuard{mImpl->running};
+        auto const runningGuard = boost::scope::make_scope_exit([this]() noexcept { mImpl->running = false; });
 
         while (!mImpl->stopRequested && !mImpl->entries.empty())
         {
@@ -337,8 +326,10 @@ void WindowLoop::run()
                 if (NSEvent* const firstEvent = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:waitDate inMode:NSDefaultRunLoopMode dequeue:YES])
                 {
                     [NSApp sendEvent:firstEvent];
-                    while (NSEvent* const nextEvent =
-                               [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:[NSDate distantPast] inMode:NSDefaultRunLoopMode dequeue:YES])
+                    while (NSEvent* const nextEvent = [NSApp nextEventMatchingMask:NSEventMaskAny
+                                                                         untilDate:[NSDate distantPast]
+                                                                            inMode:NSDefaultRunLoopMode
+                                                                           dequeue:YES])
                     {
                         [NSApp sendEvent:nextEvent];
                     }

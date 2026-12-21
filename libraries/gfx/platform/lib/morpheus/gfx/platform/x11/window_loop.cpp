@@ -1,6 +1,8 @@
 #include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/window_loop.hpp>
 
+#include <boost/scope/scope_exit.hpp>
+
 #include <X11/Xlib.h>
 #include <poll.h>
 
@@ -30,16 +32,6 @@ namespace
         return event.xany.window; // LCOV_EXCL_LINE
     }
 }
-
-/// \struct RunningGuard
-///     Scope guard that resets the loop's running flag on any exit from run(),
-///     including early returns or exceptions thrown by resize/update callbacks,
-///     so isRunning() never remains stuck at true.
-struct RunningGuard
-{
-    bool& flag;
-    ~RunningGuard() noexcept { flag = false; }
-};
 
 } // namespace
 
@@ -300,7 +292,7 @@ void WindowLoop::run()
 
     mImpl->stopRequested = false;
     mImpl->running = true;
-    RunningGuard const runningGuard{mImpl->running};
+    auto const runningGuard = boost::scope::make_scope_exit([this]() noexcept { mImpl->running = false; });
 
     while (!mImpl->stopRequested && !mImpl->entries.empty())
     {
