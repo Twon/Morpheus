@@ -38,7 +38,7 @@ TEST_CASE("WindowLoop manages multiple windows and per-window update callbacks",
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
     if (std::getenv("DISPLAY") == nullptr)
     {
-        return; // LCOV_EXCL_LINE
+        SKIP("X11 DISPLAY is unavailable"); // LCOV_EXCL_LINE
     }
 #endif
 
@@ -86,6 +86,24 @@ TEST_CASE("WindowLoop manages multiple windows and per-window update callbacks",
     REQUIRE(loop.pollEvents());
     REQUIRE(updatesA == 1);
     REQUIRE(updatesB == 2);
+
+    // Removing a window from inside its own update callback does not skip the next window
+    {
+        WindowLoop selfRemoveLoop;
+        int selfUpdatesA = 0;
+        int selfUpdatesB = 0;
+        REQUIRE(selfRemoveLoop.addWindow(winA,
+                                         [&]
+                                         {
+                                             ++selfUpdatesA;
+                                             REQUIRE(selfRemoveLoop.removeWindow(winA));
+                                         }));
+        REQUIRE(selfRemoveLoop.addWindow(winB, [&] { ++selfUpdatesB; }));
+        REQUIRE(selfRemoveLoop.pollEvents());
+        REQUIRE(selfUpdatesA == 1);
+        REQUIRE(selfUpdatesB == 1);
+        REQUIRE(selfRemoveLoop.windowCount() == 1u);
+    }
 
     // Calling stop() inside an update callback exits run() cleanly
     WindowLoop runLoop;

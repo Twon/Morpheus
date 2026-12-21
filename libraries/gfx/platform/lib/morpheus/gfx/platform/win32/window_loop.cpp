@@ -1,3 +1,4 @@
+#include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/window_loop.hpp>
 
 #ifndef NOMINMAX
@@ -8,7 +9,8 @@
 #endif
 #include <windows.h>
 
-#include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -16,10 +18,31 @@
 namespace morpheus::gfx
 {
 
+namespace
+{
+
+/// \struct RunningGuard
+///     Scope guard that resets the loop's running flag and active thread ID on any exit
+///     from run(), including early returns or exceptions thrown by callbacks, so isRunning()
+///     never remains stuck at true and stop() does not target a stale thread ID.
+struct RunningGuard
+{
+    bool& flag;
+    std::atomic<DWORD>& threadId;
+    ~RunningGuard() noexcept
+    {
+        flag = false;
+        threadId.store(0u, std::memory_order_release);
+    }
+};
+
+} // namespace
+
 struct WindowLoop::Impl
 {
     struct Entry
     {
+        std::uint64_t id = 0u;
         std::uintptr_t nativeHandle = 0u;
         HWND hwnd = nullptr;
         ResizeCallback onResize;
@@ -28,28 +51,46 @@ struct WindowLoop::Impl
 
     void pruneClosed() noexcept
     {
-        auto const it = std::remove_if(entries.begin(), entries.end(), [](Entry const& entry) { return ::IsWindow(entry.hwnd) == FALSE; });
-        entries.erase(it, entries.end());
+        std::erase_if(entries, [](Entry const& entry) { return ::IsWindow(entry.hwnd) == FALSE; });
     }
 
     [[nodiscard]] auto hasUpdateCallbacks() const noexcept -> bool
     {
-        return std::any_of(entries.begin(), entries.end(), [](Entry const& entry) { return static_cast<bool>(entry.onUpdate); });
+        return conf::ranges::any_of(entries, [](Entry const& entry) { return static_cast<bool>(entry.onUpdate); });
     }
 
     void invokeUpdates()
     {
-        for (std::size_t i = 0; i < entries.size() && running; ++i)
+        std::vector<std::uint64_t> ids;
+        ids.reserve(entries.size());
+        for (auto const& entry : entries)
         {
-            if (::IsWindow(entries[i].hwnd) != FALSE && entries[i].onUpdate)
+            if (::IsWindow(entry.hwnd) != FALSE && entry.onUpdate)
             {
-                entries[i].onUpdate();
+                ids.push_back(entry.id);
+            }
+        }
+
+        for (std::uint64_t const id : ids)
+        {
+            if (stopRequested.load(std::memory_order_acquire))
+            {
+                break;
+            }
+            auto const it = conf::ranges::find_if(entries, [id](Entry const& entry) { return entry.id == id; });
+            if (it != entries.end() && ::IsWindow(it->hwnd) != FALSE && it->onUpdate)
+            {
+                UpdateCallback callback = it->onUpdate;
+                callback();
             }
         }
     }
 
     std::vector<Entry> entries;
+    std::uint64_t nextId = 0u;
     bool running = false;
+    std::atomic<bool> stopRequested{false};
+    std::atomic<DWORD> runThreadId{0u};
 };
 
 WindowLoop::WindowLoop() = default;
@@ -73,26 +114,24 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
         return false;
     }
 
-    auto const duplicate =
-        std::any_of(mImpl->entries.begin(), mImpl->entries.end(), [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+    auto const duplicate = conf::ranges::any_of(mImpl->entries, [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
     if (duplicate)
     {
         return false;
     }
 
-    mImpl->entries.push_back(Impl::Entry{nativeHandle, hwnd, std::move(onResize), std::move(onUpdate)});
+    mImpl->entries.push_back(Impl::Entry{++mImpl->nextId, nativeHandle, hwnd, std::move(onResize), std::move(onUpdate)});
     return true;
 }
 
-auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle) noexcept -> bool
+auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/) noexcept -> bool
 {
     if (nativeHandle == 0u)
     {
         return false;
     }
 
-    auto const it =
-        std::find_if(mImpl->entries.begin(), mImpl->entries.end(), [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+    auto const it = conf::ranges::find_if(mImpl->entries, [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
     if (it == mImpl->entries.end())
     {
         return false;
@@ -109,7 +148,7 @@ void WindowLoop::clear() noexcept
 auto WindowLoop::windowCount() const noexcept -> std::size_t
 {
     return static_cast<std::size_t>(
-        std::count_if(mImpl->entries.begin(), mImpl->entries.end(), [](Impl::Entry const& entry) { return ::IsWindow(entry.hwnd) != FALSE; }));
+        conf::ranges::count_if(mImpl->entries, [](Impl::Entry const& entry) { return ::IsWindow(entry.hwnd) != FALSE; }));
 }
 
 // LCOV_EXCL_START
@@ -120,15 +159,14 @@ auto WindowLoop::pollEvents() -> bool
         return false;
     }
 
-    bool const wasRunning = mImpl->running;
-    mImpl->running = true;
+    mImpl->stopRequested.store(false, std::memory_order_release);
 
     ::MSG msg{};
     while (::PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE) != FALSE)
     {
         if (msg.message == WM_QUIT)
         {
-            mImpl->running = false;
+            mImpl->stopRequested.store(true, std::memory_order_release);
             break;
         }
         ::TranslateMessage(&msg);
@@ -136,30 +174,30 @@ auto WindowLoop::pollEvents() -> bool
     }
 
     mImpl->pruneClosed();
-    if (mImpl->running && !mImpl->entries.empty())
+    if (!mImpl->stopRequested.load(std::memory_order_acquire) && !mImpl->entries.empty())
     {
         mImpl->invokeUpdates();
         mImpl->pruneClosed();
     }
 
-    bool const keepGoing = mImpl->running && !mImpl->entries.empty();
-    if (!wasRunning)
-    {
-        mImpl->running = false;
-    }
-    return keepGoing;
+    return !mImpl->stopRequested.load(std::memory_order_acquire) && !mImpl->entries.empty();
 }
 
 void WindowLoop::run()
 {
+    mImpl->pruneClosed();
     if (mImpl->entries.empty())
     {
         return;
     }
 
+    mImpl->stopRequested.store(false, std::memory_order_release);
+    mImpl->runThreadId.store(::GetCurrentThreadId(), std::memory_order_release);
     mImpl->running = true;
+    RunningGuard const runningGuard{mImpl->running, mImpl->runThreadId};
+
     ::MSG msg{};
-    while (mImpl->running && !mImpl->entries.empty())
+    while (!mImpl->stopRequested.load(std::memory_order_acquire) && !mImpl->entries.empty())
     {
         if (mImpl->hasUpdateCallbacks())
         {
@@ -167,14 +205,14 @@ void WindowLoop::run()
             {
                 if (msg.message == WM_QUIT)
                 {
-                    mImpl->running = false;
+                    mImpl->stopRequested.store(true, std::memory_order_release);
                     break;
                 }
                 ::TranslateMessage(&msg);
                 ::DispatchMessage(&msg);
             }
             mImpl->pruneClosed();
-            if (!mImpl->running || mImpl->entries.empty())
+            if (mImpl->stopRequested.load(std::memory_order_acquire) || mImpl->entries.empty())
             {
                 break;
             }
@@ -193,13 +231,17 @@ void WindowLoop::run()
             mImpl->pruneClosed();
         }
     }
-    mImpl->running = false;
 }
 // LCOV_EXCL_STOP
 
 void WindowLoop::stop() noexcept
 {
-    mImpl->running = false;
+    mImpl->stopRequested.store(true, std::memory_order_release);
+    DWORD const tid = mImpl->runThreadId.load(std::memory_order_acquire);
+    if (tid != 0u)
+    {
+        (void)::PostThreadMessage(tid, WM_NULL, 0, 0);
+    }
 }
 
 auto WindowLoop::isRunning() const noexcept -> bool

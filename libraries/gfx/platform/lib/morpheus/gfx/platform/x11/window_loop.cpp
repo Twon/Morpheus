@@ -1,9 +1,10 @@
+#include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/window_loop.hpp>
 
 #include <X11/Xlib.h>
 #include <poll.h>
 
-#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -30,12 +31,23 @@ namespace
     }
 }
 
+/// \struct RunningGuard
+///     Scope guard that resets the loop's running flag on any exit from run(),
+///     including early returns or exceptions thrown by resize/update callbacks,
+///     so isRunning() never remains stuck at true.
+struct RunningGuard
+{
+    bool& flag;
+    ~RunningGuard() noexcept { flag = false; }
+};
+
 } // namespace
 
 struct WindowLoop::Impl
 {
     struct Entry
     {
+        std::uint64_t id = 0u;
         std::uintptr_t nativeHandle = 0u;
         ::Display* display = nullptr;
         ::Window window{};
@@ -81,6 +93,7 @@ struct WindowLoop::Impl
         while (XCheckIfEvent(display, &event, &isEventForTrackedWindow, argPtr) != 0)
         {
             ::Window const target = eventWindowHandle(event);
+            ResizeCallback resizeCallback;
             for (auto& entry : entries)
             {
                 if (entry.closed || entry.display != display || entry.window != target)
@@ -99,9 +112,13 @@ struct WindowLoop::Impl
                 }
                 else if (event.type == ConfigureNotify && entry.onResize)
                 {
-                    entry.onResize();
+                    resizeCallback = entry.onResize;
                 }
                 break;
+            }
+            if (resizeCallback)
+            {
+                resizeCallback();
             }
         }
     }
@@ -117,7 +134,7 @@ struct WindowLoop::Impl
             {
                 continue; // LCOV_EXCL_LINE
             }
-            if (std::find(visited.begin(), visited.end(), display) != visited.end())
+            if (conf::ranges::find(visited, display) != visited.end())
             {
                 continue;
             }
@@ -137,12 +154,8 @@ struct WindowLoop::Impl
                 continue;
             }
             XFlush(entry.display);
-            if (XPending(entry.display) > 0)
-            {
-                return;
-            }
             int const fd = ConnectionNumber(entry.display);
-            bool const alreadyAdded = std::any_of(fds.begin(), fds.end(), [fd](::pollfd const& p) { return p.fd == fd; });
+            bool const alreadyAdded = conf::ranges::any_of(fds, [fd](::pollfd const& p) { return p.fd == fd; });
             if (!alreadyAdded)
             {
                 fds.push_back(::pollfd{fd, POLLIN, 0});
@@ -156,29 +169,46 @@ struct WindowLoop::Impl
 
     void pruneClosed() noexcept
     {
-        auto const it = std::remove_if(entries.begin(), entries.end(), [](Entry const& entry) { return entry.closed; });
-        entries.erase(it, entries.end());
+        std::erase_if(entries, [](Entry const& entry) { return entry.closed; });
     }
 
     [[nodiscard]] auto hasUpdateCallbacks() const noexcept -> bool
     {
-        return std::any_of(entries.begin(), entries.end(), [](Entry const& entry) { return static_cast<bool>(entry.onUpdate); });
+        return conf::ranges::any_of(entries, [](Entry const& entry) { return static_cast<bool>(entry.onUpdate); });
     }
 
     void invokeUpdates()
     {
-        for (std::size_t i = 0; i < entries.size() && running; ++i)
+        std::vector<std::uint64_t> ids;
+        ids.reserve(entries.size());
+        for (auto const& entry : entries)
         {
-            if (!entries[i].closed && entries[i].onUpdate)
+            if (!entry.closed && entry.onUpdate)
             {
-                entries[i].onUpdate();
+                ids.push_back(entry.id);
+            }
+        }
+
+        for (std::uint64_t const id : ids)
+        {
+            if (stopRequested)
+            {
+                break;
+            }
+            auto const it = conf::ranges::find_if(entries, [id](Entry const& entry) { return entry.id == id; });
+            if (it != entries.end() && !it->closed && it->onUpdate)
+            {
+                UpdateCallback callback = it->onUpdate;
+                callback();
             }
         }
     }
     // LCOV_EXCL_STOP
 
     std::vector<Entry> entries;
+    std::uint64_t nextId = 0u;
     bool running = false;
+    bool stopRequested = false;
 };
 
 WindowLoop::WindowLoop() = default;
@@ -195,30 +225,33 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const na
         return false;
     }
 
-    auto const duplicate = std::any_of(
-        mImpl->entries.begin(), mImpl->entries.end(), [nativeHandle](Impl::Entry const& entry) { return !entry.closed && entry.nativeHandle == nativeHandle; });
+    auto* const display = static_cast<::Display*>(nativeDisplay);
+    auto const duplicate = conf::ranges::any_of(mImpl->entries,
+                                                [nativeHandle, display](Impl::Entry const& entry)
+                                                { return !entry.closed && entry.display == display && entry.nativeHandle == nativeHandle; });
     if (duplicate)
     {
         return false;
     }
 
-    auto* const display = static_cast<::Display*>(nativeDisplay);
     auto const window = static_cast<::Window>(nativeHandle);
     ::Atom const wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
 
-    mImpl->entries.push_back(Impl::Entry{nativeHandle, display, window, wmDeleteWindow, std::move(onResize), std::move(onUpdate), false});
+    mImpl->entries.push_back(Impl::Entry{++mImpl->nextId, nativeHandle, display, window, wmDeleteWindow, std::move(onResize), std::move(onUpdate), false});
     return true;
 }
 
-auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle) noexcept -> bool
+auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const nativeDisplay) noexcept -> bool
 {
     if (nativeHandle == 0u)
     {
         return false;
     }
 
-    auto const it =
-        std::find_if(mImpl->entries.begin(), mImpl->entries.end(), [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+    auto* const display = static_cast<::Display*>(nativeDisplay);
+    auto const it = conf::ranges::find_if(mImpl->entries,
+                                          [nativeHandle, display](Impl::Entry const& entry)
+                                          { return entry.nativeHandle == nativeHandle && (display == nullptr || entry.display == display); });
     if (it == mImpl->entries.end())
     {
         return false;
@@ -234,7 +267,7 @@ void WindowLoop::clear() noexcept
 
 auto WindowLoop::windowCount() const noexcept -> std::size_t
 {
-    return static_cast<std::size_t>(std::count_if(mImpl->entries.begin(), mImpl->entries.end(), [](Impl::Entry const& entry) { return !entry.closed; }));
+    return static_cast<std::size_t>(conf::ranges::count_if(mImpl->entries, [](Impl::Entry const& entry) { return !entry.closed; }));
 }
 
 // LCOV_EXCL_START
@@ -245,23 +278,17 @@ auto WindowLoop::pollEvents() -> bool
         return false;
     }
 
-    bool const wasRunning = mImpl->running;
-    mImpl->running = true;
+    mImpl->stopRequested = false;
 
     mImpl->pumpAllDisplays();
     mImpl->pruneClosed();
-    if (mImpl->running && !mImpl->entries.empty())
+    if (!mImpl->stopRequested && !mImpl->entries.empty())
     {
         mImpl->invokeUpdates();
         mImpl->pruneClosed();
     }
 
-    bool const keepGoing = mImpl->running && !mImpl->entries.empty();
-    if (!wasRunning)
-    {
-        mImpl->running = false;
-    }
-    return keepGoing;
+    return !mImpl->stopRequested && !mImpl->entries.empty();
 }
 
 void WindowLoop::run()
@@ -271,12 +298,15 @@ void WindowLoop::run()
         return;
     }
 
+    mImpl->stopRequested = false;
     mImpl->running = true;
-    while (mImpl->running && !mImpl->entries.empty())
+    RunningGuard const runningGuard{mImpl->running};
+
+    while (!mImpl->stopRequested && !mImpl->entries.empty())
     {
         mImpl->pumpAllDisplays();
         mImpl->pruneClosed();
-        if (!mImpl->running || mImpl->entries.empty())
+        if (mImpl->stopRequested || mImpl->entries.empty())
         {
             break;
         }
@@ -291,13 +321,12 @@ void WindowLoop::run()
             mImpl->waitForAnyDisplayEvent();
         }
     }
-    mImpl->running = false;
 }
 // LCOV_EXCL_STOP
 
 void WindowLoop::stop() noexcept
 {
-    mImpl->running = false;
+    mImpl->stopRequested = true;
 }
 
 auto WindowLoop::isRunning() const noexcept -> bool

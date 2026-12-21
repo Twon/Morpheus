@@ -64,7 +64,12 @@ public:
     template <concepts::RenderWindow Window>
     auto removeWindow(Window const& window) noexcept -> bool
     {
-        return removeWindowImpl(toNativeHandle(window.getHandle()));
+        void* nativeDisplay = nullptr;
+        if constexpr (requires { window.getDisplay(); })
+        {
+            nativeDisplay = static_cast<void*>(window.getDisplay());
+        }
+        return removeWindowImpl(toNativeHandle(window.getHandle()), nativeDisplay);
     }
 
     /// Removes all registered windows from the loop.
@@ -108,7 +113,7 @@ private:
     }
 
     auto addWindowImpl(std::uintptr_t nativeHandle, void* nativeDisplay, ResizeCallback onResize, UpdateCallback onUpdate) -> bool;
-    auto removeWindowImpl(std::uintptr_t nativeHandle) noexcept -> bool;
+    auto removeWindowImpl(std::uintptr_t nativeHandle, void* nativeDisplay) noexcept -> bool;
 
     conf::vt::indirect<Impl> mImpl;
 };
