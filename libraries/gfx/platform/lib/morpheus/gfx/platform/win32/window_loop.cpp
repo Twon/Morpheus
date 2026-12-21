@@ -31,6 +31,33 @@ struct WindowLoop::Impl
         UpdateCallback onUpdate;
     };
 
+    Impl() = default;
+    ~Impl() = default;
+
+    Impl(Impl const&) = delete;
+    auto operator=(Impl const&) -> Impl& = delete;
+
+    Impl(Impl&& rhs) noexcept
+        : entries(std::move(rhs.entries))
+        , nextId(rhs.nextId)
+        , running(rhs.running)
+        , stopRequested(rhs.stopRequested.load(std::memory_order_acquire))
+        , runThreadId(rhs.runThreadId.load(std::memory_order_acquire))
+    {}
+
+    auto operator=(Impl&& rhs) noexcept -> Impl&
+    {
+        if (this != &rhs)
+        {
+            entries = std::move(rhs.entries);
+            nextId = rhs.nextId;
+            running = rhs.running;
+            stopRequested.store(rhs.stopRequested.load(std::memory_order_acquire), std::memory_order_release);
+            runThreadId.store(rhs.runThreadId.load(std::memory_order_acquire), std::memory_order_release);
+        }
+        return *this;
+    }
+
     void pruneClosed() noexcept
     {
         std::erase_if(entries, [](Entry const& entry) { return ::IsWindow(entry.hwnd) == FALSE; });
