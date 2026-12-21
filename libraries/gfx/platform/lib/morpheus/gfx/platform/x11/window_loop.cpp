@@ -44,8 +44,8 @@ struct WindowLoop::Impl
         ::Display* display = nullptr;
         ::Window window{};
         ::Atom wmDeleteWindow = None;
-        ResizeCallback onResize;
-        UpdateCallback onUpdate;
+        std::shared_ptr<ResizeCallback> onResize;
+        std::shared_ptr<UpdateCallback> onUpdate;
         bool closed = false;
     };
 
@@ -85,7 +85,7 @@ struct WindowLoop::Impl
         while (XCheckIfEvent(display, &event, &isEventForTrackedWindow, argPtr) != 0)
         {
             ::Window const target = eventWindowHandle(event);
-            ResizeCallback resizeCallback;
+            std::shared_ptr<ResizeCallback> resizeCallback;
             for (auto& entry : entries)
             {
                 if (entry.closed || entry.display != display || entry.window != target)
@@ -110,7 +110,7 @@ struct WindowLoop::Impl
             }
             if (resizeCallback)
             {
-                resizeCallback();
+                (*resizeCallback)();
             }
         }
     }
@@ -190,8 +190,8 @@ struct WindowLoop::Impl
             auto const it = conf::ranges::find_if(entries, [id](Entry const& entry) { return entry.id == id; });
             if (it != entries.end() && !it->closed && it->onUpdate)
             {
-                UpdateCallback callback = it->onUpdate;
-                callback();
+                auto callback = it->onUpdate;
+                (*callback)();
             }
         }
     }
@@ -229,7 +229,14 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const na
     auto const window = static_cast<::Window>(nativeHandle);
     ::Atom const wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
 
-    mImpl->entries.push_back(Impl::Entry{++mImpl->nextId, nativeHandle, display, window, wmDeleteWindow, std::move(onResize), std::move(onUpdate), false});
+    mImpl->entries.push_back(Impl::Entry{++mImpl->nextId,
+                                         nativeHandle,
+                                         display,
+                                         window,
+                                         wmDeleteWindow,
+                                         onResize ? std::make_shared<ResizeCallback>(std::move(onResize)) : nullptr,
+                                         onUpdate ? std::make_shared<UpdateCallback>(std::move(onUpdate)) : nullptr,
+                                         false});
     return true;
 }
 

@@ -27,8 +27,8 @@ struct WindowLoop::Impl
         std::uint64_t id = 0u;
         std::uintptr_t nativeHandle = 0u;
         HWND hwnd = nullptr;
-        ResizeCallback onResize;
-        UpdateCallback onUpdate;
+        std::shared_ptr<ResizeCallback> onResize;
+        std::shared_ptr<UpdateCallback> onUpdate;
     };
 
     Impl() = default;
@@ -89,8 +89,8 @@ struct WindowLoop::Impl
             auto const it = conf::ranges::find_if(entries, [id](Entry const& entry) { return entry.id == id; });
             if (it != entries.end() && ::IsWindow(it->hwnd) != FALSE && it->onUpdate)
             {
-                UpdateCallback callback = it->onUpdate;
-                callback();
+                auto callback = it->onUpdate;
+                (*callback)();
             }
         }
     }
@@ -129,7 +129,11 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
         return false;
     }
 
-    mImpl->entries.push_back(Impl::Entry{++mImpl->nextId, nativeHandle, hwnd, std::move(onResize), std::move(onUpdate)});
+    mImpl->entries.push_back(Impl::Entry{++mImpl->nextId,
+                                         nativeHandle,
+                                         hwnd,
+                                         onResize ? std::make_shared<ResizeCallback>(std::move(onResize)) : nullptr,
+                                         onUpdate ? std::make_shared<UpdateCallback>(std::move(onUpdate)) : nullptr});
     return true;
 }
 

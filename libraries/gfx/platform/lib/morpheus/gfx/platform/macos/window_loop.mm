@@ -6,6 +6,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -44,16 +45,40 @@ struct WindowLoop::Impl {
         std::uint64_t entryId = 0u;
         std::uintptr_t nativeHandle = 0u;
         NSWindow* hostWindow = nil;
-        ResizeCallback onResize;
-        UpdateCallback onUpdate;
+        std::shared_ptr<ResizeCallback> onResize;
+        std::shared_ptr<UpdateCallback> onUpdate;
         id closeObserver = nil;
         id resizeObserver = nil;
         bool closed = false;
     };
 
+    Impl() = default;
     ~Impl()
     {
         clearEntries();
+    }
+
+    Impl(Impl const&) = delete;
+    auto operator=(Impl const&) -> Impl& = delete;
+
+    Impl(Impl&& rhs) noexcept
+        : entries(std::move(rhs.entries))
+        , nextId(rhs.nextId)
+        , running(rhs.running.load(std::memory_order_acquire))
+        , stopRequested(rhs.stopRequested.load(std::memory_order_acquire))
+    {}
+
+    auto operator=(Impl&& rhs) noexcept -> Impl&
+    {
+        if (this != &rhs)
+        {
+            clearEntries();
+            entries = std::move(rhs.entries);
+            nextId = rhs.nextId;
+            running.store(rhs.running.load(std::memory_order_acquire), std::memory_order_release);
+            stopRequested.store(rhs.stopRequested.load(std::memory_order_acquire), std::memory_order_release);
+        }
+        return *this;
     }
 
     void removeObservers(Entry& entry) noexcept
@@ -117,23 +142,23 @@ struct WindowLoop::Impl {
 
         for (std::uint64_t const targetId : ids)
         {
-            if (stopRequested)
+            if (stopRequested.load(std::memory_order_acquire))
             {
                 break;
             }
             auto const it = conf::ranges::find_if(entries, [targetId](Entry const& entry) { return entry.entryId == targetId; });
             if (it != entries.end() && !it->closed && it->onUpdate)
             {
-                UpdateCallback callback = it->onUpdate;
-                callback();
+                auto callback = it->onUpdate;
+                (*callback)();
             }
         }
     }
 
     std::vector<Entry> entries;
     std::uint64_t nextId = 0u;
-    bool running = false;
-    bool stopRequested = false;
+    std::atomic<bool> running{false};
+    std::atomic<bool> stopRequested{false};
 };
 
 WindowLoop::WindowLoop() = default;
@@ -172,8 +197,8 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
         entry.entryId = ++mImpl->nextId;
         entry.nativeHandle = nativeHandle;
         entry.hostWindow = hostWindow;
-        entry.onResize = std::move(onResize);
-        entry.onUpdate = std::move(onUpdate);
+        entry.onResize = onResize ? std::make_shared<ResizeCallback>(std::move(onResize)) : nullptr;
+        entry.onUpdate = onUpdate ? std::make_shared<UpdateCallback>(std::move(onUpdate)) : nullptr;
 
         Impl* const impl = std::addressof(*mImpl);
         NSNotificationCenter* const center = [NSNotificationCenter defaultCenter];
@@ -196,7 +221,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
                                                    object:hostWindow
                                                     queue:nil
                                                usingBlock:^(NSNotification* /*note*/) {
-                                                   ResizeCallback resizeCallback;
+                                                   std::shared_ptr<ResizeCallback> resizeCallback;
                                                    for (auto& candidate : impl->entries)
                                                    {
                                                        if (candidate.nativeHandle == nativeHandle && !candidate.closed && candidate.onResize)
@@ -207,7 +232,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
                                                    }
                                                    if (resizeCallback)
                                                    {
-                                                       resizeCallback();
+                                                       (*resizeCallback)();
                                                    }
                                                }];
 
@@ -254,7 +279,7 @@ auto WindowLoop::pollEvents() -> bool
         return false;
     }
 
-    mImpl->stopRequested = false;
+    mImpl->stopRequested.store(false, std::memory_order_release);
 
     @autoreleasepool
     {
@@ -272,7 +297,7 @@ auto WindowLoop::pollEvents() -> bool
         [NSApp updateWindows];
 
         mImpl->pruneClosed();
-        if (mImpl->entries.empty() || mImpl->stopRequested)
+        if (mImpl->entries.empty() || mImpl->stopRequested.load(std::memory_order_acquire))
         {
             return false;
         }
@@ -281,7 +306,7 @@ auto WindowLoop::pollEvents() -> bool
         mImpl->pruneClosed();
     }
 
-    return !mImpl->stopRequested && !mImpl->entries.empty();
+    return !mImpl->stopRequested.load(std::memory_order_acquire) && !mImpl->entries.empty();
 }
 
 void WindowLoop::run()
@@ -314,11 +339,11 @@ void WindowLoop::run()
             [NSApp finishLaunching];
         }
 
-        mImpl->stopRequested = false;
-        mImpl->running = true;
-        auto const runningGuard = boost::scope::make_scope_exit([this]() noexcept { mImpl->running = false; });
+        mImpl->stopRequested.store(false, std::memory_order_release);
+        mImpl->running.store(true, std::memory_order_release);
+        auto const runningGuard = boost::scope::make_scope_exit([this]() noexcept { mImpl->running.store(false, std::memory_order_release); });
 
-        while (!mImpl->stopRequested && !mImpl->entries.empty())
+        while (!mImpl->stopRequested.load(std::memory_order_acquire) && !mImpl->entries.empty())
         {
             @autoreleasepool
             {
@@ -337,7 +362,7 @@ void WindowLoop::run()
                 [NSApp updateWindows];
 
                 mImpl->pruneClosed();
-                if (mImpl->stopRequested || mImpl->entries.empty())
+                if (mImpl->stopRequested.load(std::memory_order_acquire) || mImpl->entries.empty())
                 {
                     break;
                 }
@@ -358,8 +383,8 @@ void WindowLoop::run()
 
 void WindowLoop::stop() noexcept
 {
-    mImpl->stopRequested = true;
-    if (mImpl->running)
+    mImpl->stopRequested.store(true, std::memory_order_release);
+    if (mImpl->running.load(std::memory_order_acquire))
     {
         @autoreleasepool
         {
@@ -382,7 +407,7 @@ void WindowLoop::stop() noexcept
 
 auto WindowLoop::isRunning() const noexcept -> bool
 {
-    return mImpl->running;
+    return mImpl->running.load(std::memory_order_acquire);
 }
 
 } // namespace morpheus::gfx

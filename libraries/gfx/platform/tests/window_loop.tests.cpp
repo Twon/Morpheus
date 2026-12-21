@@ -128,6 +128,24 @@ TEST_CASE("WindowLoop manages multiple windows and per-window update callbacks",
     REQUIRE(runLoop.empty());
     REQUIRE(runLoop.windowCount() == 0u);
 
+    // Mutable by-value state in a callback must persist across loop iterations
+    {
+        WindowLoop statefulLoop;
+        int observedTicks = 0;
+        REQUIRE(statefulLoop.addWindow(winA,
+                                       [&statefulLoop, &observedTicks, ticks = 0]() mutable
+                                       {
+                                           ++ticks;
+                                           observedTicks = ticks;
+                                           if (ticks >= 3)
+                                           {
+                                               statefulLoop.stop();
+                                           }
+                                       }));
+        statefulLoop.run();
+        REQUIRE(observedTicks == 3);
+    }
+
     // Moved-from windows have null native handles and are rejected cleanly
     os::RenderWindow movedFrom(std::move(winA));
     REQUIRE_FALSE(runLoop.addWindow(winA));
