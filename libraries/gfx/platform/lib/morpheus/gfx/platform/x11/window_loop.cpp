@@ -126,7 +126,6 @@ struct WindowLoop::Impl
         }
     }
 
-    // void waitForAnyDisplayEvent() already inside LCOV_EXCL_START..STOP above; remove nested markers.
     void waitForAnyDisplayEvent()
     {
         std::vector<::pollfd> fds;
