@@ -16,6 +16,26 @@ namespace morpheus::gfx
 /// \class WindowLoop
 ///     Cross-platform event loop managing OS message pumping, resize notifications,
 ///     and per-frame update callbacks across one or more RenderWindow instances.
+/// \par Re-entrancy
+///     Update and resize callbacks may re-entrantly mutate the loop on the same thread
+///     (for example via removeWindow(), addWindow(), clear(), or stop()) without
+///     invalidating the active callback or skipping subsequent windows in the same pass.
+///     Callbacks are held with shared ownership during dispatch so that self-removal
+///     preserves both callable lifetime and mutable by-value state across iterations:
+///     \code
+///     morpheus::gfx::WindowLoop loop;
+///     loop.addWindow(window, [&loop, &window, frames = 0]() mutable {
+///         if (++frames >= 3)
+///         {
+///             loop.removeWindow(window); // Safe: callback remains valid until return.
+///         }
+///     });
+///     loop.run();
+///     \endcode
+/// \par Threading
+///     addWindow(), removeWindow(), clear(), windowCount(), pollEvents(), and run() must
+///     be called from the event-loop thread (the main thread on macOS). Only stop() and
+///     isRunning() may be called concurrently from another thread.
 class WindowLoop
 {
 public:
@@ -80,6 +100,8 @@ public:
     void run();
 
     /// Requests the running event loop to exit.
+    /// \note Thread-safe: may be called from a callback or concurrently from another thread
+    ///       (e.g. a timer or worker thread) to wake a blocking run() loop and exit cleanly.
     void stop() noexcept;
 
     /// Queries whether the loop is currently executing run().
