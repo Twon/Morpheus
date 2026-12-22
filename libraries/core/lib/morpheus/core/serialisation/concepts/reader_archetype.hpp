@@ -2,9 +2,10 @@
 
 #include "morpheus/core/serialisation/read_serialiser_decl.hpp"
 
+#include <fn/optional.hpp>
+
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,7 +35,7 @@ struct ReaderArchetype
 
     /// Begin reading a sequence of values.
     /// \return Optionally provide the size of the sequence to be written.
-    consteval std::optional<std::size_t> beginSequence();
+    consteval fn::optional<std::size_t> beginSequence();
 
     /// End reading a sequence of values.
     consteval void endSequence();
@@ -65,7 +66,7 @@ struct ReaderArchetype
 
     /// Read a sequence of values from the serialisation.
     template <typename T, typename Fn>
-    concurrency::Generator<T> readElements(Fn&& readOne, std::optional<std::size_t> size);
+    concurrency::Generator<T> readElements(Fn&& readOne, fn::optional<std::size_t> size);
 };
 
 using ReadSerialiserArchetype = serialisation::ReadSerialiser<ReaderArchetype>;

@@ -168,6 +168,7 @@ class Morpheus(ConanFile):
         self.requires("ctre/3.10.0", transitive_headers=True)
         self.requires("ftxui/7.0.3")
         self.requires("libassert/2.2.1", transitive_headers=True, transitive_libs=True)
+        self.requires("libfn/[>=0.1.0]", transitive_headers=True)
         self.requires("magic_enum/0.9.7", transitive_headers=True)
         self.requires("ms-gsl/4.2.0", transitive_headers=True)
         self.requires("rapidjson/cci.20250205", transitive_headers=True)
@@ -322,6 +323,7 @@ class Morpheus(ConanFile):
             "boost::unit_test_framework",
             "ctre::ctre",
             "libassert::libassert",
+            "libfn::fn",
             "magic_enum::magic_enum",
             "ms-gsl::ms-gsl",
             "rapidjson::rapidjson",

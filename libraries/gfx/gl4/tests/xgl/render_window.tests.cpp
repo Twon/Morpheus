@@ -7,6 +7,7 @@
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
 #include <catch2/catch_all.hpp>
+#include <fn/optional.hpp>
 
 #include <array>
 #include <concepts>
@@ -43,7 +44,7 @@ auto clearCurrentGlxContext() noexcept -> void
 }
 
 [[nodiscard]] auto findAttributeValue(std::span<Context::PixelFormatAttribute const> const attributes, Context::PixelFormatAttribute const key)
-    -> std::optional<Context::PixelFormatAttribute>
+    -> fn::optional<Context::PixelFormatAttribute>
 {
     for (std::size_t i = 0u; i + 1u < attributes.size() && attributes[i] != None; i += 2u)
     {
@@ -362,7 +363,7 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         REQUIRE(configs);
         REQUIRE(numConfigs > 0);
 
-        std::optional<int> nonDefaultFbConfigId;
+        fn::optional<int> nonDefaultFbConfigId;
         ::VisualID nonDefaultVisualId = 0ul;
         for (int index = 0; index < numConfigs; ++index)
         {

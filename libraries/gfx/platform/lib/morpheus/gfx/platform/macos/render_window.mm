@@ -1,6 +1,9 @@
+
 #include <morpheus/gfx/platform/macos/application_delegate.h>
 #include <morpheus/gfx/platform/macos/detail/monitor.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
+
+#include <fn/optional.hpp>
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -36,7 +39,7 @@ namespace
     return static_cast<std::uint32_t>(std::min(std::round(value), maxVal));
 }
 
-[[nodiscard]] auto findTargetScreen(std::optional<Monitor> const& requestedMonitor) -> NSScreen*
+[[nodiscard]] auto findTargetScreen(fn::optional<Monitor> const& requestedMonitor) -> NSScreen*
 {
     NSArray<NSScreen*>* screens = [NSScreen screens];
     if (requestedMonitor.has_value())
@@ -63,7 +66,7 @@ namespace
     return [NSScreen mainScreen];
 }
 
-[[nodiscard]] auto monitorFromScreen(NSScreen* const screen) -> std::optional<Monitor>
+[[nodiscard]] auto monitorFromScreen(NSScreen* const screen) -> fn::optional<Monitor>
 {
     if (screen == nil)
     {
@@ -210,11 +213,11 @@ void syncMetalLayer(NSView* const view, CAMetalLayer* const layer, double const 
 
 } // namespace
 
-auto resolveViewHandle(RenderWindow::WindowHandle const handle) -> conf::exp::expected<RenderWindow::ViewHandle, std::string>
+auto resolveViewHandle(RenderWindow::WindowHandle const handle) -> fn::expected<RenderWindow::ViewHandle, std::string>
 {
     if (handle == nullptr)
     {
-        return conf::exp::unexpected(std::string{"Cocoa window handle is null"});
+        return fn::unexpected(std::string{"Cocoa window handle is null"});
     }
 
     @autoreleasepool
@@ -225,7 +228,7 @@ auto resolveViewHandle(RenderWindow::WindowHandle const handle) -> conf::exp::ex
             NSView* const contentView = [static_cast<NSWindow*>(nsHandle) contentView];
             if (contentView == nil)
             {
-                return conf::exp::unexpected(std::string{"Cocoa window has no content view"});
+                return fn::unexpected(std::string{"Cocoa window has no content view"});
             }
             return static_cast<RenderWindow::ViewHandle>(contentView);
         }
@@ -233,11 +236,11 @@ auto resolveViewHandle(RenderWindow::WindowHandle const handle) -> conf::exp::ex
         {
             return static_cast<RenderWindow::ViewHandle>(nsHandle);
         }
-        return conf::exp::unexpected(std::string{"Cocoa window handle must be an NSWindow or NSView"});
+        return fn::unexpected(std::string{"Cocoa window handle must be an NSWindow or NSView"});
     }
 }
 
-RenderWindow::RenderWindow(Config const& config, WindowHandle const handle, bool const ownsHandle, std::optional<Monitor> monitor,
+RenderWindow::RenderWindow(Config const& config, WindowHandle const handle, bool const ownsHandle, fn::optional<Monitor> monitor,
                            std::uint16_t const refreshRate) noexcept
     : gfx::RenderWindow(config)
     , mHandle(handle)
@@ -257,7 +260,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         if ([NSThread currentThread] != [NSThread mainThread])
         {
             // See https://lists.apple.com/archives/cocoa-dev/2011/Feb/msg00460.html
-            return conf::exp::unexpected(std::string{"Cannot create a window from a worker thread. (OS X limitation)"});
+            return fn::unexpected(std::string{"Cannot create a window from a worker thread. (OS X limitation)"});
         }
 
         [NSApplication sharedApplication];
@@ -265,7 +268,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         NSScreen* const targetScreen = findTargetScreen(config.monitor);
         if (config.monitor.has_value() && targetScreen == nil)
         {
-            return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found");
+            return fn::unexpected("Requested monitor '" + config.monitor->name() + "' was not found");
         }
 
         auto resolvedMonitor = monitorFromScreen(targetScreen);
@@ -285,7 +288,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         NSWindow* const nsWindow = [[NSWindow alloc] initWithContentRect:frame styleMask:styleMask backing:NSBackingStoreBuffered defer:NO screen:targetScreen];
         if (nsWindow == nil)
         {
-            return conf::exp::unexpected(std::string{"Failed to allocate Cocoa NSWindow"});
+            return fn::unexpected(std::string{"Failed to allocate Cocoa NSWindow"});
         }
 
         [nsWindow setReleasedWhenClosed:NO];
@@ -319,7 +322,7 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
     auto viewResult = resolveViewHandle(window);
     if (!viewResult)
     {
-        return conf::exp::unexpected("Failed to wrap Cocoa window handle: " + std::move(viewResult).error());
+        return fn::unexpected("Failed to wrap Cocoa window handle: " + std::move(viewResult).error());
     }
 
     @autoreleasepool
@@ -581,12 +584,12 @@ auto RenderWindow::getViewHandle() const noexcept -> ViewHandle
     }
 }
 
-auto RenderWindow::ensureMetalLayer() -> conf::exp::expected<MetalLayerHandle, std::string>
+auto RenderWindow::ensureMetalLayer() -> fn::expected<MetalLayerHandle, std::string>
 {
     auto viewResult = resolveViewHandle(mHandle);
     if (!viewResult)
     {
-        return conf::exp::unexpected("Failed to configure CAMetalLayer: " + std::move(viewResult).error());
+        return fn::unexpected("Failed to configure CAMetalLayer: " + std::move(viewResult).error());
     }
 
     @autoreleasepool
@@ -603,7 +606,7 @@ auto RenderWindow::ensureMetalLayer() -> conf::exp::expected<MetalLayerHandle, s
             metalLayer = [CAMetalLayer layer];
             if (metalLayer == nil)
             {
-                return conf::exp::unexpected(std::string{"Failed to allocate QuartzCore CAMetalLayer"});
+                return fn::unexpected(std::string{"Failed to allocate QuartzCore CAMetalLayer"});
             }
             [view setLayer:metalLayer];
         }

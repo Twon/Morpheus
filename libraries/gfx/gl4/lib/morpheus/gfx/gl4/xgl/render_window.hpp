@@ -1,11 +1,12 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/gl4/xgl/context.hpp>
 #include <morpheus/gfx/platform/x11/render_window.hpp>
 
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
+
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 
@@ -23,7 +24,7 @@ public:
     using DisplayHandle = gfx::x11::Display*;
     using WindowHandle = gfx::x11::RenderWindow::WindowHandle;
     using Config = gfx::x11::RenderWindow::Config;
-    using Expected = conf::exp::expected<RenderWindow, std::string>;
+    using Expected = fn::expected<RenderWindow, std::string>;
 
     explicit RenderWindow(RenderWindow const&) = delete;
     auto operator=(RenderWindow const&) -> RenderWindow& = delete;
@@ -144,7 +145,7 @@ public:
     [[nodiscard]] auto fullScreen() const noexcept -> bool { return mWindow.fullScreen(); }
 
     /// \copydoc gfx::RenderWindow::monitor()
-    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return mWindow.monitor(); }
+    [[nodiscard]] auto monitor() const noexcept -> fn::optional<Monitor> const& { return mWindow.monitor(); }
 
     /// Queries whether the window is currently visible.
     [[nodiscard]] auto visible() const noexcept -> bool { return mWindow.visible(); }
@@ -174,10 +175,10 @@ public:
     auto swapBuffers() -> void;
 
     /// Enables or disables vertical synchronisation (swap interval 1 vs 0) on the OpenGL context.
-    [[nodiscard]] auto setVSync(bool enabled) -> conf::exp::expected<void, std::string>;
+    [[nodiscard]] auto setVSync(bool enabled) -> fn::expected<void, std::string>;
 
     /// Queries whether vertical synchronisation is currently enabled on the OpenGL context.
-    [[nodiscard]] auto vsync() const -> conf::exp::expected<bool, std::string>;
+    [[nodiscard]] auto vsync() const -> fn::expected<bool, std::string>;
 
     /// Makes this window's OpenGL context current on the calling thread, returning the previously current context.
     [[nodiscard]] auto makeCurrent() -> Context::Expected { return mContext.enable(); }

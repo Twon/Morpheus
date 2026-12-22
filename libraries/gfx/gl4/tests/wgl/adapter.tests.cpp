@@ -2,9 +2,8 @@
 #include <morpheus/gfx/platform/concepts/adapter.hpp>
 #include <morpheus/gfx/platform/win32/error.hpp>
 
-#include <morpheus/core/conformance/expected.hpp>
-
 #include <catch2/catch_all.hpp>
+#include <fn/expected.hpp>
 
 #include <algorithm>
 #include <vector>
@@ -47,7 +46,7 @@ using PathInfoArray = std::vector<DISPLAYCONFIG_PATH_INFO>;
 using ModeInfoArray = std::vector<DISPLAYCONFIG_MODE_INFO>;
 using DisplayConfig = std::pair<PathInfoArray, ModeInfoArray>;
 
-conf::exp::expected<DisplayConfig, HRESULT> getCurrentDisplayConfig()
+fn::expected<DisplayConfig, HRESULT> getCurrentDisplayConfig()
 {
     PathInfoArray pathInfo;
     ModeInfoArray modeInfo;
@@ -70,7 +69,7 @@ conf::exp::expected<DisplayConfig, HRESULT> getCurrentDisplayConfig()
         }
 
         if (rc != ERROR_INSUFFICIENT_BUFFER)
-            return conf::exp::unexpected(rc);
+            return fn::unexpected(rc);
     }
     return DisplayConfig{std::move(pathInfo), std::move(modeInfo)};
 }

@@ -1,6 +1,8 @@
+
 #include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/serialisation/json_reader.hpp"
 
+#include <fn/optional.hpp>
 #include <libassert/assert.hpp>
 
 #include <rapidjson/encodings.h>
@@ -229,7 +231,7 @@ void JsonReader::endValue()
     //    MORPHEUS_VERIFY(event == Event::EndComposite);
 }
 
-std::optional<std::size_t> JsonReader::beginSequence()
+fn::optional<std::size_t> JsonReader::beginSequence()
 {
     auto const [event, next] = getNext();
     ASSERT(event == Event::BeginSequence);

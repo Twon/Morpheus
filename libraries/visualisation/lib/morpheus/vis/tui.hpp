@@ -7,6 +7,8 @@
 #include <morpheus/gfx/platform/video_mode.hpp>
 #include <morpheus/vis/render_system_factory.hpp>
 
+#include <fn/optional.hpp>
+
 #include <concepts>
 #include <cstdint>
 #include <functional>
@@ -147,14 +149,14 @@ public:
 
     /// Build the resulting configuration if the user confirmed launch.
     /// \return The configured VisualisationConfig if confirmed, or std::nullopt otherwise.
-    [[nodiscard]] auto result() const -> std::optional<VisualisationConfig>;
+    [[nodiscard]] auto result() const -> fn::optional<VisualisationConfig>;
 
     /// Run the interactive terminal UI to configure window and visualisation options.
     /// \param[in] initial
     ///     The initial configuration options.
-    /// \return std::optional containing the configured VisualisationConfig if confirmed,
+    /// \return fn::optional containing the configured VisualisationConfig if confirmed,
     ///         or std::nullopt if cancelled.
-    static auto run(VisualisationConfig const& initial = {}) -> std::optional<VisualisationConfig>;
+    static auto run(VisualisationConfig const& initial = {}) -> fn::optional<VisualisationConfig>;
 
 private:
     struct Impl;

@@ -46,23 +46,23 @@ struct SelectedVisual
 };
 
 [[nodiscard]] auto chooseWindowVisual(::Display* const display, std::span<Context::PixelFormatAttribute const> const fbAttributes)
-    -> conf::exp::expected<SelectedVisual, std::string>
+    -> fn::expected<SelectedVisual, std::string>
 {
     int major = 0;
     int minor = 0;
     if (glXQueryVersion(display, &major, &minor) == False)
     {
-        return conf::exp::unexpected(std::string{"Failed to query GLX version: GLX extension is unavailable on this X11 display"}); // LCOV_EXCL_LINE
+        return fn::unexpected(std::string{"Failed to query GLX version: GLX extension is unavailable on this X11 display"}); // LCOV_EXCL_LINE
     }
     if (major < kMinGlxMajorVersion || (major == kMinGlxMajorVersion && minor < kMinGlxMinorVersion))
     {
-        return conf::exp::unexpected(conf::fmt::format("GLX 1.3 or higher is required (found {}.{})", major, minor)); // LCOV_EXCL_LINE
+        return fn::unexpected(conf::fmt::format("GLX 1.3 or higher is required (found {}.{})", major, minor)); // LCOV_EXCL_LINE
     }
 
     auto normalised = detail::normaliseFBConfigAttributes(fbAttributes);
     if (!normalised)
     {
-        return conf::exp::unexpected(std::move(normalised).error());
+        return fn::unexpected(std::move(normalised).error());
     }
 
     int const screen = DefaultScreen(display);
@@ -70,7 +70,7 @@ struct SelectedVisual
     gfx::x11::XFreePtr<::GLXFBConfig> const configs(glXChooseFBConfig(display, screen, normalised.value().data(), &numConfigs));
     if (!configs || numConfigs <= 0)
     {
-        return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no matching FBConfig found"});
+        return fn::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no matching FBConfig found"});
     }
 
     for (int index = 0; index < numConfigs; ++index)
@@ -94,7 +94,7 @@ struct SelectedVisual
     }
 
     // LCOV_EXCL_START
-    return conf::exp::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no window-capable FBConfig with an X11 visual found"});
+    return fn::unexpected(std::string{"Failed to choose GLX framebuffer configuration: no window-capable FBConfig with an X11 visual found"});
     // LCOV_EXCL_STOP
 }
 
@@ -129,7 +129,7 @@ auto RenderWindow::attachContext(gfx::x11::RenderWindow&& window,
     }
     if (!contextResult)
     {
-        return conf::exp::unexpected(std::move(contextResult).error());
+        return fn::unexpected(std::move(contextResult).error());
     }
 
     return Expected(RenderWindow(std::move(window), std::move(contextResult).value()));
@@ -164,19 +164,19 @@ auto RenderWindow::create(Config const& config, std::span<Context::PixelFormatAt
     auto displayResult = gfx::x11::makeDisplay();
     if (!displayResult)
     {
-        return conf::exp::unexpected(std::move(displayResult).error()); // LCOV_EXCL_LINE
+        return fn::unexpected(std::move(displayResult).error()); // LCOV_EXCL_LINE
     }
 
     auto visualResult = chooseWindowVisual(displayResult.value().get(), fbAttributes);
     if (!visualResult)
     {
-        return conf::exp::unexpected(std::move(visualResult).error());
+        return fn::unexpected(std::move(visualResult).error());
     }
 
     auto windowResult = gfx::x11::RenderWindow::create(std::move(displayResult).value(), config, visualResult.value().screen, visualResult.value().visualId);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
@@ -188,7 +188,7 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config, Conte
     auto windowResult = gfx::x11::RenderWindow::attach(window, config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr, true);
@@ -201,7 +201,7 @@ auto RenderWindow::attach(WindowHandle const window,
     auto windowResult = gfx::x11::RenderWindow::attach(window);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, nullptr);
@@ -217,7 +217,7 @@ auto RenderWindow::attach(DisplayHandle display,
     auto windowResult = gfx::x11::RenderWindow::attach(display, window, config);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, shareContext, true);
@@ -232,7 +232,7 @@ auto RenderWindow::attach(DisplayHandle display,
     auto windowResult = gfx::x11::RenderWindow::attach(display, window);
     if (!windowResult)
     {
-        return conf::exp::unexpected(std::move(windowResult).error());
+        return fn::unexpected(std::move(windowResult).error());
     }
 
     return attachContext(std::move(windowResult).value(), fbAttributes, contextAttributes, shareContext);
@@ -248,17 +248,17 @@ auto RenderWindow::swapBuffers() -> void
     mContext.swapBuffers();
 }
 
-auto RenderWindow::setVSync(bool const enabled) -> conf::exp::expected<void, std::string>
+auto RenderWindow::setVSync(bool const enabled) -> fn::expected<void, std::string>
 {
     return mContext.setSwapInterval(enabled ? 1 : 0);
 }
 
-auto RenderWindow::vsync() const -> conf::exp::expected<bool, std::string>
+auto RenderWindow::vsync() const -> fn::expected<bool, std::string>
 {
     auto interval = mContext.swapInterval();
     if (!interval)
     {
-        return conf::exp::unexpected(std::move(interval).error());
+        return fn::unexpected(std::move(interval).error());
     }
     return interval.value() != 0; // LCOV_EXCL_LINE
 }

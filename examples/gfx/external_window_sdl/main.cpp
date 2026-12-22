@@ -20,6 +20,7 @@
 #include <morpheus/vis/render_system_factory.hpp>
 
 #include <boost/hana.hpp>
+#include <fn/optional.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -89,13 +90,13 @@ concept SupportsExternalWindow =
 template <typename RS>
 struct OwnedSystemWindow
 {
-    OwnedSystemWindow(std::optional<RS>&& rs, typename RS::Window&& win) noexcept
+    OwnedSystemWindow(fn::optional<RS>&& rs, typename RS::Window&& win) noexcept
         : system(std::move(rs))
         , window(std::move(win))
     {}
 
     // Stored before window so the window/surface is destroyed before the render system.
-    std::optional<RS> system;
+    fn::optional<RS> system;
     typename RS::Window window;
 
     [[nodiscard]] static constexpr auto backendName() noexcept -> std::string_view { return RS::getGraphicsApi(); }
@@ -137,7 +138,7 @@ public:
 
     [[nodiscard]] auto attach(morpheus::gfx::os::RenderWindow::WindowHandle const handle,
                               morpheus::gfx::WindowConfig const& config,
-                              morpheus::vis::API const preferredApi) -> morpheus::conf::exp::expected<void, std::string>
+                              morpheus::vis::API const preferredApi) -> fn::expected<void, std::string>
     {
         detach();
 
@@ -180,7 +181,7 @@ public:
         auto osWindow = morpheus::gfx::os::RenderWindow::attach(handle, config);
         if (!osWindow)
         {
-            return morpheus::conf::exp::unexpected(std::move(osWindow).error());
+            return fn::unexpected(std::move(osWindow).error());
         }
 
         mBackend.emplace<PlatformOsWindow>(std::move(osWindow).value());
@@ -236,7 +237,7 @@ private:
             RS system{};
             if (auto window = system.attachWindow(handle, config); window)
             {
-                mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system)), std::move(window).value());
+                mBackend.template emplace<OwnedSystemWindow<RS>>(fn::optional<RS>(std::move(system)), std::move(window).value());
                 return true;
             }
         }
@@ -249,7 +250,7 @@ private:
             {
                 if (auto window = system->attachWindow(handle, config); window)
                 {
-                    mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system).value()), std::move(window).value());
+                    mBackend.template emplace<OwnedSystemWindow<RS>>(fn::optional<RS>(std::move(system).value()), std::move(window).value());
                     return true;
                 }
             }
@@ -266,7 +267,7 @@ private:
                 {
                     if (auto window = system->attachWindow(handle, config); window)
                     {
-                        mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>(std::move(system).value()), std::move(window).value());
+                        mBackend.template emplace<OwnedSystemWindow<RS>>(fn::optional<RS>(std::move(system).value()), std::move(window).value());
                         return true;
                     }
                 }
@@ -276,7 +277,7 @@ private:
         {
             if (auto window = RS::Window::attach(handle, config); window)
             {
-                mBackend.template emplace<OwnedSystemWindow<RS>>(std::optional<RS>{}, std::move(window).value());
+                mBackend.template emplace<OwnedSystemWindow<RS>>(fn::optional<RS>{}, std::move(window).value());
                 return true;
             }
         }

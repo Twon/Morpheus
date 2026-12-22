@@ -1,9 +1,12 @@
+
 #include "morpheus/gfx/platform/vendor.hpp"
+
+#include <fn/optional.hpp>
 
 namespace morpheus::gfx
 {
 
-std::optional<Vendor> vendorFromPciId(std::uint32_t const pciId)
+fn::optional<Vendor> vendorFromPciId(std::uint32_t const pciId)
 {
     if (constexpr std::uint32_t AmdAti = 0x1002; AmdAti == pciId)
     {
@@ -21,7 +24,7 @@ std::optional<Vendor> vendorFromPciId(std::uint32_t const pciId)
     {
         return Vendor::NVidia;
     }
-    return std::optional<Vendor>{};
+    return fn::optional<Vendor>{};
 }
 
 } // namespace morpheus::gfx

@@ -14,13 +14,13 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <fn/optional.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <array>
 #include <deque>
 #include <list>
-#include <optional>
 #include <set>
 #include <string_view>
 #include <unordered_set>
@@ -49,7 +49,7 @@ TEMPLATE_TEST_CASE("Verify serialisation of sequence containers std::ranges",
         {
             InSequence const seq;
             MockedWriteSerialiser serialiser;
-            EXPECT_CALL(serialiser.writer(), beginSequence(std::optional(conf::ranges::size(container)))).Times(1);
+            EXPECT_CALL(serialiser.writer(), beginSequence(fn::optional(conf::ranges::size(container)))).Times(1);
             conf::ranges::for_each(container,
                                    [&serialiser](auto const& element) { EXPECT_CALL(serialiser.writer(), write(Matcher<int>(Eq(element)))).Times(1); });
             EXPECT_CALL(serialiser.writer(), endSequence()).Times(1);
@@ -73,7 +73,7 @@ TEST_CASE("Verify deserialisation of sequence containers std::ranges", "[morpheu
             InSequence const seq;
             MockedReadSerialiser<> serialiser;
 
-            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(expectedValues.size())));
+            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(fn::optional<std::size_t>(expectedValues.size())));
             for (auto const& value : expectedValues)
             {
                 EXPECT_CALL(serialiser.reader(), read(Matcher<int>(_))).WillOnce(Return(value));
@@ -101,7 +101,7 @@ TEST_CASE("Verify optimized block-read deserialisation of byte sequence containe
             InSequence const seq;
             MockedReadSerialiser<false> serialiser;
 
-            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(expectedValues.size())));
+            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(fn::optional<std::size_t>(expectedValues.size())));
             EXPECT_CALL(serialiser.reader(), read(Matcher<std::byte>(_))).WillOnce(Return(expectedValues[0]));
             EXPECT_CALL(serialiser.reader(), read(Matcher<std::byte>(_))).WillOnce(Return(expectedValues[1]));
             EXPECT_CALL(serialiser.reader(), read(Matcher<std::byte>(_))).WillOnce(Return(expectedValues[2]));

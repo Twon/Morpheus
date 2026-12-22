@@ -31,13 +31,13 @@ namespace
 
 /// Creates a DXGI 1.4 factory used for adapter enumeration, WARP fallback, and swap chain creation.
 /// \return An expected containing the newly created IDXGIFactory4, or a formatted error message on failure.
-[[nodiscard]] auto createDXGIFactory() -> conf::exp::expected<DXGIFactory4, std::string>
+[[nodiscard]] auto createDXGIFactory() -> fn::expected<DXGIFactory4, std::string>
 {
     DXGIFactory4 factory;
     HRESULT const hr = CreateDXGIFactory2(0u, __uuidof(IDXGIFactory4), conf::ptr::out_ptr(factory));
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to create DXGI factory", hr));
+        return fn::unexpected(formatHResultError("Failed to create DXGI factory", hr));
     }
     return factory;
 }
@@ -46,7 +46,7 @@ namespace
 /// \param[in] adapter
 ///     Target DXGI adapter, or nullptr to select the system default adapter.
 /// \return An expected containing the newly created ID3D12Device, or a formatted error message on failure.
-[[nodiscard]] auto createD3D12Device(IDXGIAdapter* const adapter) -> conf::exp::expected<D3D12Device, std::string>
+[[nodiscard]] auto createD3D12Device(IDXGIAdapter* const adapter) -> fn::expected<D3D12Device, std::string>
 {
     D3D12Device device;
     HRESULT hr = D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_12_0, __uuidof(ID3D12Device), conf::ptr::out_ptr(device));
@@ -56,7 +56,7 @@ namespace
     }
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to create D3D12 device", hr));
+        return fn::unexpected(formatHResultError("Failed to create D3D12 device", hr));
     }
     return device;
 }
@@ -65,7 +65,7 @@ namespace
 /// \param[in] device
 ///     Active DirectX 12 device on which to create the command queue.
 /// \return An expected containing the newly created ID3D12CommandQueue, or a formatted error message on failure.
-[[nodiscard]] auto createDirectCommandQueue(ID3D12Device* const device) -> conf::exp::expected<D3D12CommandQueue, std::string>
+[[nodiscard]] auto createDirectCommandQueue(ID3D12Device* const device) -> fn::expected<D3D12CommandQueue, std::string>
 {
     D3D12_COMMAND_QUEUE_DESC const queueDesc{
         .Type = D3D12_COMMAND_LIST_TYPE_DIRECT,
@@ -78,7 +78,7 @@ namespace
     HRESULT const hr = device->CreateCommandQueue(&queueDesc, __uuidof(ID3D12CommandQueue), conf::ptr::out_ptr(commandQueue));
     if (FAILED(hr))
     {
-        return conf::exp::unexpected(formatHResultError("Failed to create D3D12 direct command queue", hr));
+        return fn::unexpected(formatHResultError("Failed to create D3D12 direct command queue", hr));
     }
     return commandQueue;
 }
@@ -107,12 +107,12 @@ auto RenderSystem::operator=(RenderSystem&& rhs) noexcept -> RenderSystem&
     return *this;
 }
 
-auto RenderSystem::create() -> conf::exp::expected<RenderSystem, std::string>
+auto RenderSystem::create() -> fn::expected<RenderSystem, std::string>
 {
     auto factoryResult = createDXGIFactory();
     if (!factoryResult)
     {
-        return conf::exp::unexpected(std::move(factoryResult).error());
+        return fn::unexpected(std::move(factoryResult).error());
     }
 
     auto deviceResult = createD3D12Device(nullptr);
@@ -122,47 +122,47 @@ auto RenderSystem::create() -> conf::exp::expected<RenderSystem, std::string>
         HRESULT const warpHr = factoryResult.value()->EnumWarpAdapter(__uuidof(IDXGIAdapter1), conf::ptr::out_ptr(warpAdapter));
         if (FAILED(warpHr))
         {
-            return conf::exp::unexpected(std::move(deviceResult).error());
+            return fn::unexpected(std::move(deviceResult).error());
         }
         deviceResult = createD3D12Device(warpAdapter.get());
         if (!deviceResult)
         {
-            return conf::exp::unexpected(std::move(deviceResult).error());
+            return fn::unexpected(std::move(deviceResult).error());
         }
     }
 
     auto queueResult = createDirectCommandQueue(deviceResult.value().get());
     if (!queueResult)
     {
-        return conf::exp::unexpected(std::move(queueResult).error());
+        return fn::unexpected(std::move(queueResult).error());
     }
 
     return RenderSystem(std::move(factoryResult).value(), std::move(deviceResult).value(), std::move(queueResult).value());
 }
 
-auto RenderSystem::create(Adapter const& adapter) -> conf::exp::expected<RenderSystem, std::string>
+auto RenderSystem::create(Adapter const& adapter) -> fn::expected<RenderSystem, std::string>
 {
     if (!adapter.dxgiAdapter())
     {
-        return conf::exp::unexpected(std::string{"Cannot create D3D12 RenderSystem: adapter is empty."});
+        return fn::unexpected(std::string{"Cannot create D3D12 RenderSystem: adapter is empty."});
     }
 
     auto factoryResult = createDXGIFactory();
     if (!factoryResult)
     {
-        return conf::exp::unexpected(std::move(factoryResult).error());
+        return fn::unexpected(std::move(factoryResult).error());
     }
 
     auto deviceResult = createD3D12Device(adapter.dxgiAdapter().get());
     if (!deviceResult)
     {
-        return conf::exp::unexpected(std::move(deviceResult).error());
+        return fn::unexpected(std::move(deviceResult).error());
     }
 
     auto queueResult = createDirectCommandQueue(deviceResult.value().get());
     if (!queueResult)
     {
-        return conf::exp::unexpected(std::move(queueResult).error());
+        return fn::unexpected(std::move(queueResult).error());
     }
 
     return RenderSystem(std::move(factoryResult).value(), std::move(deviceResult).value(), std::move(queueResult).value());

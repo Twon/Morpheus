@@ -2,10 +2,11 @@
 
 #include "morpheus/core/concurrency/generator.hpp"
 
+#include <fn/optional.hpp>
+
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -25,7 +26,7 @@ concept Reader = requires(T t) {
     { t.endComposite() } -> std::same_as<void>;
     { t.beginValue(std::string_view{}) } -> std::same_as<void>;
     { t.endValue() } -> std::same_as<void>;
-    { t.beginSequence() } -> std::same_as<std::optional<std::size_t>>;
+    { t.beginSequence() } -> std::same_as<fn::optional<std::size_t>>;
     { t.endSequence() } -> std::same_as<void>;
     { t.beginNullable() } -> std::same_as<bool>;
     { t.endNullable() } -> std::same_as<void>;
@@ -46,7 +47,7 @@ concept Reader = requires(T t) {
     { t.template read<std::vector<std::byte>>() } -> std::same_as<std::vector<std::byte>>;
 
     {
-        t.template readElements<int>([]() { return 0; }, std::optional<std::size_t>{})
+        t.template readElements<int>([]() { return 0; }, fn::optional<std::size_t>{})
     } -> std::same_as<concurrency::Generator<int>>;
 };
 

@@ -3,6 +3,8 @@
 #include <morpheus/gfx/gl4/agl/detail/adapter.hpp>
 #include <morpheus/gfx/gl4/prerequisites.hpp>
 
+#include <fn/optional.hpp>
+
 #include <array>
 #include <optional>
 #include <string>
@@ -114,7 +116,7 @@ auto SystemCglRendererApi::describeRenderer(RendererInfoHandle info,
         ::CGLDescribeRenderer(static_cast<CGLRendererInfoObj>(info), rendererIndex, static_cast<CGLRendererProperty>(property), value));
 }
 
-auto SystemCglRendererApi::queryRendererStrings(std::uint32_t const rendererId) -> std::optional<RendererStrings>
+auto SystemCglRendererApi::queryRendererStrings(std::uint32_t const rendererId) -> fn::optional<RendererStrings>
 {
     auto probeContext = createProbeContext(rendererId);
     if (!probeContext)

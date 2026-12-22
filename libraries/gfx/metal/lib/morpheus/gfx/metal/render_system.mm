@@ -3,7 +3,7 @@
 namespace morpheus::gfx::metal
 {
 
-auto RenderSystem::create() -> conf::exp::expected<RenderSystem, std::string>
+auto RenderSystem::create() -> fn::expected<RenderSystem, std::string>
 {
     return RenderSystem{};
 }

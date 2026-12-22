@@ -1,11 +1,12 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/platform/render_system.hpp>
 #include <morpheus/gfx/vulkan/adapter.hpp>
 #include <morpheus/gfx/vulkan/render_window.hpp>
 #include <morpheus/gfx/vulkan/version.hpp>
 
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
@@ -46,15 +47,15 @@ public:
 
     /// Create a Vulkan render system using the default physical device.
     [[nodiscard]] static auto create(std::string_view appName = "Morpheus", std::string_view engineName = "Morpheus")
-        -> conf::exp::expected<RenderSystem, std::string>;
+        -> fn::expected<RenderSystem, std::string>;
 
     /// Create a Vulkan render system bound to a previously discovered adapter.
     [[nodiscard]] static auto create(Adapter const& adapter, std::string_view appName = "Morpheus", std::string_view engineName = "Morpheus")
-        -> conf::exp::expected<RenderSystem, std::string>;
+        -> fn::expected<RenderSystem, std::string>;
 
     [[nodiscard]] auto adapters() const noexcept -> AdapterList const& { return mAdapters; } // LCOV_EXCL_LINE
 
-    [[nodiscard]] auto selectedAdapter() const noexcept -> std::optional<Adapter> const& { return mSelectedAdapter; } // LCOV_EXCL_LINE
+    [[nodiscard]] auto selectedAdapter() const noexcept -> fn::optional<Adapter> const& { return mSelectedAdapter; } // LCOV_EXCL_LINE
 
     /// Creates a Vulkan render window backed by the platform OS window and an internal Vulkan presentation surface.
     /// \param[in] config
@@ -74,16 +75,16 @@ public:
     [[nodiscard]] auto attachWindow(Window::WindowHandle handle, Window::Config const& config = {}) const -> Window::Expected;
 
 private:
-    RenderSystem(std::string_view appName, std::string_view engineName, std::optional<Adapter> const& requestedAdapter);
+    RenderSystem(std::string_view appName, std::string_view engineName, fn::optional<Adapter> const& requestedAdapter);
 
     vk::raii::Context mContext;                                /// Vulkan context including loader.
     vk::raii::Instance mInstance;                              /// Vulkan instance stores all per instance state.
-    std::optional<vk::raii::PhysicalDevice> mPhysicalDevice;   /// Selected Vulkan physical device, if resolved.
+    fn::optional<vk::raii::PhysicalDevice> mPhysicalDevice;    /// Selected Vulkan physical device, if resolved.
     Version mVulkanVersion;                                    /// The instance version of Vulkan available.
     std::vector<vk::ExtensionProperties> mAvailableExtensions; /// The available Vulkan extension properties.
     std::vector<vk::LayerProperties> mAvailableLayers;         /// The available Vulkan layer properties.
     AdapterList mAdapters;
-    std::optional<Adapter> mSelectedAdapter;
+    fn::optional<Adapter> mSelectedAdapter;
 };
 
 constexpr auto RenderSystem::getGraphicsApi() noexcept -> std::string_view
@@ -106,7 +107,7 @@ namespace detail
 /// \param[in] requested
 ///     Optional adapter requested by the caller; when empty, selects index 0.
 /// \return Index into \p candidates if resolved, or std::nullopt if no candidate matches.
-[[nodiscard]] auto findMatchingAdapterIndex(AdapterList const& candidates, std::optional<Adapter> const& requested) -> std::optional<std::size_t>;
+[[nodiscard]] auto findMatchingAdapterIndex(AdapterList const& candidates, fn::optional<Adapter> const& requested) -> fn::optional<std::size_t>;
 
 } // namespace detail
 

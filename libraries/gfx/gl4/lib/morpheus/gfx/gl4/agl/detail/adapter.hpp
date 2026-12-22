@@ -5,6 +5,8 @@
 #include <morpheus/gfx/gl4/agl/adapter.hpp>
 #include <morpheus/gfx/gl4/prerequisites.hpp>
 
+#include <fn/optional.hpp>
+
 #include <algorithm>
 #include <cctype>
 #include <concepts>
@@ -43,7 +45,7 @@ concept CglRendererApi = requires(T const& api,
     { api.queryRendererInfo(displayMask, rendererInfo, rendererCount) } -> std::same_as<RendererError>;
     { api.destroyRendererInfo(info) } -> std::same_as<RendererError>;
     { api.describeRenderer(info, rendererIndex, property, value) } -> std::same_as<RendererError>;
-    { api.queryRendererStrings(rendererId) } -> std::same_as<std::optional<RendererStrings>>;
+    { api.queryRendererStrings(rendererId) } -> std::same_as<fn::optional<RendererStrings>>;
 };
 
 struct SystemCglRendererApi
@@ -53,7 +55,7 @@ struct SystemCglRendererApi
     static auto destroyRendererInfo(RendererInfoHandle info) noexcept -> RendererError;
     [[nodiscard]] static auto describeRenderer(RendererInfoHandle info, std::int32_t rendererIndex, std::int32_t property, std::int32_t* value) noexcept
         -> RendererError;
-    [[nodiscard]] static auto queryRendererStrings(std::uint32_t rendererId) -> std::optional<RendererStrings>;
+    [[nodiscard]] static auto queryRendererStrings(std::uint32_t rendererId) -> fn::optional<RendererStrings>;
 };
 
 static_assert(CglRendererApi<SystemCglRendererApi>);
@@ -222,7 +224,7 @@ RendererInfoGuard(std::uint32_t, Api const&) -> RendererInfoGuard<Api>;
 
 template <CglRendererApi Api>
 [[nodiscard]] auto describeProperty(Api const& api, RendererInfoHandle info, std::int32_t const index, CGLRendererProperty const prop) noexcept
-    -> std::optional<std::int32_t>
+    -> fn::optional<std::int32_t>
 {
     std::int32_t value = 0;
     if (api.describeRenderer(info, index, static_cast<std::int32_t>(prop), &value) != kRendererErrorSuccess)

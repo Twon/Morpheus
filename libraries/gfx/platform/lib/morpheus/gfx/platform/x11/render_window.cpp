@@ -187,7 +187,7 @@ auto RenderWindow::create(RenderWindow::Config const& config) -> Expected
             auto const targetMonitor = resolveMonitor(config.monitor, monitors);
             if (config.monitor.has_value() && !targetMonitor.has_value())
             {
-                return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+                return fn::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
             }
 
             Config resolvedConfig = config;
@@ -207,14 +207,14 @@ auto RenderWindow::create(DisplayPtr&& display, RenderWindow::Config const& conf
 {
     if (!display)
     {
-        return conf::exp::unexpected(std::string{"Display pointer is null!"});
+        return fn::unexpected(std::string{"Display pointer is null!"});
     }
 
     auto const monitors = gfx::enumerateMonitors();
     auto const targetMonitor = resolveMonitor(config.monitor, monitors);
     if (config.monitor.has_value() && !targetMonitor.has_value())
     {
-        return conf::exp::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
+        return fn::unexpected("Requested monitor '" + config.monitor->name() + "' was not found!");
     }
 
     Config resolvedConfig = config;
@@ -233,7 +233,7 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
 {
     if (window == WindowHandle{})
     {
-        return conf::exp::unexpected(std::string{"Failed to wrap X11 window handle: X11 window handle is invalid"});
+        return fn::unexpected(std::string{"Failed to wrap X11 window handle: X11 window handle is invalid"});
     }
 
     return makeDisplay().and_then(
@@ -244,7 +244,7 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
                 ScopedXErrorHandler errorHandler(display.get());
                 if (XGetWindowAttributes(display.get(), window, &attrs) == 0 || errorHandler.syncAndCheck())
                 {
-                    return conf::exp::unexpected(
+                    return fn::unexpected(
                         conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
                 }
             }
@@ -258,11 +258,11 @@ auto RenderWindow::attach(Display* const display, WindowHandle const window, Con
 {
     if (display == nullptr)
     {
-        return conf::exp::unexpected(std::string{"Failed to wrap X11 window handle: X11 display is null"});
+        return fn::unexpected(std::string{"Failed to wrap X11 window handle: X11 display is null"});
     }
     if (window == WindowHandle{})
     {
-        return conf::exp::unexpected(std::string{"Failed to wrap X11 window handle: X11 window handle is invalid"});
+        return fn::unexpected(std::string{"Failed to wrap X11 window handle: X11 window handle is invalid"});
     }
 
     XWindowAttributes attrs{};
@@ -270,8 +270,7 @@ auto RenderWindow::attach(Display* const display, WindowHandle const window, Con
         ScopedXErrorHandler errorHandler(display);
         if (XGetWindowAttributes(display, window, &attrs) == 0 || errorHandler.syncAndCheck())
         {
-            return conf::exp::unexpected(
-                conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
+            return fn::unexpected(conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
         }
     }
 

@@ -1,3 +1,4 @@
+
 #include <morpheus/core/conformance/format.hpp>
 #include <morpheus/gfx/gl4/agl/context.hpp>
 #include <morpheus/gfx/gl4/agl/verify.hpp>
@@ -6,6 +7,7 @@
 #import <Cocoa/Cocoa.h>
 
 #include <boost/dll/shared_library.hpp>
+#include <fn/optional.hpp>
 
 #include <system_error>
 #include <utility>
@@ -17,7 +19,7 @@ namespace morpheus::gfx::gl4::agl
 namespace
 {
 
-template <typename T> using AGLExpected = conf::exp::expected<T, std::string>;
+template <typename T> using AGLExpected = fn::expected<T, std::string>;
 
 auto choosePixelFormat(std::span<Context::PixelFormatAttribute const> const attributes) -> AGLExpected<CGLPixelFormatObj>
 {
@@ -26,7 +28,7 @@ auto choosePixelFormat(std::span<Context::PixelFormatAttribute const> const attr
 
     if (attributes.empty())
     {
-        return conf::exp::unexpected(std::string{"Failed to choose pixel format: attribute list is empty"});
+        return fn::unexpected(std::string{"Failed to choose pixel format: attribute list is empty"});
     }
 
     std::vector<Context::PixelFormatAttribute> terminatedAttributes;
@@ -44,12 +46,12 @@ auto choosePixelFormat(std::span<Context::PixelFormatAttribute const> const attr
     auto const* const cglAttributes = reinterpret_cast<CGLPixelFormatAttribute const*>(attribsPtr);
     if (CGLError const error = CGLChoosePixelFormat(cglAttributes, &pixelFormat, &numPixelFormats); error != kCGLNoError)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to choose pixel format: {}", getErrorMessage(error)));
+        return fn::unexpected(conf::fmt::format("Failed to choose pixel format: {}", getErrorMessage(error)));
     }
 
     if (pixelFormat == nullptr || numPixelFormats == 0)
     {
-        return conf::exp::unexpected(std::string{"Failed to choose pixel format: no matching pixel format found"});
+        return fn::unexpected(std::string{"Failed to choose pixel format: no matching pixel format found"});
     }
 
     return pixelFormat;
@@ -60,12 +62,12 @@ auto createCGLContext(CGLPixelFormatObj const pixelFormat, CGLContextObj const s
     CGLContextObj glContext = nullptr;
     if (CGLError const error = CGLCreateContext(pixelFormat, shareContext, &glContext); error != kCGLNoError)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to create OpenGL context: {}", getErrorMessage(error)));
+        return fn::unexpected(conf::fmt::format("Failed to create OpenGL context: {}", getErrorMessage(error)));
     }
 
     if (glContext == nullptr)
     {
-        return conf::exp::unexpected(std::string{"Failed to create OpenGL context: null context returned"});
+        return fn::unexpected(std::string{"Failed to create OpenGL context: null context returned"});
     }
 
     return glContext;
@@ -76,7 +78,7 @@ auto attachToWindow(Context::WindowHandle const window, CGLContextObj const glCo
     auto viewResult = gfx::macos::resolveViewHandle(window);
     if (!viewResult)
     {
-        return conf::exp::unexpected("Failed to attach OpenGL context: " + std::move(viewResult).error());
+        return fn::unexpected("Failed to attach OpenGL context: " + std::move(viewResult).error());
     }
 
     @autoreleasepool
@@ -85,7 +87,7 @@ auto attachToWindow(Context::WindowHandle const window, CGLContextObj const glCo
         NSOpenGLContext* const nsContext = [[NSOpenGLContext alloc] initWithCGLContextObj:glContext];
         if (nsContext == nil)
         {
-            return conf::exp::unexpected(std::string{"Failed to create NSOpenGLContext from CGLContextObj"});
+            return fn::unexpected(std::string{"Failed to create NSOpenGLContext from CGLContextObj"});
         }
 
 #pragma clang diagnostic push
@@ -121,7 +123,7 @@ auto Context::create(WindowHandle const window, std::span<PixelFormatAttribute c
     auto pixelFormatResult = choosePixelFormat(attributes);
     if (!pixelFormatResult)
     {
-        return conf::exp::unexpected(std::move(pixelFormatResult).error());
+        return fn::unexpected(std::move(pixelFormatResult).error());
     }
 
     PixelFormat pixelFormat(pixelFormatResult.value(), {[](CGLPixelFormatObj const pf) { CGLReleasePixelFormat(pf); }});
@@ -129,7 +131,7 @@ auto Context::create(WindowHandle const window, std::span<PixelFormatAttribute c
     auto glContextResult = createCGLContext(pixelFormat.get(), shareContext);
     if (!glContextResult)
     {
-        return conf::exp::unexpected(std::move(glContextResult).error());
+        return fn::unexpected(std::move(glContextResult).error());
     }
 
     GLContext glContext(glContextResult.value(), {[](CGLContextObj const ctx) {
@@ -145,13 +147,13 @@ auto Context::create(WindowHandle const window, std::span<PixelFormatAttribute c
                         }});
 
     NativeContext nativeContext(nullptr, {});
-    std::optional<WindowHandle> owningWindow;
+    fn::optional<WindowHandle> owningWindow;
     if (window != nullptr)
     {
         auto nativeResult = attachToWindow(window, glContext.get());
         if (!nativeResult)
         {
-            return conf::exp::unexpected(std::move(nativeResult).error());
+            return fn::unexpected(std::move(nativeResult).error());
         }
 
         owningWindow = window;
@@ -178,7 +180,7 @@ auto Context::create(std::span<PixelFormatAttribute const> const attributes, CGL
     return create(nullptr, attributes, shareContext);
 }
 
-Context::Context(std::optional<WindowHandle> const window, PixelFormat pixelFormat, GLContext glContext, NativeContext nativeContext)
+Context::Context(fn::optional<WindowHandle> const window, PixelFormat pixelFormat, GLContext glContext, NativeContext nativeContext)
     : mOwningWindow(window)
     , mPixelFormat(std::move(pixelFormat))
     , mGLContext(std::move(glContext))
@@ -216,14 +218,14 @@ auto Context::enable() -> Expected
         }
         if (CGLError const error = CGLSetCurrentContext(nullptr); error != kCGLNoError)
         {
-            return conf::exp::unexpected(conf::fmt::format("Failed to clear current OpenGL context: {}", getErrorMessage(error)));
+            return fn::unexpected(conf::fmt::format("Failed to clear current OpenGL context: {}", getErrorMessage(error)));
         }
         return currentContext;
     }
 
     if (CGLError const error = CGLSetCurrentContext(mGLContext.get()); error != kCGLNoError)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to make OpenGL context current: {}", getErrorMessage(error)));
+        return fn::unexpected(conf::fmt::format("Failed to make OpenGL context current: {}", getErrorMessage(error)));
     }
 
     if (mNativeContext)
@@ -280,32 +282,32 @@ void Context::update()
     }
 }
 
-auto Context::setSwapInterval(std::int32_t const interval) -> conf::exp::expected<void, std::string>
+auto Context::setSwapInterval(std::int32_t const interval) -> fn::expected<void, std::string>
 {
     if (!mGLContext)
     {
-        return conf::exp::unexpected(std::string{"Failed to set swap interval: OpenGL context is not initialised"});
+        return fn::unexpected(std::string{"Failed to set swap interval: OpenGL context is not initialised"});
     }
 
     GLint const value = static_cast<GLint>(interval);
     if (CGLError const error = CGLSetParameter(mGLContext.get(), kCGLCPSwapInterval, &value); error != kCGLNoError)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to set swap interval: {}", getErrorMessage(error)));
+        return fn::unexpected(conf::fmt::format("Failed to set swap interval: {}", getErrorMessage(error)));
     }
     return {};
 }
 
-auto Context::swapInterval() const -> conf::exp::expected<std::int32_t, std::string>
+auto Context::swapInterval() const -> fn::expected<std::int32_t, std::string>
 {
     if (!mGLContext)
     {
-        return conf::exp::unexpected(std::string{"Failed to query swap interval: OpenGL context is not initialised"});
+        return fn::unexpected(std::string{"Failed to query swap interval: OpenGL context is not initialised"});
     }
 
     GLint value = 0;
     if (CGLError const error = CGLGetParameter(mGLContext.get(), kCGLCPSwapInterval, &value); error != kCGLNoError)
     {
-        return conf::exp::unexpected(conf::fmt::format("Failed to query swap interval: {}", getErrorMessage(error)));
+        return fn::unexpected(conf::fmt::format("Failed to query swap interval: {}", getErrorMessage(error)));
     }
     return static_cast<std::int32_t>(value);
 }

@@ -1,11 +1,12 @@
 #pragma once
 
-#include <morpheus/core/conformance/expected.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
+#include <fn/expected.hpp>
+#include <fn/optional.hpp>
+
 #include <cstdint>
-#include <optional>
 #include <string>
 
 namespace morpheus::gfx::x11
@@ -24,7 +25,7 @@ class RenderWindow : protected gfx::RenderWindow
 public:
     using WindowHandle = Window;
     using Config = gfx::RenderWindow::Config;
-    using Expected = conf::exp::expected<RenderWindow, std::string>;
+    using Expected = fn::expected<RenderWindow, std::string>;
 
     // explicit RenderWindow(Config const& config = Config{});
 
@@ -106,7 +107,7 @@ public:
     [[nodiscard]] bool fullScreen() const noexcept { return gfx::RenderWindow::fullScreen(); }
 
     /// \copydoc gfx::RenderWindow::monitor()
-    [[nodiscard]] auto monitor() const noexcept -> std::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
+    [[nodiscard]] auto monitor() const noexcept -> fn::optional<Monitor> const& { return gfx::RenderWindow::monitor(); }
 
     /// Queries if the window is visible.
     [[nodiscard]] bool visible() const noexcept;

@@ -3,6 +3,7 @@
 #include <morpheus/gfx/gl4/wgl/context.hpp>
 #include <morpheus/gfx/gl4/wgl/verify.hpp>
 
+#include <fn/optional.hpp>
 #include <wil/resource.h>
 
 #include <cstdint>
@@ -36,7 +37,7 @@ auto getModuleHandle()
     return hinst;
 }
 
-auto pciIdFromDeviceId(std::string_view const deviceId) -> std::optional<std::uint32_t>
+auto pciIdFromDeviceId(std::string_view const deviceId) -> fn::optional<std::uint32_t>
 {
     constexpr std::string_view prefix = "VEN_";
     auto const pos = deviceId.find(prefix);

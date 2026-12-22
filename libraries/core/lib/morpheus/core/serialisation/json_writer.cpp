@@ -1,5 +1,7 @@
+
 #include "morpheus/core/serialisation/json_writer.hpp"
 
+#include <fn/optional.hpp>
 #include <libassert/assert.hpp>
 
 #include <boost/archive/iterators/base64_from_binary.hpp>
@@ -35,7 +37,7 @@ void JsonWriter::beginValue(std::string_view const key)
 
 void JsonWriter::endValue() {}
 
-void JsonWriter::beginSequence(std::optional<std::size_t>)
+void JsonWriter::beginSequence(fn::optional<std::size_t>)
 {
     ASSERT(mJsonWriter.StartArray());
 }

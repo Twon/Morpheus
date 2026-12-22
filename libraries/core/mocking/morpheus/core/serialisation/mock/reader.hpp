@@ -3,13 +3,13 @@
 #include "morpheus/core/serialisation/concepts/reader.hpp"
 #include "morpheus/core/serialisation/concepts/reader_archetype.hpp"
 
+#include <fn/optional.hpp>
 #include <gmock/gmock.h>
 
 #include <libassert/assert.hpp>
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -39,7 +39,7 @@ public:
     /// \copydoc morpheus::serialisation::concepts::ReaderArchetype::endValue()
     MOCK_METHOD(void, endValue, (), ());
     /// Begin reading a sequence of values.
-    MOCK_METHOD(std::optional<std::size_t>, beginSequence, (), ());
+    MOCK_METHOD(fn::optional<std::size_t>, beginSequence, (), ());
     /// \copydoc morpheus::serialisation::concepts::ReaderArchetype::endSequence()
     MOCK_METHOD(void, endSequence, (), ());
     /// Begin reading a nullable value.
@@ -91,7 +91,7 @@ public:
 
     /// Read a sequence of elements from the serialisation.
     template <typename T, typename Fn>
-    concurrency::Generator<T> readElements(Fn readOne, std::optional<std::size_t> size)
+    concurrency::Generator<T> readElements(Fn readOne, fn::optional<std::size_t> size)
     {
         if (size)
         {

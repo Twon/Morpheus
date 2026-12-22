@@ -7,6 +7,7 @@
 #include <morpheus/gfx/platform/video_mode.hpp>
 
 #include <boost/iterator/iterator_facade.hpp>
+#include <fn/optional.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -283,7 +284,7 @@ static_assert(conf::ranges::random_access_range<DisplayModeList<>>);
 }
 
 template <CoreGraphicsDisplayApi Api>
-[[nodiscard]] auto findDisplayId(Monitor const& monitor, Api const& api) -> std::optional<DisplayId>
+[[nodiscard]] auto findDisplayId(Monitor const& monitor, Api const& api) -> fn::optional<DisplayId>
 {
     auto const activeDisplayList = ActiveDisplayList{api};
     auto const it = conf::ranges::find_if(activeDisplayList, [&monitor](auto const& displayId) { return formatDisplayName(displayId) == monitor.name(); });
