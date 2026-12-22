@@ -1,15 +1,8 @@
+#include <morpheus/core/base/prerequisites.hpp>
 #include <morpheus/core/conformance/ranges.hpp>
 #include <morpheus/gfx/platform/window_loop.hpp>
 
 #include <boost/scope/scope_exit.hpp>
-
-#ifndef NOMINMAX
-    #define NOMINMAX
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-    #define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
 
 #include <atomic>
 #include <cstdint>
