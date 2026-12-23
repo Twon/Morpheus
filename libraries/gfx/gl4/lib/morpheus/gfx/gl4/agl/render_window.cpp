@@ -103,7 +103,8 @@ void RenderWindow::resize()
 
 void RenderWindow::close() noexcept
 {
-    if (!mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{})
+    bool const isExternallyAttached = !mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{};
+    if (isExternallyAttached)
     {
         return;
     }

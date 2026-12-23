@@ -140,7 +140,8 @@ void Context::disable()
 
 void Context::detachDrawable() noexcept
 {
-    if (mGLContext && ::wglGetCurrentContext() == mGLContext.get())
+    bool const isCurrentContext = mGLContext && ::wglGetCurrentContext() == mGLContext.get();
+    if (isCurrentContext)
     {
         (void)::wglMakeCurrent(nullptr, nullptr);
     }

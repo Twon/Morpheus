@@ -541,7 +541,8 @@ void RenderWindow::resize()
 
 void RenderWindow::close() noexcept
 {
-    if (!mOwnsHandle || mHandle == nullptr)
+    bool const hasOwnedWindow = mOwnsHandle && mHandle != nullptr;
+    if (!hasOwnedWindow)
     {
         return;
     }

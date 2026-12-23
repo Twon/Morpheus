@@ -59,7 +59,8 @@ struct WindowLoop::Impl
         std::erase_if(entries,
                       [&closeCallbacks](Entry& entry)
                       {
-                          if (::IsWindow(entry.hwnd) != FALSE)
+                          bool const isWindowAlive = ::IsWindow(entry.hwnd) != FALSE;
+                          if (isWindowAlive)
                           {
                               return false;
                           }

@@ -238,7 +238,8 @@ RenderWindow::~RenderWindow() noexcept
 
 auto RenderWindow::close() noexcept -> void
 {
-    if (!mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{})
+    bool const isExternallyAttached = !mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{};
+    if (isExternallyAttached)
     {
         return;
     }
