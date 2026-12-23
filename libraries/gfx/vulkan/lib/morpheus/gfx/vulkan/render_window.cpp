@@ -184,8 +184,7 @@ auto RenderWindow::attach(vk::raii::Instance const& instance, WindowHandle const
 
 auto RenderWindow::close() noexcept -> void
 {
-    bool const isExternallyAttached = !mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{};
-    if (isExternallyAttached)
+    if (bool const isExternallyAttached = !mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{}; isExternallyAttached)
     {
         return;
     }
