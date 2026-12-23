@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -80,7 +81,13 @@ public:
         {
             onDestroy = [&window]() { window.onNativeWindowDestroyed(); };
         }
-        return addWindowImpl(nativeHandle, os::getNativeDisplay(window), std::move(onResize), std::move(onClose), std::move(onDestroy), std::move(onUpdate));
+        return addWindowImpl(nativeHandle,
+                             os::getNativeDisplay(window),
+                             std::addressof(window),
+                             std::move(onResize),
+                             std::move(onClose),
+                             std::move(onDestroy),
+                             std::move(onUpdate));
     }
 
     /// Unregisters a previously added RenderWindow from the loop.
@@ -90,7 +97,7 @@ public:
     template <concepts::RenderWindow Window>
     auto removeWindow(Window const& window) noexcept -> bool
     {
-        return removeWindowImpl(toNativeHandle(window.getHandle()), os::getNativeDisplay(window));
+        return removeWindowImpl(toNativeHandle(window.getHandle()), os::getNativeDisplay(window), std::addressof(window));
     }
 
     /// Removes all registered windows from the loop.
@@ -135,10 +142,14 @@ private:
         }
     }
 
-    auto addWindowImpl(
-        std::uintptr_t nativeHandle, void* nativeDisplay, ResizeCallback onResize, CloseCallback onClose, CloseCallback onDestroy, UpdateCallback onUpdate)
-        -> bool;
-    auto removeWindowImpl(std::uintptr_t nativeHandle, void* nativeDisplay) noexcept -> bool;
+    auto addWindowImpl(std::uintptr_t nativeHandle,
+                       void* nativeDisplay,
+                       void const* windowId,
+                       ResizeCallback onResize,
+                       CloseCallback onClose,
+                       CloseCallback onDestroy,
+                       UpdateCallback onUpdate) -> bool;
+    auto removeWindowImpl(std::uintptr_t nativeHandle, void* nativeDisplay, void const* windowId) noexcept -> bool;
 
     conf::vt::indirect<Impl> mImpl;
 };

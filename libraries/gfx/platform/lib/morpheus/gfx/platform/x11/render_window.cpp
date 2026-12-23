@@ -336,10 +336,11 @@ void RenderWindow::close() noexcept
     }
 
     mWindowHandle = WindowHandle{};
-    mOwnedWindow.reset();
-    if (mDisplay != nullptr)
     {
-        XFlush(mDisplay);
+        // Guard against BadWindow if the native X11 window was already destroyed externally
+        // before this close request was dispatched; ~ScopedXErrorHandler also syncs mDisplay.
+        ScopedXErrorHandler const errorHandler(mDisplay);
+        mOwnedWindow.reset();
     }
 }
 

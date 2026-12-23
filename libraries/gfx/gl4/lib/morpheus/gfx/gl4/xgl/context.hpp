@@ -200,6 +200,14 @@ public:
     /// Swaps the front and back buffers of the attached drawable.
     auto swapBuffers() -> void;
 
+    /// Detaches the window drawable references after the underlying window has been closed or destroyed.
+    auto detachDrawable() noexcept -> void
+    {
+        mOwningWindow.reset();
+        mDrawable = 0;
+        mReadDrawable = 0;
+    }
+
     /// Sets the vertical synchronisation swap interval (0 = disabled, 1 = sync to vertical retrace).
     /// \param interval The swap interval value to configure.
     /// \return An expected holding void on success or an error message on failure.

@@ -41,6 +41,7 @@ struct WindowLoop::Impl
     {
         std::uint64_t id = 0u;
         std::uintptr_t nativeHandle = 0u;
+        void const* windowId = nullptr;
         ::Display* display = nullptr;
         ::Window window{};
         ::Atom wmProtocols = None;
@@ -228,6 +229,7 @@ auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
 auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
                                void* const nativeDisplay,
+                               void const* const windowId,
                                ResizeCallback onResize,
                                CloseCallback onClose,
                                CloseCallback onDestroy,
@@ -253,6 +255,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
 
     mImpl->entries.push_back(Impl::Entry{++mImpl->nextId,
                                          nativeHandle,
+                                         windowId,
                                          display,
                                          window,
                                          wmProtocols,
@@ -265,17 +268,18 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
     return true;
 }
 
-auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const nativeDisplay) noexcept -> bool
+auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const nativeDisplay, void const* const windowId) noexcept -> bool
 {
-    if (nativeHandle == 0u)
-    {
-        return false;
-    }
-
     auto* const display = static_cast<::Display*>(nativeDisplay);
     auto const it = conf::ranges::find_if(mImpl->entries,
-                                          [nativeHandle, display](Impl::Entry const& entry)
-                                          { return entry.nativeHandle == nativeHandle && (display == nullptr || entry.display == display); });
+                                          [nativeHandle, display, windowId](Impl::Entry const& entry)
+                                          {
+                                              if (nativeHandle != 0u)
+                                              {
+                                                  return entry.nativeHandle == nativeHandle && (display == nullptr || entry.display == display);
+                                              }
+                                              return windowId != nullptr && entry.windowId == windowId;
+                                          });
     if (it == mImpl->entries.end())
     {
         return false;

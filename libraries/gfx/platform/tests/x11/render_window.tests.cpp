@@ -512,6 +512,50 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         REQUIRE(loop.empty());
         REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
     }
+
+    // 4. Closing an owned window directly still allows immediate removal from WindowLoop by registration identity.
+    {
+        RenderWindow::Config config;
+        config.width = 160u;
+        config.height = 120u;
+        config.visible = false;
+
+        auto ownedResult = RenderWindow::create(config);
+        REQUIRE(ownedResult.has_value());
+        auto& owned = ownedResult.value();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(owned));
+        owned.close();
+        REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
+        REQUIRE(loop.removeWindow(owned));
+        REQUIRE(loop.empty());
+    }
+
+    // 5. Native destruction preceding WM_DELETE_WINDOW dispatch completes without triggering a BadWindow abort.
+    {
+        RenderWindow::Config config;
+        config.width = 160u;
+        config.height = 120u;
+        config.visible = false;
+
+        auto ownedResult = RenderWindow::create(config);
+        REQUIRE(ownedResult.has_value());
+        auto& owned = ownedResult.value();
+        auto* const display = owned.getDisplay();
+        auto const handle = owned.getHandle();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(owned));
+
+        XDestroyWindow(display, handle);
+        XSync(display, False);
+        queueDeleteMessage(display, handle);
+
+        loop.run();
+        REQUIRE(loop.empty());
+        REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
+    }
 }
 
 } // namespace morpheus::gfx::x11

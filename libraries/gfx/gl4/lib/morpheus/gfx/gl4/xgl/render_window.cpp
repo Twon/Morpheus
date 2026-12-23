@@ -243,6 +243,24 @@ auto RenderWindow::resize() -> void
     mWindow.resize();
 }
 
+auto RenderWindow::close() noexcept -> void
+{
+    mWindow.close();
+    if (bool const nativeWindowWasOwned = mWindow.getHandle() == WindowHandle{})
+    {
+        mContext.detachDrawable();
+    }
+}
+
+auto RenderWindow::onNativeWindowDestroyed() noexcept -> void
+{
+    mWindow.onNativeWindowDestroyed();
+    if (bool const nativeWindowWasOwned = mWindow.getHandle() == WindowHandle{})
+    {
+        mContext.detachDrawable();
+    }
+}
+
 auto RenderWindow::swapBuffers() -> void
 {
     mContext.swapBuffers();

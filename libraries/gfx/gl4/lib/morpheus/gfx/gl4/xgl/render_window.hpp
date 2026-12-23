@@ -168,10 +168,10 @@ public:
     auto resize() -> void;
 
     /// \copydoc gfx::x11::RenderWindow::close()
-    auto close() noexcept -> void { mWindow.close(); }
+    auto close() noexcept -> void;
 
     /// \copydoc gfx::x11::RenderWindow::onNativeWindowDestroyed()
-    auto onNativeWindowDestroyed() noexcept -> void { mWindow.onNativeWindowDestroyed(); }
+    auto onNativeWindowDestroyed() noexcept -> void;
 
     /// Swaps the front and back buffers of the attached OpenGL drawable.
     auto swapBuffers() -> void;
