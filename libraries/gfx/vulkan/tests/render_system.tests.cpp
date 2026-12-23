@@ -5,10 +5,6 @@
 #include <morpheus/gfx/platform/window_loop.hpp>
 #include <morpheus/gfx/vulkan/render_system.hpp>
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-    #include <X11/Xlib.h>
-#endif
-
 #include <catch2/catch_all.hpp>
 
 #include <vulkan/vulkan.hpp>
@@ -20,6 +16,10 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+    #include <X11/Xlib.h>
+#endif
 
 namespace morpheus::gfx::vulkan
 {
