@@ -134,6 +134,10 @@ private:
         UpdateCallback onUpdate;
     };
 
+    /// Pointer-stable storage for managed window entries.
+    /// \note Each entry is wrapped in `conf::vt::indirect` so that `WindowType` object addresses remain
+    ///       stable across vector reallocations (e.g. when adding windows while `WindowLoop` holds
+    ///       references to registered windows in resize callbacks) and across moves of `Visualisation`.
     using WindowEntryStorage = std::vector<conf::vt::indirect<WindowEntry>>;
 
     explicit Visualisation(RenderSystemType&& renderSystem, WindowEntryStorage&& windows) noexcept;
