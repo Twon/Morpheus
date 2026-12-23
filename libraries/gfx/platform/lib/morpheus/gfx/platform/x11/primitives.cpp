@@ -105,6 +105,14 @@ auto handleX11Error(::Display* const display, ::XErrorEvent* const event) noexce
 
 void configureCreatedWindow(::Display* const display, ::Window const window, WindowConfig const& config, WindowRect const& rect)
 {
+    XSelectInput(display, window, StructureNotifyMask);
+
+    Atom wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
+    if (wmDeleteWindow != None)
+    {
+        XSetWMProtocols(display, window, &wmDeleteWindow, 1);
+    }
+
     XSizeHints sizeHints{};
     sizeHints.flags = USPosition | PPosition | USSize | PSize;
     sizeHints.x = rect.x;

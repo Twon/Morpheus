@@ -167,6 +167,12 @@ public:
     /// Synchronises stored dimensions with the underlying X11 window.
     auto resize() -> void;
 
+    /// \copydoc gfx::x11::RenderWindow::close()
+    auto close() noexcept -> void { mWindow.close(); }
+
+    /// \copydoc gfx::x11::RenderWindow::onNativeWindowDestroyed()
+    auto onNativeWindowDestroyed() noexcept -> void { mWindow.onNativeWindowDestroyed(); }
+
     /// Swaps the front and back buffers of the attached OpenGL drawable.
     auto swapBuffers() -> void;
 

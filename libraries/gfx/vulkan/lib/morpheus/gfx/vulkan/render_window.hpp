@@ -89,6 +89,12 @@ public:
 #if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
     /// Access the underlying X11 display connection.
     [[nodiscard]] auto getDisplay() const noexcept -> gfx::x11::Display* { return mWindow.getDisplay(); }
+
+    /// \copydoc gfx::x11::RenderWindow::close()
+    auto close() noexcept -> void { mWindow.close(); }
+
+    /// \copydoc gfx::x11::RenderWindow::onNativeWindowDestroyed()
+    auto onNativeWindowDestroyed() noexcept -> void { mWindow.onNativeWindowDestroyed(); }
 #endif
 
 private:

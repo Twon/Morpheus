@@ -328,4 +328,30 @@ void RenderWindow::resize()
     mHeight = static_cast<std::uint16_t>(std::clamp(attrs.height, 0, maxCoord));
 }
 
+void RenderWindow::close() noexcept
+{
+    if (!mOwnedWindow.allocated())
+    {
+        return;
+    }
+
+    mWindowHandle = WindowHandle{};
+    mOwnedWindow.reset();
+    if (mDisplay != nullptr)
+    {
+        XFlush(mDisplay);
+    }
+}
+
+void RenderWindow::onNativeWindowDestroyed() noexcept
+{
+    if (!mOwnedWindow.allocated())
+    {
+        return;
+    }
+
+    mWindowHandle = WindowHandle{};
+    mOwnedWindow.release();
+}
+
 } // namespace morpheus::gfx::x11

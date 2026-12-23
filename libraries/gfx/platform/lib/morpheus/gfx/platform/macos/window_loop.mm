@@ -168,7 +168,12 @@ WindowLoop::~WindowLoop() = default;
 WindowLoop::WindowLoop(WindowLoop&&) noexcept = default;
 auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
-auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/, ResizeCallback onResize, UpdateCallback onUpdate) -> bool
+auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
+                               void* const /*nativeDisplay*/,
+                               ResizeCallback onResize,
+                               CloseCallback /*onClose*/,
+                               CloseCallback /*onDestroy*/,
+                               UpdateCallback onUpdate) -> bool
 {
     if (nativeHandle == 0u)
     {
