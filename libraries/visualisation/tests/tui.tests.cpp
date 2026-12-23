@@ -181,9 +181,6 @@ struct StubWindow : gfx::RenderWindow
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return nullptr; }
     auto show() -> void {}
     auto resize() -> void {}
-    auto run() -> void { ++runCount; }
-
-    int runCount = 0;
 };
 
 struct StubRenderSystem
@@ -240,7 +237,38 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         STATIC_REQUIRE(gfx::concepts::RenderSystem<StubRenderSystem>);
         auto succeeded = Visualisation<StubRenderSystem>::create(gfx::WindowConfig{});
         REQUIRE(succeeded.has_value());
+        REQUIRE(succeeded->windowCount() == 1u);
         succeeded->run();
+
+        // Multi-window creation and dynamic addWindow/attachWindow
+        gfx::WindowConfig primaryConfig;
+        primaryConfig.windowName = "Primary";
+        gfx::WindowConfig secondaryConfig;
+        secondaryConfig.windowName = "Secondary";
+        std::array<gfx::WindowConfig, 2> const multiConfigs{primaryConfig, secondaryConfig};
+        auto multiVis = Visualisation<StubRenderSystem>::createWindows(multiConfigs);
+        REQUIRE(multiVis.has_value());
+        REQUIRE(multiVis->windowCount() == 2u);
+        gfx::WindowConfig thirdConfig;
+        thirdConfig.windowName = "Third";
+        auto addedIdx = multiVis->addWindow(thirdConfig);
+        REQUIRE(addedIdx.has_value());
+        REQUIRE(*addedIdx == 2u);
+        REQUIRE(multiVis->windowCount() == 3u);
+        int dummyExternal = 0;
+        auto attachedIdx = multiVis->attachWindow(static_cast<StubRenderSystem::Window::WindowHandle>(&dummyExternal));
+        REQUIRE(attachedIdx.has_value());
+        REQUIRE(*attachedIdx == 3u);
+        REQUIRE(multiVis->windowCount() == 4u);
+        REQUIRE(multiVis->setWindowUpdateCallback(0u, Visualisation<StubRenderSystem>::UpdateCallback{}));
+        REQUIRE_FALSE(multiVis->setWindowUpdateCallback(99u, Visualisation<StubRenderSystem>::UpdateCallback{}));
+        multiVis->run();
+
+        auto emptyVis = Visualisation<StubRenderSystem>::createWindows({});
+        REQUIRE(emptyVis.has_value());
+        REQUIRE(emptyVis->windowCount() == 0u);
+        REQUIRE(emptyVis->addWindow().has_value());
+        REQUIRE(emptyVis->windowCount() == 1u);
 
         // Empty-brace second argument selects the WindowConfig overload cleanly.
         auto defaultConfigVis = Visualisation<StubRenderSystem>::create(StubRenderSystem{}, {});
@@ -262,6 +290,21 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         auto failedWindow = Visualisation<FailingRenderSystem>::create(FailingRenderSystem{}, gfx::WindowConfig{});
         REQUIRE_FALSE(failedWindow.has_value());
         REQUIRE(failedWindow.error() == "simulated window failure");
+
+        std::array<gfx::WindowConfig, 2> const failingConfigs{};
+        auto failedMulti = Visualisation<FailingRenderSystem>::createWindows(FailingRenderSystem{}, failingConfigs);
+        REQUIRE_FALSE(failedMulti.has_value());
+        REQUIRE(failedMulti.error() == "simulated window failure");
+
+        auto emptyFailingVis = Visualisation<FailingRenderSystem>::createWindows(FailingRenderSystem{}, {});
+        REQUIRE(emptyFailingVis.has_value());
+        REQUIRE(emptyFailingVis->windowCount() == 0u);
+        auto addFailed = emptyFailingVis->addWindow();
+        REQUIRE_FALSE(addFailed.has_value());
+        REQUIRE(addFailed.error() == "simulated window failure");
+        auto attachFailed = emptyFailingVis->attachWindow(nullptr);
+        REQUIRE_FALSE(attachFailed.has_value());
+        REQUIRE(attachFailed.error() == "simulated window failure");
     }
 
     SECTION("Visualisation hides internal render system and window details")

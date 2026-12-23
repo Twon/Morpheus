@@ -1,6 +1,7 @@
 #include <morpheus/gfx/d3d12/detail/render_window.hpp>
 #include <morpheus/gfx/d3d12/render_system.hpp>
 #include <morpheus/gfx/d3d12/render_window.hpp>
+#include <morpheus/gfx/platform/window_loop.hpp>
 
 #include <catch2/catch_all.hpp>
 
@@ -333,7 +334,11 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(window.waitForGpu().has_value());
     window.resize();
     window.show();
-    window.run();
+    {
+        gfx::WindowLoop emptyLoop;
+        REQUIRE_FALSE(emptyLoop.addWindow(window));
+        emptyLoop.run();
+    }
 
     // Resizing after move updates the moved RenderWindow's swap chain via the re-registered resize callback
     RECT postMoveClient{0, 0, 416, 234};
@@ -375,9 +380,13 @@ TEST_CASE("D3D12 RenderWindow lifecycle, presentation, resize, and move semantic
     REQUIRE(moved.swapChainHeight() == 192u);
     REQUIRE(moved.present().has_value());
 
-    // Closing the window exits run() without posting a thread-wide WM_QUIT message
+    // Closing the window exits WindowLoop::run() without posting a thread-wide WM_QUIT message
     REQUIRE(::PostMessage(secondHandle, WM_CLOSE, 0, 0) != 0);
-    moved.run();
+    {
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(moved));
+        loop.run();
+    }
     REQUIRE(::IsWindow(secondHandle) == 0);
     REQUIRE(moved.getHandle() == nullptr);
     ::MSG quitCheck{};

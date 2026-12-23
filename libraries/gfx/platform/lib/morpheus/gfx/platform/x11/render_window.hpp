@@ -129,10 +129,6 @@ public:
     /// Synchronises stored dimensions with the underlying X11 window.
     void resize();
 
-    /// Runs the X11 event loop for interactive rendering.
-    /// \note No-op for externally owned windows wrapped by WindowHandle alone, whose event loop is managed by the host application.
-    void run();
-
     /// Access the underlying X11 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return hasValidNativeWindow() ? mWindowHandle : WindowHandle{}; }
 
@@ -165,6 +161,17 @@ private:
     ColormapPtr mOwnedColormap;   ///< Owned X11 colormap handle (destroyed after window, before display).
     WindowPtr mOwnedWindow;       ///< Owned X11 window handle (destroyed first).
 };
+
+/// Extracts the X11 display connection pointer for \p window if exposed, or nullptr otherwise.
+template <typename Window>
+[[nodiscard]] auto getNativeDisplay(Window const& window) noexcept -> void*
+{
+    if constexpr (requires { window.getDisplay(); })
+    {
+        return static_cast<void*>(window.getDisplay());
+    }
+    return nullptr;
+}
 // LCOV_EXCL_STOP
 
 } // namespace morpheus::gfx::x11

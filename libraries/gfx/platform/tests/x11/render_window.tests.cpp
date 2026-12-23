@@ -1,4 +1,5 @@
 #include "morpheus/gfx/platform/concepts/render_window.hpp"
+#include "morpheus/gfx/platform/window_loop.hpp"
 #include "morpheus/gfx/platform/x11/primitives.hpp"
 #include "morpheus/gfx/platform/x11/render_window.hpp"
 
@@ -145,8 +146,6 @@ TEST_CASE("Wrap an external X11 window handle without taking ownership", "[morph
         REQUIRE(wrapped.height() == ownerConfig.height);
         REQUIRE(wrapped.drawableWidth() == ownerConfig.width);
         REQUIRE(wrapped.drawableHeight() == ownerConfig.height);
-        // External single-handle wrappers do not own the host event loop; run() must return immediately.
-        wrapped.run();
 
         RenderWindow movedWrapped(std::move(wrapped));
         REQUIRE(movedWrapped.getDisplay() != nullptr);
@@ -252,7 +251,7 @@ TEST_CASE("ScopedXErrorHandler supports nested and sequential scopes and restore
     REQUIRE(afterSequential == sentinelHandler);
 }
 
-TEST_CASE("Shared-display RenderWindow::run filters queued events by wrapped window", "[morpheus.gfx.x11.render_window.events]")
+TEST_CASE("Shared-display WindowLoop filters queued events by wrapped window", "[morpheus.gfx.x11.window_loop.events]")
 {
     if (std::getenv("DISPLAY") == nullptr)
     {
@@ -305,12 +304,53 @@ TEST_CASE("Shared-display RenderWindow::run filters queued events by wrapped win
     XPutBackEvent(rawDisplay, &closeEventA);
     XPutBackEvent(rawDisplay, &closeEventB);
 
-    // A.run() must leave B's close event queued and exit when it consumes A's close event.
-    wrappedAResult.value().run();
+    // WindowLoop for A must leave B's close event queued and exit when it consumes A's close event.
+    {
+        gfx::WindowLoop loopA;
+        REQUIRE(loopA.addWindow(wrappedAResult.value()));
+        loopA.run();
+    }
     REQUIRE(XPending(rawDisplay) >= 1);
 
-    // B.run() must still receive B's queued close event and exit immediately.
-    wrappedBResult.value().run();
+    // WindowLoop for B must still receive B's queued close event and exit immediately.
+    {
+        gfx::WindowLoop loopB;
+        REQUIRE(loopB.addWindow(wrappedBResult.value()));
+        loopB.run();
+    }
+
+    // Shared-display multi-window WindowLoop handles ConfigureNotify and DestroyNotify for both windows.
+    {
+        XEvent configEventA{};
+        configEventA.type = ConfigureNotify;
+        configEventA.xconfigure.display = rawDisplay;
+        configEventA.xconfigure.event = rawWindowA;
+        configEventA.xconfigure.window = rawWindowA;
+        configEventA.xconfigure.width = 128;
+        configEventA.xconfigure.height = 96;
+
+        XEvent destroyEventA{};
+        destroyEventA.type = DestroyNotify;
+        destroyEventA.xdestroywindow.display = rawDisplay;
+        destroyEventA.xdestroywindow.event = rawWindowA;
+        destroyEventA.xdestroywindow.window = rawWindowA;
+
+        XEvent destroyEventB{};
+        destroyEventB.type = DestroyNotify;
+        destroyEventB.xdestroywindow.display = rawDisplay;
+        destroyEventB.xdestroywindow.event = rawWindowB;
+        destroyEventB.xdestroywindow.window = rawWindowB;
+
+        XPutBackEvent(rawDisplay, &destroyEventB);
+        XPutBackEvent(rawDisplay, &destroyEventA);
+        XPutBackEvent(rawDisplay, &configEventA);
+
+        gfx::WindowLoop sharedLoop;
+        REQUIRE(sharedLoop.addWindow(wrappedAResult.value()));
+        REQUIRE(sharedLoop.addWindow(wrappedBResult.value()));
+        sharedLoop.run();
+        REQUIRE(sharedLoop.empty());
+    }
 }
 
 } // namespace morpheus::gfx::x11

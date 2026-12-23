@@ -121,9 +121,6 @@ public:
 
     void resize();
 
-    /// Runs the Win32 message loop for interactive rendering.
-    void run();
-
     /// Access the underlying OS Window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle
     {
@@ -158,5 +155,12 @@ private:
     detail::MaybeOwnedHwnd mWindow;                ///< Owned or borrowed OS window handle.
     std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };
+
+/// Extracts the platform display pointer for a window (unused on Win32).
+template <typename Window>
+[[nodiscard]] constexpr auto getNativeDisplay(Window const& /*window*/) noexcept -> void*
+{
+    return nullptr;
+}
 
 } // namespace morpheus::gfx::win32

@@ -55,9 +55,6 @@ public:
     ///     An expected containing the wrapped render window, or an error message if the handle is invalid.
     [[nodiscard]] static auto attach(WindowHandle const window, Config const& config = Config{}) -> Expected;
 
-    /// Runs the macOS Cocoa application event loop (NSApplication::run) for interactive applications.
-    static void runEventLoop();
-
     /// \copydoc gfx::RenderWindow::name()
     [[nodiscard]] auto name() const noexcept -> std::string const& { return gfx::RenderWindow::name(); }
 
@@ -110,9 +107,6 @@ public:
 
     void resize();
 
-    /// Runs the macOS Cocoa application event loop for interactive rendering.
-    void run() { runEventLoop(); }
-
     /// Access the underlying OS Window handle (NSWindow* or wrapped NSView*).
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mHandle; }
 
@@ -146,5 +140,12 @@ private:
 /// \return
 ///     An expected containing the resolved NSView* handle, or an error message if the handle is null, invalid, or has no content view.
 [[nodiscard]] auto resolveViewHandle(RenderWindow::WindowHandle handle) -> conf::exp::expected<RenderWindow::ViewHandle, std::string>;
+
+/// Extracts the platform display pointer for a window (unused on macOS).
+template <typename Window>
+[[nodiscard]] constexpr auto getNativeDisplay(Window const& /*window*/) noexcept -> void*
+{
+    return nullptr;
+}
 
 } // namespace morpheus::gfx::macos

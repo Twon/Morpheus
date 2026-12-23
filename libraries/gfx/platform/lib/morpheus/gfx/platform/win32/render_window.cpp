@@ -605,27 +605,4 @@ void RenderWindow::resize()
     }
 }
 
-// LCOV_EXCL_START
-void RenderWindow::run()
-{
-    HWND const hWnd = getHandle();
-    if (hWnd == nullptr)
-    {
-        return;
-    }
-
-    ::MSG msg{};
-    while (::IsWindow(hWnd) != FALSE)
-    {
-        BOOL const result = ::GetMessage(&msg, nullptr, 0, 0);
-        if (result <= 0)
-        {
-            break;
-        }
-        ::TranslateMessage(&msg);
-        ::DispatchMessage(&msg);
-    }
-}
-// LCOV_EXCL_STOP
-
 } // namespace morpheus::gfx::win32
