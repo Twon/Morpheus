@@ -1,6 +1,7 @@
 #pragma once
 
 #include <morpheus/core/conformance/expected.hpp>
+#include <morpheus/core/conformance/value_types.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
 #include <morpheus/gfx/platform/render_window.hpp>
 #include <morpheus/gfx/platform/window_loop.hpp>
@@ -133,14 +134,16 @@ private:
         UpdateCallback onUpdate;
     };
 
-    explicit Visualisation(RenderSystemType&& renderSystem, std::vector<WindowEntry>&& windows) noexcept;
+    using WindowEntryStorage = std::vector<conf::vt::indirect<WindowEntry>>;
+
+    explicit Visualisation(RenderSystemType&& renderSystem, WindowEntryStorage&& windows) noexcept;
 
     RenderSystemType mRenderSystem;
-    std::vector<WindowEntry> mWindows;
+    WindowEntryStorage mWindows;
 };
 
 template <gfx::concepts::RenderSystem R>
-Visualisation<R>::Visualisation(RenderSystemType&& renderSystem, std::vector<WindowEntry>&& windows) noexcept
+Visualisation<R>::Visualisation(RenderSystemType&& renderSystem, WindowEntryStorage&& windows) noexcept
     : mRenderSystem(std::move(renderSystem))
     , mWindows(std::move(windows))
 {}
@@ -163,7 +166,7 @@ requires requires { R::create(); }
 template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::createWindows(R&& renderSystem, std::span<gfx::WindowConfig const> const configs) -> conf::exp::expected<Visualisation<R>, std::string>
 {
-    std::vector<WindowEntry> windows;
+    WindowEntryStorage windows;
     windows.reserve(configs.size());
     for (auto const& config : configs)
     {
@@ -172,7 +175,7 @@ auto Visualisation<R>::createWindows(R&& renderSystem, std::span<gfx::WindowConf
         {
             return conf::exp::unexpected(std::move(window).error());
         }
-        windows.emplace_back(std::move(window).value());
+        windows.emplace_back(std::in_place, std::move(window).value());
     }
     return conf::exp::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(windows)));
 }
@@ -198,8 +201,8 @@ auto Visualisation<R>::attach(R&& renderSystem, WindowHandle const externalWindo
     {
         return conf::exp::unexpected(std::move(window).error());
     }
-    std::vector<WindowEntry> windows;
-    windows.emplace_back(std::move(window).value());
+    WindowEntryStorage windows;
+    windows.emplace_back(std::in_place, std::move(window).value());
     return conf::exp::expected<Visualisation<R>, std::string>(Visualisation<R>(std::move(renderSystem), std::move(windows)));
 }
 
@@ -211,7 +214,7 @@ auto Visualisation<R>::addWindow(gfx::WindowConfig const& config, UpdateCallback
     {
         return conf::exp::unexpected(std::move(window).error());
     }
-    mWindows.emplace_back(std::move(window).value(), std::move(onUpdate));
+    mWindows.emplace_back(std::in_place, std::move(window).value(), std::move(onUpdate));
     return mWindows.size() - 1u;
 }
 
@@ -224,7 +227,7 @@ auto Visualisation<R>::attachWindow(WindowHandle const externalWindowHandle, gfx
     {
         return conf::exp::unexpected(std::move(window).error());
     }
-    mWindows.emplace_back(std::move(window).value(), std::move(onUpdate));
+    mWindows.emplace_back(std::in_place, std::move(window).value(), std::move(onUpdate));
     return mWindows.size() - 1u;
 }
 
@@ -235,7 +238,7 @@ auto Visualisation<R>::setWindowUpdateCallback(std::size_t const index, UpdateCa
     {
         return false;
     }
-    mWindows[index].onUpdate = std::move(onUpdate);
+    mWindows[index]->onUpdate = std::move(onUpdate);
     return true;
 }
 
@@ -245,7 +248,7 @@ auto Visualisation<R>::run() -> void
     gfx::WindowLoop loop;
     for (auto& entry : mWindows)
     {
-        (void)loop.addWindow(entry.window, entry.onUpdate);
+        (void)loop.addWindow(entry->window, entry->onUpdate);
     }
     loop.run();
 }
