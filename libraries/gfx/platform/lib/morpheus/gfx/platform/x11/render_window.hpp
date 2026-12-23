@@ -129,6 +129,20 @@ public:
     /// Synchronises stored dimensions with the underlying X11 window.
     void resize();
 
+    /// Completes a close request for this window.
+    /// \details
+    ///     For owned windows created via create(), destroys the underlying X11 window handle
+    ///     immediately and clears the handle so teardown does not repeat destruction, while
+    ///     keeping the X11 display connection open for the lifetime of this RenderWindow.
+    ///     For externally attached windows created via attach(), this is a no-op so the
+    ///     caller's borrowed handle remains intact.
+    void close() noexcept;
+
+    /// Notifies this window that its native X11 window handle has already been destroyed
+    /// externally (for example upon receiving DestroyNotify), releasing ownership of the
+    /// destroyed handle without invoking XDestroyWindow. No-op for externally attached windows.
+    void onNativeWindowDestroyed() noexcept;
+
     /// Access the underlying X11 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return hasValidNativeWindow() ? mWindowHandle : WindowHandle{}; }
 

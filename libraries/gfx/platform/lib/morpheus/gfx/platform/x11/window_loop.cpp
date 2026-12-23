@@ -41,10 +41,14 @@ struct WindowLoop::Impl
     {
         std::uint64_t id = 0u;
         std::uintptr_t nativeHandle = 0u;
+        void const* windowId = nullptr;
         ::Display* display = nullptr;
         ::Window window{};
+        ::Atom wmProtocols = None;
         ::Atom wmDeleteWindow = None;
         std::shared_ptr<ResizeCallback> onResize;
+        std::shared_ptr<CloseCallback> onClose;
+        std::shared_ptr<CloseCallback> onDestroy;
         std::shared_ptr<UpdateCallback> onUpdate;
         bool closed = false;
     };
@@ -86,6 +90,8 @@ struct WindowLoop::Impl
         {
             ::Window const target = eventWindowHandle(event);
             std::shared_ptr<ResizeCallback> resizeCallback;
+            std::shared_ptr<CloseCallback> closeCallback;
+            std::shared_ptr<CloseCallback> destroyCallback;
             for (auto& entry : entries)
             {
                 if (entry.closed || entry.display != display || entry.window != target)
@@ -96,11 +102,14 @@ struct WindowLoop::Impl
                 if (event.type == DestroyNotify)
                 {
                     entry.closed = true;
+                    destroyCallback = entry.onDestroy;
                 }
-                else if (event.type == ClientMessage && entry.wmDeleteWindow != None && event.xclient.format == 32 &&
+                else if (event.type == ClientMessage && entry.wmProtocols != None && entry.wmDeleteWindow != None &&
+                         event.xclient.message_type == entry.wmProtocols && event.xclient.format == 32 &&
                          static_cast<::Atom>(event.xclient.data.l[0]) == entry.wmDeleteWindow)
                 {
                     entry.closed = true;
+                    closeCallback = entry.onClose;
                 }
                 else if (event.type == ConfigureNotify && entry.onResize)
                 {
@@ -108,7 +117,15 @@ struct WindowLoop::Impl
                 }
                 break;
             }
-            if (resizeCallback)
+            if (closeCallback)
+            {
+                (*closeCallback)();
+            }
+            else if (destroyCallback)
+            {
+                (*destroyCallback)();
+            }
+            else if (resizeCallback)
             {
                 (*resizeCallback)();
             }
@@ -210,7 +227,13 @@ WindowLoop::~WindowLoop() = default;
 WindowLoop::WindowLoop(WindowLoop&&) noexcept = default;
 auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
-auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const nativeDisplay, ResizeCallback onResize, UpdateCallback onUpdate) -> bool
+auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
+                               void* const nativeDisplay,
+                               void const* const windowId,
+                               ResizeCallback onResize,
+                               CloseCallback onClose,
+                               CloseCallback onDestroy,
+                               UpdateCallback onUpdate) -> bool
 {
     if (nativeHandle == 0u || nativeDisplay == nullptr)
     {
@@ -227,30 +250,36 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const na
     }
 
     auto const window = static_cast<::Window>(nativeHandle);
+    ::Atom const wmProtocols = XInternAtom(display, "WM_PROTOCOLS", False);
     ::Atom const wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
 
     mImpl->entries.push_back(Impl::Entry{++mImpl->nextId,
                                          nativeHandle,
+                                         windowId,
                                          display,
                                          window,
+                                         wmProtocols,
                                          wmDeleteWindow,
                                          onResize ? std::make_shared<ResizeCallback>(std::move(onResize)) : nullptr,
+                                         onClose ? std::make_shared<CloseCallback>(std::move(onClose)) : nullptr,
+                                         onDestroy ? std::make_shared<CloseCallback>(std::move(onDestroy)) : nullptr,
                                          onUpdate ? std::make_shared<UpdateCallback>(std::move(onUpdate)) : nullptr,
                                          false});
     return true;
 }
 
-auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const nativeDisplay) noexcept -> bool
+auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const nativeDisplay, void const* const windowId) noexcept -> bool
 {
-    if (nativeHandle == 0u)
-    {
-        return false;
-    }
-
     auto* const display = static_cast<::Display*>(nativeDisplay);
     auto const it = conf::ranges::find_if(mImpl->entries,
-                                          [nativeHandle, display](Impl::Entry const& entry)
-                                          { return entry.nativeHandle == nativeHandle && (display == nullptr || entry.display == display); });
+                                          [nativeHandle, display, windowId](Impl::Entry const& entry)
+                                          {
+                                              if (nativeHandle != 0u)
+                                              {
+                                                  return entry.nativeHandle == nativeHandle && (display == nullptr || entry.display == display);
+                                              }
+                                              return windowId != nullptr && entry.windowId == windowId;
+                                          });
     if (it == mImpl->entries.end())
     {
         return false;

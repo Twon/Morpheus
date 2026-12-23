@@ -328,4 +328,31 @@ void RenderWindow::resize()
     mHeight = static_cast<std::uint16_t>(std::clamp(attrs.height, 0, maxCoord));
 }
 
+void RenderWindow::close() noexcept
+{
+    if (!mOwnedWindow.allocated())
+    {
+        return;
+    }
+
+    mWindowHandle = WindowHandle{};
+    {
+        // Guard against BadWindow if the native X11 window was already destroyed externally
+        // before this close request was dispatched; ~ScopedXErrorHandler also syncs mDisplay.
+        ScopedXErrorHandler const errorHandler(mDisplay);
+        mOwnedWindow.reset();
+    }
+}
+
+void RenderWindow::onNativeWindowDestroyed() noexcept
+{
+    if (!mOwnedWindow.allocated())
+    {
+        return;
+    }
+
+    mWindowHandle = WindowHandle{};
+    mOwnedWindow.release();
+}
+
 } // namespace morpheus::gfx::x11

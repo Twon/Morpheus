@@ -4,6 +4,7 @@
 #include <morpheus/gfx/gl4/xgl/detail/render_window.hpp>
 #include <morpheus/gfx/gl4/xgl/render_window.hpp>
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
+#include <morpheus/gfx/platform/window_loop.hpp>
 #include <morpheus/gfx/platform/x11/primitives.hpp>
 
 #include <catch2/catch_all.hpp>
@@ -683,6 +684,96 @@ TEST_CASE("Create and operate an XGL RenderWindow", "[morpheus.gfx.gl4.xgl.rende
         auto const handleOnlyBogusExplicit = RenderWindow::attach(RenderWindow::WindowHandle{0x7FFFFFFFul}, attrs);
         REQUIRE_FALSE(handleOnlyBogusExplicit);
         REQUIRE_FALSE(handleOnlyBogusExplicit.error().empty());
+    }
+}
+
+TEST_CASE("XGL RenderWindow handles WindowLoop close and destroy events", "[morpheus.gfx.gl4.xgl.render_window.close]")
+{
+    if (!hasDisplay())
+    {
+        SKIP("X11 DISPLAY is unavailable"); // LCOV_EXCL_LINE
+    }
+
+    auto const queueDeleteMessage = [](::Display* const display, ::Window const window)
+    {
+        Atom const wmProtocols = XInternAtom(display, "WM_PROTOCOLS", False);
+        Atom const wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
+        REQUIRE(wmProtocols != None);
+        REQUIRE(wmDeleteWindow != None);
+
+        XEvent closeEvent{};
+        closeEvent.type = ClientMessage;
+        closeEvent.xclient.display = display;
+        closeEvent.xclient.window = window;
+        closeEvent.xclient.message_type = wmProtocols;
+        closeEvent.xclient.format = 32;
+        closeEvent.xclient.data.l[0] = static_cast<long>(wmDeleteWindow);
+        XPutBackEvent(display, &closeEvent);
+    };
+
+    SECTION("Owned window WM_DELETE_WINDOW closes the window and detaches the GLX drawable")
+    {
+        auto windowResult = RenderWindow::create(hiddenWindowConfig("XGL Close Owned"));
+        REQUIRE(windowResult);
+        auto& window = windowResult.value();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(window));
+        queueDeleteMessage(window.getDisplay(), window.getHandle());
+        loop.run();
+
+        REQUIRE(loop.empty());
+        REQUIRE(window.getHandle() == RenderWindow::WindowHandle{});
+        REQUIRE(window.context().getDrawable() == 0ul);
+        REQUIRE_FALSE(window.context().getWindow().has_value());
+
+        // Swapping buffers after close must be a safe no-op rather than passing a destroyed XID to GLX.
+        window.swapBuffers();
+    }
+
+    SECTION("Externally attached window preserves its borrowed drawable on close and destroy notifications")
+    {
+        auto hostResult = gfx::x11::RenderWindow::create(hiddenWindowConfig("XGL Close Host"));
+        REQUIRE(hostResult);
+        auto& host = hostResult.value();
+        XSync(host.getDisplay(), False);
+
+        auto attachedResult = RenderWindow::attach(host.getDisplay(), host.getHandle());
+        REQUIRE(attachedResult);
+        auto& attached = attachedResult.value();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(attached));
+        queueDeleteMessage(host.getDisplay(), host.getHandle());
+        loop.run();
+
+        REQUIRE(loop.empty());
+        REQUIRE(attached.getHandle() == host.getHandle());
+        REQUIRE(attached.context().getDrawable() == host.getHandle());
+
+        attached.onNativeWindowDestroyed();
+        REQUIRE(attached.getHandle() == host.getHandle());
+        REQUIRE(attached.context().getDrawable() == host.getHandle());
+    }
+
+    SECTION("Owned window external destruction detaches the GLX drawable via DestroyNotify")
+    {
+        auto windowResult = RenderWindow::create(hiddenWindowConfig("XGL Destroy Owned"));
+        REQUIRE(windowResult);
+        auto& window = windowResult.value();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(window));
+
+        XDestroyWindow(window.getDisplay(), window.getHandle());
+        XSync(window.getDisplay(), False);
+
+        loop.run();
+        REQUIRE(loop.empty());
+        REQUIRE(window.getHandle() == RenderWindow::WindowHandle{});
+        REQUIRE(window.context().getDrawable() == 0ul);
+        REQUIRE_FALSE(window.context().getWindow().has_value());
+        window.swapBuffers();
     }
 }
 

@@ -19,6 +19,7 @@ struct WindowLoop::Impl
     {
         std::uint64_t id = 0u;
         std::uintptr_t nativeHandle = 0u;
+        void const* windowId = nullptr;
         HWND hwnd = nullptr;
         std::shared_ptr<ResizeCallback> onResize;
         std::shared_ptr<UpdateCallback> onUpdate;
@@ -102,7 +103,13 @@ WindowLoop::~WindowLoop() = default;
 WindowLoop::WindowLoop(WindowLoop&&) noexcept = default;
 auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
-auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/, ResizeCallback onResize, UpdateCallback onUpdate) -> bool
+auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
+                               void* const /*nativeDisplay*/,
+                               void const* const windowId,
+                               ResizeCallback onResize,
+                               CloseCallback /*onClose*/,
+                               CloseCallback /*onDestroy*/,
+                               UpdateCallback onUpdate) -> bool
 {
     if (nativeHandle == 0u)
     {
@@ -124,20 +131,24 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
 
     mImpl->entries.push_back(Impl::Entry{++mImpl->nextId,
                                          nativeHandle,
+                                         windowId,
                                          hwnd,
                                          onResize ? std::make_shared<ResizeCallback>(std::move(onResize)) : nullptr,
                                          onUpdate ? std::make_shared<UpdateCallback>(std::move(onUpdate)) : nullptr});
     return true;
 }
 
-auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/) noexcept -> bool
+auto WindowLoop::removeWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/, void const* const windowId) noexcept -> bool
 {
-    if (nativeHandle == 0u)
-    {
-        return false;
-    }
-
-    auto const it = conf::ranges::find_if(mImpl->entries, [nativeHandle](Impl::Entry const& entry) { return entry.nativeHandle == nativeHandle; });
+    auto const it = conf::ranges::find_if(mImpl->entries,
+                                          [nativeHandle, windowId](Impl::Entry const& entry)
+                                          {
+                                              if (nativeHandle != 0u)
+                                              {
+                                                  return entry.nativeHandle == nativeHandle;
+                                              }
+                                              return windowId != nullptr && entry.windowId == windowId;
+                                          });
     if (it == mImpl->entries.end())
     {
         return false;

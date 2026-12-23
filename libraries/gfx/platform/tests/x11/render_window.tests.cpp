@@ -353,4 +353,209 @@ TEST_CASE("Shared-display WindowLoop filters queued events by wrapped window", "
     }
 }
 
+TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11 window ownership", "[morpheus.gfx.x11.window_loop.close]")
+{
+    if (std::getenv("DISPLAY") == nullptr)
+    {
+        return; // LCOV_EXCL_LINE
+    }
+
+    auto const queueDeleteMessage = [](::Display* const display, ::Window const window)
+    {
+        Atom const wmProtocols = XInternAtom(display, "WM_PROTOCOLS", False);
+        Atom const wmDeleteWindow = XInternAtom(display, "WM_DELETE_WINDOW", False);
+        REQUIRE(wmProtocols != None);
+        REQUIRE(wmDeleteWindow != None);
+
+        XEvent closeEvent{};
+        closeEvent.type = ClientMessage;
+        closeEvent.xclient.display = display;
+        closeEvent.xclient.window = window;
+        closeEvent.xclient.message_type = wmProtocols;
+        closeEvent.xclient.format = 32;
+        closeEvent.xclient.data.l[0] = static_cast<long>(wmDeleteWindow);
+        XPutBackEvent(display, &closeEvent);
+    };
+
+    // 1. Owned windows: WM_DELETE_WINDOW destroys the closed window immediately while other tracked windows stay open.
+    {
+        RenderWindow::Config config;
+        config.width = 200u;
+        config.height = 150u;
+        config.visible = false;
+
+        auto ownedAResult = RenderWindow::create(config);
+        REQUIRE(ownedAResult.has_value());
+        auto ownedBResult = RenderWindow::create(config);
+        REQUIRE(ownedBResult.has_value());
+
+        auto& ownedA = ownedAResult.value();
+        auto& ownedB = ownedBResult.value();
+        auto* const displayA = ownedA.getDisplay();
+        auto const handleA = ownedA.getHandle();
+        auto* const displayB = ownedB.getDisplay();
+        auto const handleB = ownedB.getHandle();
+        REQUIRE(displayA != nullptr);
+        REQUIRE(handleA != RenderWindow::WindowHandle{});
+        REQUIRE(displayB != nullptr);
+        REQUIRE(handleB != RenderWindow::WindowHandle{});
+
+        // Created windows advertise WM_DELETE_WINDOW in WM_PROTOCOLS.
+        {
+            Atom const wmDeleteWindow = XInternAtom(displayA, "WM_DELETE_WINDOW", False);
+            Atom* protocols = nullptr;
+            int protocolCount = 0;
+            REQUIRE(XGetWMProtocols(displayA, handleA, &protocols, &protocolCount) != 0);
+            XFreePtr<Atom> const protocolsGuard(protocols);
+            bool hasDeleteProtocol = false;
+            for (int i = 0; i < protocolCount; ++i)
+            {
+                if (protocols[i] == wmDeleteWindow)
+                {
+                    hasDeleteProtocol = true;
+                    break;
+                }
+            }
+            REQUIRE(hasDeleteProtocol);
+        }
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(ownedA));
+        REQUIRE(loop.addWindow(ownedB));
+        REQUIRE(loop.windowCount() == 2u);
+
+        queueDeleteMessage(displayA, handleA);
+        REQUIRE(loop.pollEvents());
+        REQUIRE(loop.windowCount() == 1u);
+        REQUIRE(ownedA.getHandle() == RenderWindow::WindowHandle{});
+        REQUIRE(ownedA.getDisplay() == displayA);
+        REQUIRE(ownedB.getHandle() == handleB);
+        REQUIRE_FALSE(loop.addWindow(ownedA));
+
+        // The native X11 window for ownedA must already be destroyed on the server.
+        {
+            ScopedXErrorHandler errorHandler(displayA);
+            XWindowAttributes attrs{};
+            (void)XGetWindowAttributes(displayA, handleA, &attrs);
+            REQUIRE(errorHandler.syncAndCheck());
+        }
+
+        // Calling close() again on an already-closed owned window is a safe no-op.
+        ownedA.close();
+
+        // Closing the remaining window exits run() and destroys its native handle.
+        queueDeleteMessage(displayB, handleB);
+        loop.run();
+        REQUIRE(loop.empty());
+        REQUIRE(ownedB.getHandle() == RenderWindow::WindowHandle{});
+        {
+            ScopedXErrorHandler errorHandler(displayB);
+            XWindowAttributes attrs{};
+            (void)XGetWindowAttributes(displayB, handleB, &attrs);
+            REQUIRE(errorHandler.syncAndCheck());
+        }
+    }
+
+    // 2. Externally attached windows: WM_DELETE_WINDOW detaches from the loop without destroying the borrowed handle.
+    {
+        RenderWindow::Config hostConfig;
+        hostConfig.width = 180u;
+        hostConfig.height = 120u;
+        hostConfig.visible = false;
+
+        auto hostResult = RenderWindow::create(hostConfig);
+        REQUIRE(hostResult.has_value());
+        auto& host = hostResult.value();
+        XSync(host.getDisplay(), False);
+
+        auto attachedResult = RenderWindow::attach(host.getDisplay(), host.getHandle());
+        REQUIRE(attachedResult.has_value());
+        auto& attached = attachedResult.value();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(attached));
+        queueDeleteMessage(host.getDisplay(), host.getHandle());
+        loop.run();
+        REQUIRE(loop.empty());
+
+        REQUIRE(attached.getHandle() == host.getHandle());
+        attached.close();
+        REQUIRE(attached.getHandle() == host.getHandle());
+
+        // The borrowed native X11 window must still be alive for its external owner.
+        {
+            ScopedXErrorHandler errorHandler(host.getDisplay());
+            XWindowAttributes attrs{};
+            REQUIRE(XGetWindowAttributes(host.getDisplay(), host.getHandle(), &attrs) != 0);
+            REQUIRE_FALSE(errorHandler.syncAndCheck());
+        }
+    }
+
+    // 3. Owned window destroyed externally: DestroyNotify releases ownership without double-destroying on teardown.
+    {
+        RenderWindow::Config config;
+        config.width = 160u;
+        config.height = 120u;
+        config.visible = false;
+
+        auto ownedResult = RenderWindow::create(config);
+        REQUIRE(ownedResult.has_value());
+        auto& owned = ownedResult.value();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(owned));
+
+        XDestroyWindow(owned.getDisplay(), owned.getHandle());
+        XSync(owned.getDisplay(), False);
+
+        loop.run();
+        REQUIRE(loop.empty());
+        REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
+    }
+
+    // 4. Closing an owned window directly still allows immediate removal from WindowLoop by registration identity.
+    {
+        RenderWindow::Config config;
+        config.width = 160u;
+        config.height = 120u;
+        config.visible = false;
+
+        auto ownedResult = RenderWindow::create(config);
+        REQUIRE(ownedResult.has_value());
+        auto& owned = ownedResult.value();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(owned));
+        owned.close();
+        REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
+        REQUIRE(loop.removeWindow(owned));
+        REQUIRE(loop.empty());
+    }
+
+    // 5. Native destruction preceding WM_DELETE_WINDOW dispatch completes without triggering a BadWindow abort.
+    {
+        RenderWindow::Config config;
+        config.width = 160u;
+        config.height = 120u;
+        config.visible = false;
+
+        auto ownedResult = RenderWindow::create(config);
+        REQUIRE(ownedResult.has_value());
+        auto& owned = ownedResult.value();
+        auto* const display = owned.getDisplay();
+        auto const handle = owned.getHandle();
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(owned));
+
+        XDestroyWindow(display, handle);
+        XSync(display, False);
+        queueDeleteMessage(display, handle);
+
+        loop.run();
+        REQUIRE(loop.empty());
+        REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
+    }
+}
+
 } // namespace morpheus::gfx::x11
