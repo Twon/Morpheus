@@ -135,12 +135,9 @@ private:
         }
     }
 
-    auto addWindowImpl(std::uintptr_t nativeHandle,
-                       void* nativeDisplay,
-                       ResizeCallback onResize,
-                       CloseCallback onClose,
-                       CloseCallback onDestroy,
-                       UpdateCallback onUpdate) -> bool;
+    auto addWindowImpl(
+        std::uintptr_t nativeHandle, void* nativeDisplay, ResizeCallback onResize, CloseCallback onClose, CloseCallback onDestroy, UpdateCallback onUpdate)
+        -> bool;
     auto removeWindowImpl(std::uintptr_t nativeHandle, void* nativeDisplay) noexcept -> bool;
 
     conf::vt::indirect<Impl> mImpl;
