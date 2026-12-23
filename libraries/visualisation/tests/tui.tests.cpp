@@ -240,6 +240,7 @@ TEST_CASE("Test Visualisation facade encapsulates render system and window creat
         REQUIRE(succeeded.has_value());
         REQUIRE(succeeded->windowCount() == 1u);
         succeeded->run();
+        StubWindow{}.close();
 
         // Multi-window creation and dynamic addWindow/attachWindow
         gfx::WindowConfig primaryConfig;
