@@ -101,11 +101,12 @@ public:
         -> conf::exp::expected<std::size_t, std::string>;
 
     /// Assign or replace the per-iteration update callback for the window at \p index.
+    /// \note Must be called while run() is not executing; dynamic callback updates during run() are not yet supported.
     /// \param[in] index
     ///     Zero-based window index.
     /// \param[in] onUpdate
     ///     Callback to invoke on each loop iteration.
-    /// \return `true` if \p index is valid; `false` otherwise.
+    /// \return `true` if \p index is valid and run() is not active; `false` otherwise.
     auto setWindowUpdateCallback(std::size_t index, UpdateCallback onUpdate) -> bool;
 
     /// Query the number of windows managed by this visualisation.
@@ -140,17 +141,23 @@ private:
     ///       references to registered windows in resize callbacks) and across moves of `Visualisation`.
     using WindowEntryStorage = std::vector<conf::vt::indirect<WindowEntry>>;
 
-    explicit Visualisation(RenderSystemType&& renderSystem, WindowEntryStorage&& windows) noexcept;
+    explicit Visualisation(RenderSystemType&& renderSystem, WindowEntryStorage&& windows);
 
     RenderSystemType mRenderSystem;
     WindowEntryStorage mWindows;
+    gfx::WindowLoop mWindowLoop;
 };
 
 template <gfx::concepts::RenderSystem R>
-Visualisation<R>::Visualisation(RenderSystemType&& renderSystem, WindowEntryStorage&& windows) noexcept
+Visualisation<R>::Visualisation(RenderSystemType&& renderSystem, WindowEntryStorage&& windows)
     : mRenderSystem(std::move(renderSystem))
     , mWindows(std::move(windows))
-{}
+{
+    for (auto& entry : mWindows)
+    {
+        (void)mWindowLoop.addWindow(entry->window, entry->onUpdate);
+    }
+}
 
 template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::create(R&& renderSystem, gfx::WindowConfig const& config) -> conf::exp::expected<Visualisation<R>, std::string>
@@ -219,6 +226,8 @@ auto Visualisation<R>::addWindow(gfx::WindowConfig const& config, UpdateCallback
         return conf::exp::unexpected(std::move(window).error());
     }
     mWindows.emplace_back(std::in_place, std::move(window).value(), std::move(onUpdate));
+    auto& entry = *mWindows.back();
+    (void)mWindowLoop.addWindow(entry.window, entry.onUpdate);
     return mWindows.size() - 1u;
 }
 
@@ -232,29 +241,35 @@ auto Visualisation<R>::attachWindow(WindowHandle const externalWindowHandle, gfx
         return conf::exp::unexpected(std::move(window).error());
     }
     mWindows.emplace_back(std::in_place, std::move(window).value(), std::move(onUpdate));
+    auto& entry = *mWindows.back();
+    (void)mWindowLoop.addWindow(entry.window, entry.onUpdate);
     return mWindows.size() - 1u;
 }
 
 template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::setWindowUpdateCallback(std::size_t const index, UpdateCallback onUpdate) -> bool
 {
-    if (index >= mWindows.size())
+    if (index >= mWindows.size() || mWindowLoop.isRunning())
     {
         return false;
     }
-    mWindows[index]->onUpdate = std::move(onUpdate);
+    auto& entry = *mWindows[index];
+    entry.onUpdate = std::move(onUpdate);
+    if (mWindowLoop.removeWindow(entry.window))
+    {
+        (void)mWindowLoop.addWindow(entry.window, entry.onUpdate);
+    }
     return true;
 }
 
 template <gfx::concepts::RenderSystem R>
 auto Visualisation<R>::run() -> void
 {
-    gfx::WindowLoop loop;
-    for (auto& entry : mWindows)
+    if (mWindowLoop.isRunning())
     {
-        (void)loop.addWindow(entry->window, entry->onUpdate);
+        return;
     }
-    loop.run();
+    mWindowLoop.run();
 }
 
 } // namespace morpheus::vis
