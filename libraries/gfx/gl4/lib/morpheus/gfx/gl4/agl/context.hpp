@@ -70,6 +70,9 @@ public:
     /// Updates the attached OpenGL drawable state (for example after resizing or moving the host view/window).
     auto update() -> void;
 
+    /// Detaches any Cocoa drawable bound to this context without destroying the underlying CGL context.
+    auto detachDrawable() noexcept -> void;
+
     /// Sets the vertical synchronisation swap interval (0 = disabled, 1 = sync to vertical retrace).
     /// \param interval The swap interval value to configure.
     /// \return An expected holding void on success or an error message on failure.

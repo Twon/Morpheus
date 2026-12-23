@@ -138,4 +138,15 @@ void Context::disable()
     MORPHEUS_WGL_VERIFY(wglMakeCurrent(nullptr, nullptr));
 }
 
+void Context::detachDrawable() noexcept
+{
+    if (bool const isCurrentContext = mGLContext && ::wglGetCurrentContext() == mGLContext.get(); isCurrentContext)
+    {
+        (void)::wglMakeCurrent(nullptr, nullptr);
+    }
+    mGLContext.reset();
+    mDeviceContext.reset();
+    mOwningWindow.reset();
+}
+
 } // namespace morpheus::gfx::gl4::wgl

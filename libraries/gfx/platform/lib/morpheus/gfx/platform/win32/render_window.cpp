@@ -605,4 +605,16 @@ void RenderWindow::resize()
     }
 }
 
+void RenderWindow::close() noexcept
+{
+    auto* const owned = std::get_if<wil::unique_hwnd>(&mWindow);
+    if (bool const hasOwnedWindow = owned != nullptr && static_cast<bool>(*owned); !hasOwnedWindow)
+    {
+        return;
+    }
+
+    wil::unique_hwnd localWindow{owned->release()};
+    ::SetWindowLongPtr(localWindow.get(), 0, 0);
+}
+
 } // namespace morpheus::gfx::win32

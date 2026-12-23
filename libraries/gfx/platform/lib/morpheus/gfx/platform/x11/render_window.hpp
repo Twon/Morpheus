@@ -143,6 +143,9 @@ public:
     /// destroyed handle without invoking XDestroyWindow. No-op for externally attached windows.
     void onNativeWindowDestroyed() noexcept;
 
+    /// Queries whether this window currently owns its underlying X11 window handle.
+    [[nodiscard]] auto ownsHandle() const noexcept -> bool { return mOwnedWindow.allocated(); }
+
     /// Access the underlying X11 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return hasValidNativeWindow() ? mWindowHandle : WindowHandle{}; }
 

@@ -236,6 +236,18 @@ RenderWindow::~RenderWindow() noexcept
     releaseResources();
 }
 
+auto RenderWindow::close() noexcept -> void
+{
+    if (bool const isExternallyAttached = !mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{}; isExternallyAttached)
+    {
+        return;
+    }
+
+    mWindow.setResizeCallback(std::nullopt);
+    releaseResources();
+    mWindow.close();
+}
+
 void RenderWindow::syncSwapChainToWindow() noexcept
 {
     WindowHandle const hWnd = mWindow.getHandle();

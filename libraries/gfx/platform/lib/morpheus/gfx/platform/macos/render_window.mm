@@ -539,6 +539,16 @@ void RenderWindow::resize()
     }
 }
 
+void RenderWindow::close() noexcept
+{
+    if (bool const hasOwnedWindow = mOwnsHandle && mHandle != nullptr; !hasOwnedWindow)
+    {
+        return;
+    }
+
+    releaseHandle();
+}
+
 auto RenderWindow::getViewHandle() const noexcept -> ViewHandle
 {
     @autoreleasepool

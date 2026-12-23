@@ -17,7 +17,7 @@ namespace morpheus::gfx::concepts
 /// \par Moved-from state
 ///     Implementations are move-only and must remain in a safe, well-defined empty state after being moved from:
 ///     destroying, reassigning, or invoking query/control methods (`visible()`, `hasFocus()`, `drawableWidth()`,
-///     `drawableHeight()`, `show()`, `resize()`, `getHandle()`) on a moved-from window must safely no-op
+///     `drawableHeight()`, `show()`, `resize()`, `close()`, `getHandle()`) on a moved-from window must safely no-op
 ///     or return neutral defaults without dereferencing a null OS handle.
 template <typename T>
 concept RenderWindow = requires(T t, T const ct) {
@@ -40,6 +40,7 @@ concept RenderWindow = requires(T t, T const ct) {
     { ct.getHandle() } -> std::same_as<typename T::WindowHandle>;
     { t.show() } -> std::same_as<void>;
     { t.resize() } -> std::same_as<void>;
+    { t.close() } -> std::same_as<void>;
     requires !std::is_copy_constructible_v<T>;
     requires !std::is_copy_assignable_v<T>;
     requires std::is_move_constructible_v<T>;

@@ -79,6 +79,9 @@ public:
     auto enable() -> Expected;
     auto disable() -> void;
 
+    /// Detaches and releases the OpenGL context and device context bound to the owning HWND.
+    auto detachDrawable() noexcept -> void;
+
     /// Gets the current OpenGL device context handle.
     auto getDC() const noexcept { return mDeviceContext.get(); }
 

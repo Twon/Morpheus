@@ -1,6 +1,7 @@
 #include <morpheus/core/base/platform.hpp>
 #include <morpheus/gfx/platform/concepts/render_system.hpp>
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
+#include <morpheus/gfx/platform/os.hpp>
 #include <morpheus/gfx/platform/window_loop.hpp>
 #include <morpheus/gfx/vulkan/render_system.hpp>
 
@@ -15,6 +16,10 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+    #include <X11/Xlib.h>
+#endif
 
 namespace morpheus::gfx::vulkan
 {
@@ -180,11 +185,34 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
         moved = std::move(secondResult).value();
         REQUIRE(moved.getHandle() == secondHandle);
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
         moved.close();
         REQUIRE(moved.getHandle() == RenderWindow::WindowHandle{});
+        moved.close();
+        REQUIRE(moved.getHandle() == RenderWindow::WindowHandle{});
+
+        // Closing an externally attached window preserves the borrowed native handle and surface
+        auto hostWindowResult = gfx::os::RenderWindow::create(config);
+        REQUIRE(hostWindowResult.has_value());
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
+        XSync(hostWindowResult->getDisplay(), False);
+#endif
+        auto attachedWindowResult = renderSystem->attachWindow(hostWindowResult->getHandle(), config);
+        REQUIRE(attachedWindowResult.has_value());
+        attachedWindowResult->close();
+        REQUIRE(attachedWindowResult->getHandle() == hostWindowResult->getHandle());
+
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
         moved.onNativeWindowDestroyed();
         REQUIRE(moved.getHandle() == RenderWindow::WindowHandle{});
+
+        // External native destruction of an owned window clears both the Vulkan surface and window handle
+        auto externalDestroyResult = renderSystem->createWindow(config);
+        REQUIRE(externalDestroyResult.has_value());
+        auto& externalDestroyWindow = externalDestroyResult.value();
+        XDestroyWindow(externalDestroyWindow.getDisplay(), externalDestroyWindow.getHandle());
+        XSync(externalDestroyWindow.getDisplay(), False);
+        externalDestroyWindow.onNativeWindowDestroyed();
+        REQUIRE(externalDestroyWindow.getHandle() == RenderWindow::WindowHandle{});
 #endif
 
         // Missing monitor without explicit bounds fails cleanly across all platforms

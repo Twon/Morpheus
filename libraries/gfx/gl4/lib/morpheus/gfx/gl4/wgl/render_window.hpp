@@ -98,6 +98,9 @@ public:
     /// Synchronises stored dimensions with the underlying Win32 window.
     auto resize() -> void { mWindow.resize(); }
 
+    /// \copydoc gfx::win32::RenderWindow::close()
+    auto close() noexcept -> void;
+
     /// Access the underlying Win32 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 

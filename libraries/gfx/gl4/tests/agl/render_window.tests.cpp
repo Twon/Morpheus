@@ -262,6 +262,33 @@ TEST_CASE("Create and operate an AGL RenderWindow", "[morpheus.gfx.gl4.agl.rende
         REQUIRE(prev);
         REQUIRE(CGLGetCurrentContext() == secondGL);
         moved.clearCurrent();
+
+        // Closing an owned window detaches the Cocoa drawable and clears the window handle.
+        moved.close();
+        REQUIRE(moved.getHandle() == nullptr);
+        REQUIRE(moved.context().getNativeContext() == nullptr);
+        moved.swapBuffers();
+        moved.close();
+        REQUIRE(moved.getHandle() == nullptr);
+    }
+
+    SECTION("Closing an externally attached window preserves the borrowed handle and drawable")
+    {
+        auto hostResult = gfx::macos::RenderWindow::create(hiddenWindowConfig("AGL Close Host", 240u, 160u));
+        REQUIRE(hostResult);
+        auto& host = hostResult.value();
+
+        auto attachedResult = RenderWindow::attach(host.getHandle());
+        REQUIRE(attachedResult);
+        auto& attached = attachedResult.value();
+
+        auto const hostHandle = host.getHandle();
+        auto const nativeContext = attached.context().getNativeContext();
+        REQUIRE(nativeContext != nullptr);
+
+        attached.close();
+        REQUIRE(attached.getHandle() == hostHandle);
+        REQUIRE(attached.context().getNativeContext() == nativeContext);
     }
 
     SECTION("Error paths return descriptive unexpected messages")

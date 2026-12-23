@@ -245,11 +245,11 @@ auto RenderWindow::resize() -> void
 
 auto RenderWindow::close() noexcept -> void
 {
-    mWindow.close();
-    if (bool const nativeWindowWasOwned = mWindow.getHandle() == WindowHandle{})
+    if (mWindow.ownsHandle())
     {
         mContext.detachDrawable();
     }
+    mWindow.close();
 }
 
 auto RenderWindow::onNativeWindowDestroyed() noexcept -> void
