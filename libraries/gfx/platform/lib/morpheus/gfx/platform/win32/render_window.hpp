@@ -18,10 +18,13 @@ namespace morpheus::gfx::win32
 namespace detail
 {
 
-/// Unregisters a Win32 window class atom owned by the current module.
-void unregisterWindowClass(ATOM classAtom) noexcept;
+/// Shared Win32 window class name used by all Morpheus-owned render windows.
+inline constexpr char const* kWindowClassName = "MorpheusRenderWindow";
 
-using UniqueWindowClass = wil::unique_any<ATOM, decltype(&unregisterWindowClass), unregisterWindowClass, wil::details::pointer_access_all, ATOM, ATOM, 0, ATOM>;
+/// Releases a shared reference to the Morpheus Win32 window class atom, unregistering it when the last owner closes.
+void releaseWindowClass(ATOM classAtom) noexcept;
+
+using SharedWindowClass = wil::unique_any<ATOM, decltype(&releaseWindowClass), releaseWindowClass, wil::details::pointer_access_all, ATOM, ATOM, 0, ATOM>;
 
 /// Holds either an owned Win32 window handle (destroyed on teardown) or a borrowed external handle.
 using MaybeOwnedHwnd = std::variant<wil::unique_hwnd, HWND>;
@@ -164,9 +167,9 @@ private:
     friend LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
     // Declaration order guarantees reverse-order teardown:
-    // mResizeCallback -> mWindow (DestroyWindow if owned) -> mWindowClass (UnregisterClass) -> mHInstance.
+    // mResizeCallback -> mWindow (DestroyWindow if owned) -> mWindowClass (UnregisterClass when last window closes) -> mHInstance.
     std::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
-    detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
+    detail::SharedWindowClass mWindowClass;        ///< Shared RAII handle unregistering the Win32 window class atom when the last window closes.
     detail::MaybeOwnedHwnd mWindow;                ///< Owned or borrowed OS window handle.
     std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };

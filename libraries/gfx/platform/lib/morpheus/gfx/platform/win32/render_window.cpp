@@ -9,24 +9,92 @@
 #include <wil/win32_helpers.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <limits>
+#include <mutex>
 #include <tuple>
 #include <utility>
 
 namespace morpheus::gfx::win32
 {
 
+LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
+
 namespace detail
 {
 
-void unregisterWindowClass(ATOM const classAtom) noexcept
+namespace
 {
-    ::UnregisterClass(MAKEINTATOM(classAtom), wil::GetModuleInstanceHandle());
+
+struct SharedWindowClassState
+{
+    std::mutex mutex;
+    ATOM atom = 0;
+    HINSTANCE hInstance = nullptr;
+    std::size_t refCount = 0u;
+};
+
+[[nodiscard]] auto sharedWindowClassState() noexcept -> SharedWindowClassState&
+{
+    static SharedWindowClassState state;
+    return state;
+}
+
+} // namespace
+
+auto acquireWindowClass(HINSTANCE const hInstance) -> conf::exp::expected<SharedWindowClass, DWORD>
+{
+    auto& state = sharedWindowClassState();
+    std::scoped_lock const lock{state.mutex};
+    if (state.refCount == 0u)
+    {
+        ::WNDCLASS const wcex{.style = CS_OWNDC,
+                              .lpfnWndProc = WndProc,
+                              .cbClsExtra = 0,
+                              .cbWndExtra = sizeof(RenderWindow*), // Reserve space for the Window pointer returned by GetWindowLong
+                              .hInstance = hInstance,
+                              .hIcon = ::LoadIcon(nullptr, IDI_APPLICATION),
+                              .hCursor = ::LoadCursor(nullptr, IDC_ARROW),
+                              .hbrBackground = (HBRUSH)(COLOR_WINDOW + 1),
+                              .lpszMenuName = nullptr,
+                              .lpszClassName = kWindowClassName};
+
+        ATOM const classAtom = ::RegisterClass(&wcex);
+        if (classAtom == 0)
+        {
+            return conf::exp::unexpected(::GetLastError());
+        }
+        state.atom = classAtom;
+        state.hInstance = hInstance;
+    }
+    ++state.refCount;
+    return SharedWindowClass{state.atom};
+}
+
+void releaseWindowClass(ATOM const classAtom) noexcept
+{
+    if (classAtom == 0)
+    {
+        return;
+    }
+
+    auto& state = sharedWindowClassState();
+    std::scoped_lock const lock{state.mutex};
+    if (state.refCount == 0u || state.atom != classAtom)
+    {
+        return;
+    }
+
+    --state.refCount;
+    if (state.refCount == 0u)
+    {
+        ::UnregisterClass(MAKEINTATOM(state.atom), state.hInstance);
+        state.atom = 0;
+        state.hInstance = nullptr;
+    }
 }
 
 } // namespace detail
-
-LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
 namespace
 {
@@ -225,28 +293,6 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 namespace
 {
 
-auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::exp::expected<detail::UniqueWindowClass, DWORD>
-{
-    ::WNDCLASS const wcex{.style = CS_OWNDC,
-                          .lpfnWndProc = WndProc,
-                          .cbClsExtra = 0,
-                          .cbWndExtra = sizeof(RenderWindow*), // Reserve space for the Window pointer returned by GetWindowLong
-                          .hInstance = hInstance,
-                          .hIcon = ::LoadIcon(nullptr, IDI_APPLICATION),
-                          .hCursor = ::LoadCursor(nullptr, IDC_ARROW),
-                          .hbrBackground = (HBRUSH)(COLOR_WINDOW + 1),
-                          .lpszMenuName = nullptr,
-                          .lpszClassName = windowName.c_str()};
-
-    // Register class with the game application details
-    ATOM const classAtom = ::RegisterClass(&wcex);
-    if (classAtom == 0)
-    {
-        return conf::exp::unexpected(GetLastError());
-    }
-    return detail::UniqueWindowClass{classAtom};
-}
-
 struct WindowPlacement
 {
     Monitor::PixelDiff x = 0;
@@ -260,7 +306,7 @@ struct WindowPlacement
 auto createWindow(RenderWindow::Config const& config, RenderWindow& window, WindowPlacement const& placement, HINSTANCE hInstance)
     -> conf::exp::expected<HWND, std::string>
 {
-    auto const windowHandle = ::CreateWindow(config.windowName.c_str(),
+    auto const windowHandle = ::CreateWindow(detail::kWindowClassName,
                                              config.windowName.c_str(),
                                              placement.style,
                                              placement.x,
@@ -379,27 +425,19 @@ void RenderWindow::onNativeWindowDestroyed(HWND const hWnd) noexcept
 
 auto RenderWindow::create(Config const& config) -> Expected
 {
-    using RegisteredComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass>;
-    using CreatedComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass, HWND>;
+    using RegisteredComponents = std::tuple<WindowPlacement, detail::SharedWindowClass>;
+    using CreatedComponents = std::tuple<WindowPlacement, detail::SharedWindowClass, HWND>;
 
     HINSTANCE const hInstance = wil::GetModuleInstanceHandle();
     RenderWindow thisWindow(config);
 
-    auto const registerClassAndIgnoreDuplicates = [&config, hInstance](WindowPlacement placement) -> conf::exp::expected<RegisteredComponents, std::string>
+    auto const acquireSharedClass = [hInstance](WindowPlacement placement) -> conf::exp::expected<RegisteredComponents, std::string>
     {
-        auto const makeTuple = [&placement](detail::UniqueWindowClass classAtom) -> RegisteredComponents
+        auto const makeTuple = [&placement](detail::SharedWindowClass classAtom) -> RegisteredComponents
         { return RegisteredComponents{std::move(placement), std::move(classAtom)}; };
-        auto const ignoreAlreadyRegistered = [&placement](DWORD error) -> conf::exp::expected<RegisteredComponents, DWORD>
-        {
-            if (error == ERROR_CLASS_ALREADY_EXISTS)
-            {
-                return RegisteredComponents{std::move(placement), detail::UniqueWindowClass{}};
-            }
-            return conf::exp::unexpected(error);
-        };
-        auto const toString = [](DWORD error) -> std::string { return GetLastErrorString(error); };
+        auto const toString = [](DWORD const error) -> std::string { return GetLastErrorString(error); };
 
-        return registerClass(hInstance, config.windowName).transform(makeTuple).or_else(ignoreAlreadyRegistered).transform_error(toString);
+        return detail::acquireWindowClass(hInstance).transform(makeTuple).transform_error(toString);
     };
 
     auto const constructWindow = [&config, &thisWindow, hInstance](RegisteredComponents&& registered) -> conf::exp::expected<CreatedComponents, std::string>
@@ -413,7 +451,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         return CreatedComponents{std::move(placement), std::move(classAtom), windowResult.value()};
     };
 
-    auto components = resolveWindowPlacement(config).and_then(registerClassAndIgnoreDuplicates).and_then(constructWindow);
+    auto components = resolveWindowPlacement(config).and_then(acquireSharedClass).and_then(constructWindow);
 
     if (!components)
     {
@@ -608,13 +646,17 @@ void RenderWindow::resize()
 void RenderWindow::close() noexcept
 {
     auto* const owned = std::get_if<wil::unique_hwnd>(&mWindow);
-    if (bool const hasOwnedWindow = owned != nullptr && static_cast<bool>(*owned); !hasOwnedWindow)
+    if (owned == nullptr)
     {
         return;
     }
 
-    wil::unique_hwnd localWindow{owned->release()};
-    ::SetWindowLongPtr(localWindow.get(), 0, 0);
+    if (*owned)
+    {
+        wil::unique_hwnd localWindow{owned->release()};
+        ::SetWindowLongPtr(localWindow.get(), 0, 0);
+    }
+    mWindowClass.reset();
 }
 
 } // namespace morpheus::gfx::win32
