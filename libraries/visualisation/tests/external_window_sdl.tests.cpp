@@ -512,4 +512,79 @@ TEMPLATE_LIST_TEST_CASE("Morpheus RenderSystem and Visualisation wrap an externa
     }
 }
 
+TEMPLATE_LIST_TEST_CASE("Visualisation forwards dynamic attachWindow during active run()",
+                        "[morpheus.external_window.sdl.visualisation_dynamic]",
+                        AvailableRenderSystems)
+{
+    using RenderSystem = TestType;
+
+    constexpr bool canConstructRenderSystem =
+        std::default_initializable<RenderSystem> || requires(typename RenderSystem::Adapter const& adapter) { RenderSystem::create(adapter); };
+
+    if constexpr (!canConstructRenderSystem)
+    {
+        return;
+    }
+    else
+    {
+        if (!SdlTestRuntime::ensureInitialized())
+        {
+            SKIP("SDL3 video runtime could not be initialised"); // LCOV_EXCL_LINE
+        }
+
+        auto renderSystem = tryCreateRenderSystem<RenderSystem>();
+        if (!renderSystem.has_value())
+        {
+            SKIP("No usable graphics adapter available for " << RenderSystem::getGraphicsApi()); // LCOV_EXCL_LINE
+        }
+
+        SdlHostWindow primary("Morpheus Vis Dynamic Primary", 240, 160);
+        SdlHostWindow secondary("Morpheus Vis Dynamic Secondary", 200, 140);
+        REQUIRE(primary.window != nullptr);
+        REQUIRE(secondary.window != nullptr);
+
+        auto visResult = Visualisation<RenderSystem>::attach(std::move(*renderSystem), primary.nativeHandle);
+        REQUIRE(visResult.has_value());
+        Visualisation<RenderSystem> vis(std::move(*visResult));
+        REQUIRE(vis.windowCount() == 1u);
+
+        int primaryTicks = 0;
+        int secondaryTicks = 0;
+        bool callbackMutationRejectedWhileRunning = false;
+        bool secondaryAttached = false;
+
+        REQUIRE(vis.setWindowUpdateCallback(0u,
+                                            [&]
+                                            {
+                                                ++primaryTicks;
+                                                if (!secondaryAttached)
+                                                {
+                                                    callbackMutationRejectedWhileRunning = !vis.setWindowUpdateCallback(0u, {});
+                                                    auto added = vis.attachWindow(secondary.nativeHandle,
+                                                                                  {},
+                                                                                  [&]
+                                                                                  {
+                                                                                      ++secondaryTicks;
+                                                                                      if (secondaryTicks >= 2)
+                                                                                      {
+                                                                                          secondary.destroy();
+                                                                                          primary.destroy();
+                                                                                      }
+                                                                                  });
+                                                    REQUIRE(added.has_value());
+                                                    REQUIRE(*added == 1u);
+                                                    secondaryAttached = true;
+                                                }
+                                            }));
+
+        vis.run();
+
+        REQUIRE(primaryTicks >= 1);
+        REQUIRE(secondaryAttached);
+        REQUIRE(callbackMutationRejectedWhileRunning);
+        REQUIRE(secondaryTicks == 2);
+        REQUIRE(vis.windowCount() == 2u);
+    }
+}
+
 } // namespace morpheus::vis::test
