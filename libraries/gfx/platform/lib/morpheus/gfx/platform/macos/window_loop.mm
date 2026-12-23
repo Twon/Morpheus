@@ -47,6 +47,7 @@ struct WindowLoop::Impl {
         void const* windowId = nullptr;
         NSWindow* hostWindow = nil;
         std::shared_ptr<ResizeCallback> onResize;
+        std::shared_ptr<CloseCallback> onClose;
         std::shared_ptr<UpdateCallback> onUpdate;
         id closeObserver = nil;
         id resizeObserver = nil;
@@ -111,16 +112,25 @@ struct WindowLoop::Impl {
 
     void pruneClosed() noexcept
     {
+        std::vector<std::shared_ptr<CloseCallback>> closeCallbacks;
         @autoreleasepool
         {
-            std::erase_if(entries, [this](Entry& entry) {
+            std::erase_if(entries, [this, &closeCallbacks](Entry& entry) {
                 if (!entry.closed)
                 {
                     return false;
                 }
                 removeObservers(entry);
+                if (entry.onClose)
+                {
+                    closeCallbacks.push_back(std::move(entry.onClose));
+                }
                 return true;
             });
+            for (auto const& callback : closeCallbacks)
+            {
+                (*callback)();
+            }
         }
     }
 
@@ -170,7 +180,7 @@ WindowLoop::WindowLoop(WindowLoop&&) noexcept = default;
 auto WindowLoop::operator=(WindowLoop&&) noexcept -> WindowLoop& = default;
 
 auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*nativeDisplay*/, void const* const windowId, ResizeCallback onResize,
-                               CloseCallback /*onClose*/, CloseCallback /*onDestroy*/, UpdateCallback onUpdate) -> bool
+                               CloseCallback onClose, CloseCallback /*onDestroy*/, UpdateCallback onUpdate) -> bool
 {
     if (nativeHandle == 0u)
     {
@@ -201,6 +211,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle, void* const /*
         entry.windowId = windowId;
         entry.hostWindow = hostWindow;
         entry.onResize = onResize ? std::make_shared<ResizeCallback>(std::move(onResize)) : nullptr;
+        entry.onClose = onClose ? std::make_shared<CloseCallback>(std::move(onClose)) : nullptr;
         entry.onUpdate = onUpdate ? std::make_shared<UpdateCallback>(std::move(onUpdate)) : nullptr;
 
         Impl* const impl = std::addressof(*mImpl);

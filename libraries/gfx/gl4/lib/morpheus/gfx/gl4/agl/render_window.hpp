@@ -126,6 +126,9 @@ public:
     /// Synchronises stored dimensions with the underlying Cocoa window/view and updates the OpenGL drawable.
     auto resize() -> void;
 
+    /// \copydoc gfx::macos::RenderWindow::close()
+    auto close() noexcept -> void;
+
     /// Swaps the front and back buffers of the attached OpenGL drawable.
     auto swapBuffers() -> void;
 

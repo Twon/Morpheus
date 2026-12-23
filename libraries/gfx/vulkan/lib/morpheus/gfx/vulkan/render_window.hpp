@@ -83,6 +83,14 @@ public:
     /// Synchronises stored dimensions and backing surface metrics with the native OS window.
     auto resize() -> void { mWindow.resize(); }
 
+    /// Completes a close request for this window.
+    /// \details
+    ///     For owned windows, destroys the Vulkan presentation surface before closing the
+    ///     underlying native OS window so surface teardown obeys platform lifetime ordering.
+    ///     For externally attached windows, this is a no-op so both the borrowed native handle
+    ///     and presentation surface remain intact.
+    auto close() noexcept -> void;
+
     /// Access the underlying native OS window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 
@@ -90,11 +98,15 @@ public:
     /// Access the underlying X11 display connection.
     [[nodiscard]] auto getDisplay() const noexcept -> gfx::x11::Display* { return mWindow.getDisplay(); }
 
-    /// \copydoc gfx::x11::RenderWindow::close()
-    auto close() noexcept -> void { mWindow.close(); }
-
     /// \copydoc gfx::x11::RenderWindow::onNativeWindowDestroyed()
-    auto onNativeWindowDestroyed() noexcept -> void { mWindow.onNativeWindowDestroyed(); }
+    auto onNativeWindowDestroyed() noexcept -> void
+    {
+        if (mWindow.ownsHandle())
+        {
+            mSurface.clear();
+        }
+        mWindow.onNativeWindowDestroyed();
+    }
 #endif
 
 private:

@@ -182,4 +182,16 @@ auto RenderWindow::attach(vk::raii::Instance const& instance, WindowHandle const
     return Expected(RenderWindow(std::move(window), std::move(surfaceResult).value()));
 }
 
+auto RenderWindow::close() noexcept -> void
+{
+    if (!mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{})
+    {
+        return;
+    }
+
+    // Destroy the Vulkan presentation surface while its underlying native window is still alive.
+    mSurface.clear();
+    mWindow.close();
+}
+
 } // namespace morpheus::gfx::vulkan

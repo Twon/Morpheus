@@ -236,6 +236,18 @@ RenderWindow::~RenderWindow() noexcept
     releaseResources();
 }
 
+auto RenderWindow::close() noexcept -> void
+{
+    if (!mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{})
+    {
+        return;
+    }
+
+    mWindow.setResizeCallback(std::nullopt);
+    releaseResources();
+    mWindow.close();
+}
+
 void RenderWindow::syncSwapChainToWindow() noexcept
 {
     WindowHandle const hWnd = mWindow.getHandle();

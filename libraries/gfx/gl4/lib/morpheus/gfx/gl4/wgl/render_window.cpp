@@ -76,4 +76,15 @@ auto RenderWindow::attach(WindowHandle const handle, Config const& config) -> Ex
     return Expected(RenderWindow(std::move(windowResult).value(), std::move(contextResult).value()));
 }
 
+void RenderWindow::close() noexcept
+{
+    if (!mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{})
+    {
+        return;
+    }
+
+    mContext.detachDrawable();
+    mWindow.close();
+}
+
 } // namespace morpheus::gfx::gl4::wgl

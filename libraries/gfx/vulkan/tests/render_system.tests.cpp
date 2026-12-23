@@ -180,9 +180,12 @@ TEST_CASE("Vulkan RenderSystem creates an encapsulated RenderWindow with an inte
         moved = std::move(secondResult).value();
         REQUIRE(moved.getHandle() == secondHandle);
 
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
         moved.close();
         REQUIRE(moved.getHandle() == RenderWindow::WindowHandle{});
+        moved.close();
+        REQUIRE(moved.getHandle() == RenderWindow::WindowHandle{});
+
+#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
         moved.onNativeWindowDestroyed();
         REQUIRE(moved.getHandle() == RenderWindow::WindowHandle{});
 #endif

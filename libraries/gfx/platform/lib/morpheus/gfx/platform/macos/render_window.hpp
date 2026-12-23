@@ -107,6 +107,17 @@ public:
 
     void resize();
 
+    /// Completes a close request for this window.
+    /// \details
+    ///     For owned windows created via create(), closes and releases the underlying Cocoa NSWindow
+    ///     immediately and clears the handle so teardown does not repeat destruction.
+    ///     For externally attached windows created via attach(), this is a no-op so the
+    ///     caller's borrowed handle remains intact.
+    void close() noexcept;
+
+    /// Queries whether this window currently owns its underlying Cocoa NSWindow handle.
+    [[nodiscard]] auto ownsHandle() const noexcept -> bool { return mOwnsHandle && mHandle != nullptr; }
+
     /// Access the underlying OS Window handle (NSWindow* or wrapped NSView*).
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mHandle; }
 

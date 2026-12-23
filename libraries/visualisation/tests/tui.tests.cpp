@@ -181,6 +181,7 @@ struct StubWindow : gfx::RenderWindow
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return nullptr; }
     auto show() -> void {}
     auto resize() -> void {}
+    auto close() noexcept -> void {}
 };
 
 struct StubRenderSystem

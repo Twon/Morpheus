@@ -71,11 +71,7 @@ public:
         }
 
         ResizeCallback onResize = [&window]() { window.resize(); };
-        CloseCallback onClose;
-        if constexpr (requires { window.close(); })
-        {
-            onClose = [&window]() { window.close(); };
-        }
+        CloseCallback onClose = [&window]() { window.close(); };
         CloseCallback onDestroy;
         if constexpr (requires { window.onNativeWindowDestroyed(); })
         {

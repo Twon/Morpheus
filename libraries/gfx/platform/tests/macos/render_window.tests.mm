@@ -1,5 +1,6 @@
 #include <morpheus/gfx/platform/concepts/render_window.hpp>
 #include <morpheus/gfx/platform/macos/render_window.hpp>
+#include <morpheus/gfx/platform/window_loop.hpp>
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -163,6 +164,55 @@ TEST_CASE("Create, resize, and move a macOS platform RenderWindow", "[morpheus.g
                                 return RenderWindow::create(cfg);
                             }).get();
         REQUIRE_FALSE(workerResult);
+    }
+
+    SECTION("Closing an owned window releases the handle while attached windows remain intact")
+    {
+        RenderWindow::Config config;
+        config.windowName = "macOS Close Test";
+        config.width = 240u;
+        config.height = 160u;
+        config.visible = false;
+
+        auto ownedResult = RenderWindow::create(config);
+        REQUIRE(ownedResult);
+        RenderWindow owned(std::move(ownedResult).value());
+        REQUIRE(owned.ownsHandle());
+        REQUIRE(owned.getHandle() != nullptr);
+
+        owned.close();
+        REQUIRE_FALSE(owned.ownsHandle());
+        REQUIRE(owned.getHandle() == nullptr);
+        owned.close();
+        REQUIRE(owned.getHandle() == nullptr);
+
+        // Externally attached window must not release or clear the borrowed handle on close().
+        auto hostResult = RenderWindow::create(config);
+        REQUIRE(hostResult);
+        RenderWindow host(std::move(hostResult).value());
+        auto const hostHandle = host.getHandle();
+
+        auto attachedResult = RenderWindow::attach(hostHandle);
+        REQUIRE(attachedResult);
+        RenderWindow attached(std::move(attachedResult).value());
+        REQUIRE_FALSE(attached.ownsHandle());
+
+        attached.close();
+        REQUIRE(attached.getHandle() == hostHandle);
+
+        // Native NSWindow close notification through WindowLoop triggers close() on owned windows.
+        auto loopWindowResult = RenderWindow::create(config);
+        REQUIRE(loopWindowResult);
+        RenderWindow loopWindow(std::move(loopWindowResult).value());
+        auto* const nsWindow = static_cast<NSWindow*>(loopWindow.getHandle());
+        REQUIRE(nsWindow != nil);
+
+        gfx::WindowLoop loop;
+        REQUIRE(loop.addWindow(loopWindow));
+        [nsWindow close];
+        REQUIRE_FALSE(loop.pollEvents());
+        REQUIRE(loop.empty());
+        REQUIRE(loopWindow.getHandle() == nullptr);
     }
 }
 

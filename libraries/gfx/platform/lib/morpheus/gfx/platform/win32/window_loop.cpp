@@ -22,6 +22,7 @@ struct WindowLoop::Impl
         void const* windowId = nullptr;
         HWND hwnd = nullptr;
         std::shared_ptr<ResizeCallback> onResize;
+        std::shared_ptr<CloseCallback> onClose;
         std::shared_ptr<UpdateCallback> onUpdate;
     };
 
@@ -54,7 +55,24 @@ struct WindowLoop::Impl
 
     void pruneClosed() noexcept
     {
-        std::erase_if(entries, [](Entry const& entry) { return ::IsWindow(entry.hwnd) == FALSE; });
+        std::vector<std::shared_ptr<CloseCallback>> closeCallbacks;
+        std::erase_if(entries,
+                      [&closeCallbacks](Entry& entry)
+                      {
+                          if (::IsWindow(entry.hwnd) != FALSE)
+                          {
+                              return false;
+                          }
+                          if (entry.onClose)
+                          {
+                              closeCallbacks.push_back(std::move(entry.onClose));
+                          }
+                          return true;
+                      });
+        for (auto const& callback : closeCallbacks)
+        {
+            (*callback)();
+        }
     }
 
     [[nodiscard]] auto hasUpdateCallbacks() const noexcept -> bool
@@ -107,7 +125,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
                                void* const /*nativeDisplay*/,
                                void const* const windowId,
                                ResizeCallback onResize,
-                               CloseCallback /*onClose*/,
+                               CloseCallback onClose,
                                CloseCallback /*onDestroy*/,
                                UpdateCallback onUpdate) -> bool
 {
@@ -134,6 +152,7 @@ auto WindowLoop::addWindowImpl(std::uintptr_t const nativeHandle,
                                          windowId,
                                          hwnd,
                                          onResize ? std::make_shared<ResizeCallback>(std::move(onResize)) : nullptr,
+                                         onClose ? std::make_shared<CloseCallback>(std::move(onClose)) : nullptr,
                                          onUpdate ? std::make_shared<UpdateCallback>(std::move(onUpdate)) : nullptr});
     return true;
 }

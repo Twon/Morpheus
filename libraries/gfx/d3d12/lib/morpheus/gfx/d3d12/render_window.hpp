@@ -130,6 +130,14 @@ public:
     /// Synchronises stored dimensions with the underlying Win32 window and resizes the DXGI swap chain buffers.
     auto resize() -> void;
 
+    /// Completes a close request for this window.
+    /// \details
+    ///     For owned windows, drains pending GPU work, exits fullscreen if active, and releases all
+    ///     D3D12/DXGI swap chain resources before destroying the underlying Win32 HWND.
+    ///     For externally attached windows, this is a no-op so both the borrowed HWND and swap chain
+    ///     remain intact.
+    auto close() noexcept -> void;
+
     /// Access the underlying Win32 window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle { return mWindow.getHandle(); }
 

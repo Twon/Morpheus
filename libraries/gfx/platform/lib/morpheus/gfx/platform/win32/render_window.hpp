@@ -121,6 +121,21 @@ public:
 
     void resize();
 
+    /// Completes a close request for this window.
+    /// \details
+    ///     For owned windows created via create(), destroys the underlying Win32 HWND immediately
+    ///     and clears the handle so teardown does not repeat destruction.
+    ///     For externally attached windows created via attach(), this is a no-op so the
+    ///     caller's borrowed handle remains intact.
+    void close() noexcept;
+
+    /// Queries whether this window currently owns its underlying Win32 HWND handle.
+    [[nodiscard]] auto ownsHandle() const noexcept -> bool
+    {
+        auto const* const owned = std::get_if<wil::unique_hwnd>(&mWindow);
+        return owned != nullptr && static_cast<bool>(*owned);
+    }
+
     /// Access the underlying OS Window handle.
     [[nodiscard]] auto getHandle() const noexcept -> WindowHandle
     {

@@ -144,6 +144,12 @@ TEST_CASE("Wrap an externally owned Win32 HWND without taking ownership", "[morp
             moved.resize();
             REQUIRE(moved.width() == 360u);
             REQUIRE(moved.height() == 240u);
+
+            // Closing an externally attached window must preserve the borrowed HWND
+            REQUIRE_FALSE(moved.ownsHandle());
+            moved.close();
+            REQUIRE(moved.getHandle() == externalHwnd);
+            REQUIRE(::IsWindow(externalHwnd) != 0);
         }
 
         // Caller still owns the external HWND and its extra window data after Morpheus RenderWindow is destroyed

@@ -280,6 +280,12 @@ void Context::update()
     }
 }
 
+void Context::detachDrawable() noexcept
+{
+    mNativeContext.reset();
+    mOwningWindow.reset();
+}
+
 auto Context::setSwapInterval(std::int32_t const interval) -> conf::exp::expected<void, std::string>
 {
     if (!mGLContext)

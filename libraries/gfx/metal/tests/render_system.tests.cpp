@@ -59,6 +59,12 @@ TEST_CASE("Metal RenderSystem creates an encapsulated RenderWindow backed by the
     REQUIRE(moved.getHandle() == originalHandle);
     REQUIRE(window.getHandle() == nullptr);
 
+    window.close();
+    moved.close();
+    REQUIRE(moved.getHandle() == nullptr);
+    moved.close();
+    REQUIRE(moved.getHandle() == nullptr);
+
     RenderWindow::Config badMonitorConfig = config;
     badMonitorConfig.monitor = Monitor{"MissingMetalDisplay", 0, 0, 800, 600, false};
     REQUIRE_FALSE(renderSystem.createWindow(badMonitorConfig));

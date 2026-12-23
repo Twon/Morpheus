@@ -101,6 +101,17 @@ void RenderWindow::resize()
     mContext.update();
 }
 
+void RenderWindow::close() noexcept
+{
+    if (!mWindow.ownsHandle() && mWindow.getHandle() != WindowHandle{})
+    {
+        return;
+    }
+
+    mContext.detachDrawable();
+    mWindow.close();
+}
+
 void RenderWindow::swapBuffers()
 {
     mContext.flushBuffer();
