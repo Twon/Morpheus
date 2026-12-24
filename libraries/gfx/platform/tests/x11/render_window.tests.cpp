@@ -1,4 +1,5 @@
 #include "morpheus/gfx/platform/concepts/render_window.hpp"
+#include "morpheus/gfx/platform/monitor.hpp"
 #include "morpheus/gfx/platform/window_loop.hpp"
 #include "morpheus/gfx/platform/x11/primitives.hpp"
 #include "morpheus/gfx/platform/x11/render_window.hpp"
@@ -6,7 +7,10 @@
 #include <boost/scope/scope_exit.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -54,11 +58,13 @@ TEST_CASE("Ensure move construction of a x11 render window", "[morpheus.gfx.x11.
         REQUIRE(window.drawableHeight() == config.height);
         (void)window.refreshRate();
         (void)window.monitor();
-        (void)window.visible();
+        REQUIRE_FALSE(window.visible());
         (void)window.hasFocus();
 
         window.resize();
         window.show();
+        XSync(window.getDisplay(), False);
+        REQUIRE(window.visible());
 
         RenderWindow newWindow(std::move(window));
         REQUIRE(newWindow.getHandle() == originalHandle);
@@ -587,6 +593,66 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         attached.resize();
         REQUIRE(attached.width() == 160u);
         REQUIRE(attached.height() == 120u);
+    }
+
+    SECTION("resize() translates child window coordinates relative to root and accounts for border width")
+    {
+        auto hostDisplayResult = makeDisplay();
+        REQUIRE(hostDisplayResult.has_value());
+        auto hostDisplay = std::move(hostDisplayResult).value();
+        auto* const rawDisplay = hostDisplay.get();
+        int const screen = DefaultScreen(rawDisplay);
+
+        constexpr int parentX = 50;
+        constexpr int parentY = 60;
+        ::Window const parentWindow = XCreateSimpleWindow(rawDisplay,
+                                                          RootWindow(rawDisplay, screen),
+                                                          parentX,
+                                                          parentY,
+                                                          300u,
+                                                          240u,
+                                                          0u,
+                                                          BlackPixel(rawDisplay, screen),
+                                                          WhitePixel(rawDisplay, screen));
+        REQUIRE(parentWindow != None);
+        WindowPtr ownedParent(parentWindow, detail::XDestroyWindowDispatch(rawDisplay));
+
+        constexpr int initialChildX = 20;
+        constexpr int initialChildY = 30;
+        constexpr unsigned int borderWidth = 4u;
+        ::Window const childWindow = XCreateSimpleWindow(rawDisplay,
+                                                         parentWindow,
+                                                         initialChildX,
+                                                         initialChildY,
+                                                         160u,
+                                                         120u,
+                                                         borderWidth,
+                                                         BlackPixel(rawDisplay, screen),
+                                                         WhitePixel(rawDisplay, screen));
+        REQUIRE(childWindow != None);
+        WindowPtr ownedChild(childWindow, detail::XDestroyWindowDispatch(rawDisplay));
+        XSync(rawDisplay, False);
+
+        RenderWindow::Config attachConfig;
+        attachConfig.monitor = gfx::Monitor{"Fallback", 0, 0, 1920, 1080, true};
+        auto attachedResult = RenderWindow::attach(rawDisplay, childWindow, attachConfig);
+        REQUIRE(attachedResult.has_value());
+        auto& attached = attachedResult.value();
+        REQUIRE(attached.monitor().has_value());
+
+        constexpr int movedChildX = 24;
+        constexpr int movedChildY = 36;
+        XMoveResizeWindow(rawDisplay, childWindow, movedChildX, movedChildY, 180u, 140u);
+        XSync(rawDisplay, False);
+
+        attached.resize();
+        auto const maxCoord = static_cast<int>(std::numeric_limits<std::uint16_t>::max());
+        auto const expectedX = static_cast<std::uint16_t>(std::clamp(parentX + movedChildX - static_cast<int>(attached.monitor()->startX()), 0, maxCoord));
+        auto const expectedY = static_cast<std::uint16_t>(std::clamp(parentY + movedChildY - static_cast<int>(attached.monitor()->startY()), 0, maxCoord));
+        REQUIRE(attached.startX() == expectedX);
+        REQUIRE(attached.startY() == expectedY);
+        REQUIRE(attached.width() == 180u);
+        REQUIRE(attached.height() == 140u);
     }
 }
 
