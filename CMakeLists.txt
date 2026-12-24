@@ -63,6 +63,7 @@ include(morpheus_add_executable)
 include(morpheus_add_library)
 include(morpheus_add_testing_library)
 include(morpheus_add_tests)
+include(mutation)
 include(sanitisers)
 include(third_party)
 
@@ -116,6 +117,10 @@ add_subdirectory(examples)
 
 if (ENABLE_CODE_COVERAGE)
     enable_code_coverage()
+endif()
+
+if (ENABLE_MUTATION_TESTING)
+    enable_mutation_testing()
 endif()
 
 if (ENABLE_ADDRESS_SANITIZER OR ENABLE_MEMORY_SANITIZER OR ENABLE_THREAD_SANITIZER OR ENABLE_UNDEFINED_BEHAVIOUR_SANITIZER)
