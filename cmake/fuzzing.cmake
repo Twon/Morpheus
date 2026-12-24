@@ -45,17 +45,19 @@ function(morpheus_check_fuzzer_support)
     set(_fuzzer_extra_link_options "")
     if (NOT MORPHEUS_HAS_LIBFUZZER AND LINUX)
         # On Debian/Ubuntu (apt.llvm.org), libclang_rt.fuzzer.a is built against libstdc++
-        # (std::__cxx11::*), so linking with -stdlib=libc++ requires -lstdc++ for libFuzzer's
-        # internal symbols (no ABI clash with libc++'s std::__1::* symbols).
+        # (std::__cxx11::*), so linking with -stdlib=libc++ requires libstdc++ for libFuzzer's
+        # internal symbols (no ABI clash with libc++'s std::__1::* symbols). Wrap with
+        # --no-as-needed so GNU ld retains libstdc++ even though Clang's driver appends
+        # libclang_rt.fuzzer.a after user link options.
         unset(MORPHEUS_HAS_LIBFUZZER CACHE)
         try_compile(MORPHEUS_HAS_LIBFUZZER
             SOURCES "${_fuzzer_probe_src}"
             COMPILE_DEFINITIONS -fsanitize=fuzzer
-            LINK_OPTIONS -fsanitize=fuzzer -lstdc++
+            LINK_OPTIONS -fsanitize=fuzzer -Wl,--no-as-needed -lstdc++ -Wl,--as-needed
             OUTPUT_VARIABLE _fuzzer_probe_output
         )
         if (MORPHEUS_HAS_LIBFUZZER)
-            set(_fuzzer_extra_link_options "-lstdc++")
+            set(_fuzzer_extra_link_options "-Wl,--no-as-needed" "-lstdc++" "-Wl,--as-needed")
         endif()
     endif()
 

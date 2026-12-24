@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <exception>
 #include <string>
 #include <vector>
 
@@ -34,15 +33,8 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
         argv.push_back(token.c_str());
     }
 
-    try
-    {
-        morpheus::application::po::Config config;
-        [[maybe_unused]] auto const result = morpheus::application::po::parseProgramOptions(argv, morpheus::application::po::HelpDocumentation{}, config);
-    }
-    catch (std::exception const&)
-    {
-        // Expected on invalid command-line arguments or option values.
-    }
+    morpheus::application::po::Config config;
+    [[maybe_unused]] auto const result = morpheus::application::po::parseProgramOptions(argv, morpheus::application::po::HelpDocumentation{}, config);
 
     return 0;
 }
