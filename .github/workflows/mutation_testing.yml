@@ -1,0 +1,163 @@
+#
+# Copyright 2026 Antony Peacock
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+# documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+# rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+# persons to whom the Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+# Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+# WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+# COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+
+name: Mutation Testing
+
+on:
+  workflow_call:
+    inputs:
+      git_diff_ref:
+        description: "Optional Git ref for incremental diff-based mutation testing (e.g. origin/main)"
+        required: false
+        type: string
+        default: ""
+      test_targets:
+        description: "Semicolon-separated list of test targets to run under Mull"
+        required: false
+        type: string
+        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests"
+  workflow_dispatch:
+    inputs:
+      git_diff_ref:
+        description: "Optional Git ref for incremental diff-based mutation testing (e.g. origin/main)"
+        required: false
+        type: string
+        default: ""
+      test_targets:
+        description: "Semicolon-separated list of test targets to run under Mull"
+        required: false
+        type: string
+        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests"
+
+permissions:
+  contents: read
+
+env:
+  BUILD_TYPE: Debug
+  COMPILER_TYPE: clang
+  COMPILER_VERSION: 20
+  CPPSTD: "26"
+  STDLIB: libc++
+
+jobs:
+  mutation-testing:
+    name: Mull Mutation Testing (Clang 20)
+    runs-on: ubuntu-24.04 # Avoid ubuntu-26.04 due to CMake 4.5 / libc++ std.compat.cppm failure during Conan builds.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: CLANG
+          compiler-version: ${{ env.COMPILER_VERSION }}
+          stdlib: ${{ env.STDLIB }}
+          os: Linux
+
+      - name: Install Mull
+        shell: bash
+        run: |
+          curl -1sLf 'https://dl.cloudsmith.io/public/mull-project/mull-stable/setup.deb.sh' | sudo -E bash
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mull mull-${{ env.COMPILER_VERSION }}
+          mull-runner --version
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Cache Conan Restore
+        uses: ./.github/actions/conan-cache-restore
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          conan-compiler: clang
+          compiler-version: ${{ env.COMPILER_VERSION }}
+          cppstd: ${{ env.CPPSTD }}
+          stdlib: ${{ env.STDLIB }}
+
+      - name: Setup Conan
+        uses: ./.github/actions/setup-conan
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          compiler-type: CLANG
+          compiler-version: ${{ env.COMPILER_VERSION }}
+          conan-compiler: clang
+          stdlib: ${{ env.STDLIB }}
+          cppstd: ${{ env.CPPSTD }}
+
+      - name: Conan Install
+        shell: bash
+        run: |
+          conan install "${{ github.workspace }}" --build missing
+
+      - name: Configure CMake
+        shell: bash
+        env:
+          GIT_DIFF_REF: ${{ inputs.git_diff_ref }}
+          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests' }}
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
+            source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
+          fi
+          CMAKE_ARGS=(
+            --preset "${{ env.CONAN_CONFIGURE_PRESET }}"
+            -DENABLE_MUTATION_TESTING=ON
+            "-DMORPHEUS_MUTATION_TEST_TARGETS=${TEST_TARGETS}"
+            "-DMORPHEUS_MUTATION_WORKERS=$(nproc)"
+          )
+          if [ -n "${GIT_DIFF_REF}" ]; then
+            CMAKE_ARGS+=("-DMORPHEUS_MUTATION_GIT_DIFF_REF=${GIT_DIFF_REF}")
+          fi
+          cmake "${CMAKE_ARGS[@]}"
+
+      - name: Build Test Targets
+        shell: bash
+        env:
+          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests' }}
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
+            source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
+          fi
+          IFS=';' read -ra TARGETS <<< "${TEST_TARGETS}"
+          cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}" --target "${TARGETS[@]}"
+
+      - name: Run Mutation Tests
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
+            source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
+          fi
+          cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}" --target mutation-test
+
+      - name: Upload Mutation Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mull-mutation-reports
+          path: build/${{ env.BUILD_TYPE }}/mutation
+          if-no-files-found: warn
+
+      - name: Cache Conan Save
+        uses: ./.github/actions/conan-cache-save
