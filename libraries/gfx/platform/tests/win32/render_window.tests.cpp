@@ -5,9 +5,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <thread>
 #include <type_traits>
 #include <utility>
 
@@ -318,6 +320,50 @@ TEST_CASE("Multiple Win32 render windows share a single window class and remain 
         REQUIRE_FALSE(loop.pollEvents());
         REQUIRE(loop.empty());
         REQUIRE(winB.getHandle() == nullptr);
+        REQUIRE_FALSE(isMorpheusClassRegistered(hInstance));
+    }
+
+    SECTION("Cross-thread close and destruction preserve class registration consistency")
+    {
+        RenderWindow::Config config;
+        config.windowName = "Cross-Thread Teardown Window";
+        config.width = 200u;
+        config.height = 140u;
+        config.visible = false;
+
+        auto result = RenderWindow::create(config);
+        REQUIRE(result.has_value());
+        std::optional<RenderWindow> window(std::move(result).value());
+        HINSTANCE const hInstance = window->getInstance();
+        HWND const originalHwnd = window->getHandle();
+        REQUIRE(isMorpheusClassRegistered(hInstance));
+
+        // Calling close() from a worker thread schedules WM_CLOSE without prematurely dropping ownership or class registration
+        std::thread([&window] { window->close(); }).join();
+        REQUIRE(window->getHandle() == originalHwnd);
+        REQUIRE(::IsWindow(originalHwnd) != FALSE);
+        REQUIRE(isMorpheusClassRegistered(hInstance));
+
+        // Destroying the RenderWindow on a worker thread detaches the pointer and schedules WM_CLOSE without breaking future creation
+        std::thread([&window] { window.reset(); }).join();
+
+        // Even before the creating thread drains the posted WM_CLOSE, creating a new window must succeed
+        auto nextResult = RenderWindow::create(config);
+        REQUIRE(nextResult.has_value());
+        std::optional<RenderWindow> nextWindow(std::move(nextResult).value());
+        REQUIRE(nextWindow->getHandle() != nullptr);
+
+        // Drain the posted WM_CLOSE on the creating thread so the original HWND is destroyed
+        ::MSG msg{};
+        while (::PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE) != FALSE)
+        {
+            ::TranslateMessage(&msg);
+            ::DispatchMessage(&msg);
+        }
+        REQUIRE(::IsWindow(originalHwnd) == FALSE);
+
+        // Destroying the remaining window now unregisters the shared class cleanly
+        nextWindow.reset();
         REQUIRE_FALSE(isMorpheusClassRegistered(hInstance));
     }
 }

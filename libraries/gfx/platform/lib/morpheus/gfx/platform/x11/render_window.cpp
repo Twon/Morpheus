@@ -233,6 +233,14 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
                         conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
                     // LCOV_EXCL_STOP
                 }
+                // Subscribe this Morpheus-owned display connection to StructureNotifyMask so WindowLoop
+                // receives DestroyNotify/ConfigureNotify when the host destroys or resizes the window.
+                XSelectInput(display.get(), window, StructureNotifyMask);
+                if (errorHandler.syncAndCheck())
+                {
+                    return conf::exp::unexpected(
+                        conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XSelectInput failed")));
+                }
             }
 
             Config const resolvedConfig = resolveExternalConfig(display.get(), window, config, attrs);

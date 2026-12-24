@@ -54,7 +54,7 @@ public:
     explicit RenderWindow(RenderWindow&&) noexcept;
     RenderWindow& operator=(RenderWindow&&) noexcept;
 
-    ~RenderWindow() = default;
+    ~RenderWindow() noexcept;
 
     /// Creates a render window or returns an error if creation failed.
     /// \param[in] config
@@ -161,6 +161,8 @@ private:
 
     /// Invoked when the native window is destroyed, clearing the window handle.
     void onNativeWindowDestroyed(HWND hWnd) noexcept;
+    /// Destroys or schedules destruction of an owned HWND and updates shared class ownership.
+    void destroyOwnedWindow(bool isDestructor) noexcept;
     /// If its an owned window then set the window long ptr to the render window.
     void setWindowLongPtrIfOwned() noexcept;
     /// Required friend declaration for Win32 message loop.
