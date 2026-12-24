@@ -564,8 +564,15 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         auto hostDisplay = std::move(hostDisplayResult).value();
         int const screen = DefaultScreen(hostDisplay.get());
 
-        ::Window const rawWindow = XCreateSimpleWindow(
-            hostDisplay.get(), RootWindow(hostDisplay.get(), screen), 0, 0, 160u, 120u, 1u, BlackPixel(hostDisplay.get(), screen), WhitePixel(hostDisplay.get(), screen));
+        ::Window const rawWindow = XCreateSimpleWindow(hostDisplay.get(),
+                                                       RootWindow(hostDisplay.get(), screen),
+                                                       0,
+                                                       0,
+                                                       160u,
+                                                       120u,
+                                                       1u,
+                                                       BlackPixel(hostDisplay.get(), screen),
+                                                       WhitePixel(hostDisplay.get(), screen));
         REQUIRE(rawWindow != None);
         XSync(hostDisplay.get(), False);
 
