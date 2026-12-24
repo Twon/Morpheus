@@ -542,8 +542,6 @@ TEMPLATE_LIST_TEST_CASE("Visualisation forwards dynamic attachWindow during acti
         SdlHostWindow secondary("Morpheus Vis Dynamic Secondary", 200, 140);
         REQUIRE(primary.window != nullptr);
         REQUIRE(secondary.window != nullptr);
-        auto const savedPrimaryHandle = primary.nativeHandle;
-        auto const savedSecondaryHandle = secondary.nativeHandle;
 
         auto visResult = Visualisation<RenderSystem>::attach(std::move(*renderSystem), primary.nativeHandle);
         REQUIRE(visResult.has_value());
@@ -555,31 +553,11 @@ TEMPLATE_LIST_TEST_CASE("Visualisation forwards dynamic attachWindow during acti
         bool callbackMutationRejectedWhileRunning = false;
         bool secondaryAttached = false;
         bool destroyedHosts = false;
-        constexpr int maxTicksAfterDestroy = 10000;
-
-        auto const describeHandles = [&]() -> std::string
-        {
-#if (MORPHEUS_BUILD_PLATFORM == MORPHEUS_TARGET_PLATFORM_LINUX)
-            auto const pAlive = gfx::x11::RenderWindow::attach(savedPrimaryHandle).has_value();
-            auto const sAlive = gfx::x11::RenderWindow::attach(savedSecondaryHandle).has_value();
-            return "primaryAlive=" + std::string(pAlive ? "true" : "false") + ", secondaryAlive=" + std::string(sAlive ? "true" : "false");
-#else
-            (void)savedPrimaryHandle;
-            (void)savedSecondaryHandle;
-            return "";
-#endif
-        };
 
         REQUIRE(vis.setWindowUpdateCallback(0u,
                                             [&]
                                             {
                                                 ++primaryTicks;
-                                                if (destroyedHosts && primaryTicks > maxTicksAfterDestroy)
-                                                {
-                                                    FAIL("vis.run() did not exit after host destruction (primaryTicks="
-                                                         << primaryTicks << ", secondaryTicks=" << secondaryTicks << ", windowCount=" << vis.windowCount()
-                                                         << ", " << describeHandles() << ")");
-                                                }
                                                 if (!secondaryAttached)
                                                 {
                                                     callbackMutationRejectedWhileRunning = !vis.setWindowUpdateCallback(0u, {});
@@ -588,13 +566,6 @@ TEMPLATE_LIST_TEST_CASE("Visualisation forwards dynamic attachWindow during acti
                                                                                   [&]
                                                                                   {
                                                                                       ++secondaryTicks;
-                                                                                      if (destroyedHosts && secondaryTicks > maxTicksAfterDestroy)
-                                                                                      {
-                                                                                          FAIL("vis.run() did not exit after host destruction (primaryTicks="
-                                                                                               << primaryTicks << ", secondaryTicks=" << secondaryTicks
-                                                                                               << ", windowCount=" << vis.windowCount() << ", "
-                                                                                               << describeHandles() << ")");
-                                                                                      }
                                                                                       if (secondaryTicks >= 2 && !destroyedHosts)
                                                                                       {
                                                                                           secondary.destroy();

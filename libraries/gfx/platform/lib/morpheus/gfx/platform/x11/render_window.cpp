@@ -218,10 +218,20 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
             XWindowAttributes attrs{};
             {
                 ScopedXErrorHandler errorHandler(display.get());
-                if (XGetWindowAttributes(display.get(), window, &attrs) == 0 || errorHandler.syncAndCheck())
+                // Subscribe this Morpheus-owned display connection to StructureNotifyMask before snapshotting
+                // attributes so WindowLoop receives DestroyNotify/ConfigureNotify without missing a resize race.
+                XSelectInput(display.get(), window, StructureNotifyMask);
+                if (errorHandler.syncAndCheck())
                 {
                     return conf::exp::unexpected(
+                        conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XSelectInput failed")));
+                }
+                if (XGetWindowAttributes(display.get(), window, &attrs) == 0 || errorHandler.syncAndCheck())
+                {
+                    // LCOV_EXCL_START
+                    return conf::exp::unexpected(
                         conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
+                    // LCOV_EXCL_STOP
                 }
             }
 
