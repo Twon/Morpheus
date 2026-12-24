@@ -90,22 +90,7 @@ public:
     requires std::is_same_v<T, std::string>
     T read()
     {
-        constexpr std::size_t chunkSize = 65536;
-        std::size_t const length = static_cast<std::size_t>(read<std::uint64_t>());
-        T value;
-        value.reserve(std::min(length, chunkSize));
-        std::size_t totalRead = 0;
-        while (totalRead < length)
-        {
-            auto const toRead = std::min(length - totalRead, chunkSize);
-            auto const oldSize = value.size();
-            value.resize(oldSize + toRead);
-            auto const readSize = static_cast<std::size_t>(mInStream.rdbuf()->sgetn(value.data() + oldSize, static_cast<std::streamsize>(toRead)));
-            totalRead += readSize;
-            if (readSize != toRead)
-                throwBinaryException("Error reading data from stream.  Attempted to read {} bytes, but only {} bytes were read.", length, totalRead);
-        }
-        return value;
+        return readChunked<T>();
     }
 
     /// Reads a stream of bytes into a vector from the serialisation.
@@ -113,23 +98,7 @@ public:
     requires std::is_same_v<T, std::vector<std::byte>>
     T read()
     {
-        constexpr std::size_t chunkSize = 65536;
-        std::size_t const length = static_cast<std::size_t>(read<std::uint64_t>());
-        T value;
-        value.reserve(std::min(length, chunkSize));
-        std::size_t totalRead = 0;
-        while (totalRead < length)
-        {
-            auto const toRead = std::min(length - totalRead, chunkSize);
-            auto const oldSize = value.size();
-            value.resize(oldSize + toRead);
-            auto const readSize = static_cast<std::size_t>(
-                mInStream.rdbuf()->sgetn(reinterpret_cast<char*>(value.data() + oldSize), static_cast<std::streamsize>(toRead)));
-            totalRead += readSize;
-            if (readSize != toRead)
-                throwBinaryException("Error reading data from stream.  Attempted to read {} bytes, but only {} bytes were read.", length, totalRead);
-        }
-        return value;
+        return readChunked<T>();
     }
 
     /// Read a sequence of elements from the serialisation.
@@ -152,6 +121,33 @@ public:
     // clang-format on
 
 private:
+    /// Reads a length-prefixed contiguous byte container in bounded 64 KiB chunks rather than
+    /// pre-allocating the declared length upfront. Because the stream may be non-seekable (e.g., a
+    /// pipe) and the length prefix may come from corrupted, truncated, or untrusted input, growing
+    /// incrementally detects premature EOF after at most one chunk instead of triggering an
+    /// out-of-memory allocation, while typical payloads (<= 64 KiB) still complete in a single read.
+    template <typename T>
+    T readChunked()
+    {
+        constexpr std::size_t chunkSize = 65536;
+        std::size_t const length = static_cast<std::size_t>(read<std::uint64_t>());
+        T value;
+        value.reserve(std::min(length, chunkSize));
+        std::size_t totalRead = 0;
+        while (totalRead < length)
+        {
+            auto const toRead = std::min(length - totalRead, chunkSize);
+            auto const oldSize = value.size();
+            value.resize(oldSize + toRead);
+            auto const readSize =
+                static_cast<std::size_t>(mInStream.rdbuf()->sgetn(reinterpret_cast<char*>(value.data() + oldSize), static_cast<std::streamsize>(toRead)));
+            totalRead += readSize;
+            if (readSize != toRead)
+                throwBinaryException("Error reading data from stream.  Attempted to read {} bytes, but only {} bytes were read.", length, totalRead);
+        }
+        return value;
+    }
+
     std::istream& mInStream;
 };
 
