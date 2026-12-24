@@ -1,14 +1,15 @@
 # Morpheus
 
-[![CI](https://github.com/Twon/Morpheus/actions/workflows/ci.yml/badge.svg)](https://github.com/Twon/Morpheus/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/Twon/Morpheus/branch/main/graph/badge.svg?token=1JmtZA8soP)](https://codecov.io/gh/Twon/Morpheus)
-[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![GitHub Issues](https://img.shields.io/github/issues/twon/morpheus.svg)](https://github.com/Twon/Morpheus/issues)
-[![Docs](https://img.shields.io/badge/Docs-Doxygen-blue)](https://github.com/Twon/Morpheus/actions/workflows/documentation.yml)
-
 [![C++23 / C++26](https://img.shields.io/badge/C%2B%2B-23%20%2F%2026-00599C?logo=cplusplus&logoColor=white)](CMakeLists.txt)
 [![CMake 4.0+](https://img.shields.io/badge/CMake-4.0%2B-064F8C?logo=cmake&logoColor=white)](CMakeLists.txt)
 [![Conan 2](https://img.shields.io/badge/Conan-2-6699CB)](conanfile.py)
+[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![GitHub Issues](https://img.shields.io/github/issues/twon/morpheus.svg)](https://github.com/Twon/
+
+[![CI](https://github.com/Twon/Morpheus/actions/workflows/ci.yml/badge.svg)](https://github.com/Twon/Morpheus/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/Docs-Doxygen-blue)](https://github.com/Twon/Morpheus/actions/workflows/documentation.yml)
+[![codecov](https://codecov.io/gh/Twon/Morpheus/branch/main/graph/badge.svg?token=1JmtZA8soP)](https://codecov.io/gh/Twon/Morpheus)
+Morpheus/issues)
 [![Platforms](https://img.shields.io/badge/Platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](https://github.com/Twon/Morpheus/actions/workflows/cmake.yml)
 [![Graphics APIs](https://img.shields.io/badge/Graphics-Vulkan%20%7C%20Metal%20%7C%20DX12%20%7C%20OpenGL%204-informational)](libraries/gfx)
 
