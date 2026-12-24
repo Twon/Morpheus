@@ -99,7 +99,8 @@ public:
     T read()
     {
         auto const [event, next] = getNext();
-        DEBUG_ASSERT(next->index() == 0);
+        if (!next || !std::holds_alternative<bool>(*next))
+            fail("Unable to convert to boolean representation");
         return std::get<T>(*next);
     }
 
@@ -117,9 +118,22 @@ public:
     Integer read()
     {
         auto const [event, next] = getNext();
+        if (!next)
+            fail("Unable to convert to integral representation");
         return std::visit(functional::Overload{
-            [](std::integral auto const value) -> Integer { return boost::numeric_cast<Integer>(value); },
-            [](auto const) -> Integer { throwJsonException("Unable to convert to integral representation"); }
+            [this](std::integral auto const value) -> Integer
+            {
+                try
+                {
+                    return boost::numeric_cast<Integer>(value);
+                }
+                catch (...)
+                {
+                    mHasError = true;
+                    throw;
+                }
+            },
+            [this](auto const) -> Integer { fail("Unable to convert to integral representation"); }
         }, *next);
     }
 
@@ -128,9 +142,11 @@ public:
     Float read()
     {
         auto const [event, next] = getNext();
+        if (!next)
+            fail("Unable to convert to floating point representation");
         return std::visit(functional::Overload {
             [](std::integral auto const value) -> Float { return boost::numeric_cast<Float>(value); },
-            [](std::floating_point auto const value) -> Float
+            [this](std::floating_point auto const value) -> Float
             {
                 if (std::isinf(value)) [[unlikely]]
                 {
@@ -139,9 +155,17 @@ public:
                     else
                         return -std::numeric_limits<Float>::infinity();
                 }
-                return boost::numeric_cast<Float>(value);
+                try
+                {
+                    return boost::numeric_cast<Float>(value);
+                }
+                catch (...)
+                {
+                    mHasError = true;
+                    throw;
+                }
             },
-            [](auto const) -> Float { throwJsonException("Unable to convert to floating point representation"); }
+            [this](auto const) -> Float { fail("Unable to convert to floating point representation"); }
         }, *next);
     }
 
@@ -151,7 +175,8 @@ public:
     T read()
     {
         auto const [event, next] = getNext();
-        DEBUG_ASSERT(next->index() == magic_enum::enum_integer(FundamentalType::String));
+        if (!next || !std::holds_alternative<std::string>(*next))
+            fail("Unable to convert to string representation");
         return std::get<T>(*next);
     }
 
@@ -202,6 +227,21 @@ private:
     using PossibleValue = std::optional<FundamentalValue>;
     using EventValue = std::tuple<Event, PossibleValue>;
 
+    template <class... Args>
+    [[noreturn]] void fail(conf::fmt::format_string<Args...> fmt, Args&&... args)
+    {
+        mHasError = true;
+        throwJsonException(fmt, std::forward<Args>(args)...);
+    }
+
+    [[noreturn]] void fail(std::string_view const message)
+    {
+        mHasError = true;
+        throwJsonException(message);
+    }
+
+    void checkExpectedEvent(Event const event, Event const expected);
+
     [[nodiscard]] EventValue getNext();
     [[nodiscard]] EventValue const& peekNext();
     [[nodiscard]] bool isAtEndSequence();
@@ -213,6 +253,7 @@ private:
     std::unique_ptr<struct JsonExtracter> mExtractor;
     std::optional<EventValue> mPendingEvent;
     bool mValidate = true;
+    bool mHasError = false;
 };
 
 } // namespace morpheus::serialisation

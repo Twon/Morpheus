@@ -46,6 +46,9 @@ TEST_CASE("Verify fromString handling for std::chrono::duration types", "[morphe
     REQUIRE(fromString<std::chrono::weeks>("12w").value() == std::chrono::weeks{12});
     REQUIRE(fromString<std::chrono::years>("100y").value() == std::chrono::years{100});
     REQUIRE(fromString<std::chrono::months>("12m").value() == std::chrono::months{12});
+    REQUIRE_FALSE(fromString<std::chrono::nanoseconds>("99999999999999999999999999ns").has_value());
+    REQUIRE(fromString<std::chrono::duration<bool>>("1s").value() == std::chrono::duration<bool>{true});
+    REQUIRE_FALSE(fromString<std::chrono::duration<bool>>("99999999999999999999999999s").has_value());
 }
 
 TEST_CASE("Verify std::format specialisation for std::chrono::date", "[morpheus.conversion.chrono.date.formatter]")
