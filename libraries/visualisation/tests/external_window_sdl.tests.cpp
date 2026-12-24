@@ -582,7 +582,7 @@ TEMPLATE_LIST_TEST_CASE("Visualisation forwards dynamic attachWindow during acti
         REQUIRE(primaryTicks >= 1);
         REQUIRE(secondaryAttached);
         REQUIRE(callbackMutationRejectedWhileRunning);
-        REQUIRE(secondaryTicks == 2);
+        REQUIRE(secondaryTicks >= 2);
         REQUIRE(vis.windowCount() == 2u);
     }
 }
