@@ -17,8 +17,6 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 include_guard(GLOBAL)
 
-include(CheckCXXSourceCompiles)
-include(CMakePushCheckState)
 include(targets)
 
 option(ENABLE_FUZZING "Enable coverage-guided fuzz testing with LLVM libFuzzer." OFF)
@@ -30,21 +28,25 @@ function(morpheus_check_fuzzer_support)
             "On macOS, AppleClang does not ship libFuzzer; use Homebrew LLVM Clang instead.")
     endif()
 
-    cmake_push_check_state(RESET)
-    set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")
-    set(CMAKE_REQUIRED_LINK_OPTIONS "-fsanitize=fuzzer")
-    check_cxx_source_compiles(
-        "#include <cstddef>
-         #include <cstdint>
-         extern \"C\" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t) { return 0; }"
-        MORPHEUS_HAS_LIBFUZZER
+    set(_fuzzer_probe_src "${CMAKE_BINARY_DIR}/CMakeFiles/morpheus_fuzzer_probe.cpp")
+    file(WRITE "${_fuzzer_probe_src}"
+        "#include <cstddef>\n"
+        "#include <cstdint>\n"
+        "extern \"C\" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t) { return 0; }\n"
     )
-    cmake_pop_check_state()
+
+    try_compile(MORPHEUS_HAS_LIBFUZZER
+        SOURCES "${_fuzzer_probe_src}"
+        COMPILE_DEFINITIONS -fsanitize=fuzzer
+        LINK_OPTIONS -fsanitize=fuzzer
+        OUTPUT_VARIABLE _fuzzer_probe_output
+    )
 
     if (NOT MORPHEUS_HAS_LIBFUZZER)
         message(FATAL_ERROR
             "ENABLE_FUZZING is ON, but the compiler/linker failed to build a minimal -fsanitize=fuzzer target. "
-            "Ensure the LLVM libFuzzer runtime (e.g., libclang-rt-dev on Linux or Homebrew LLVM on macOS) is installed.")
+            "Ensure the LLVM libFuzzer runtime (e.g., libfuzzer-<ver>-dev / libclang-rt-<ver>-dev on Linux or Homebrew LLVM on macOS) is installed.\n"
+            "Probe output:\n${_fuzzer_probe_output}")
     endif()
 endfunction()
 
