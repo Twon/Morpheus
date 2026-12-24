@@ -15,7 +15,8 @@ Morpheus builds every fuzz target in one of two modes depending on the `ENABLE_F
 ### Live Fuzzing Mode (`ENABLE_FUZZING=ON`)
 
 - Requires **LLVM Clang** with the libFuzzer runtime (`libclang_rt.fuzzer`).
-- `cmake/fuzzing.cmake` verifies compiler and linker support at configure time and instruments all non-fuzz Morpheus targets with `-fsanitize=fuzzer-no-link`.
+- `cmake/fuzzing.cmake` verifies compiler and linker support at configure time via `try_compile` and instruments all non-fuzz Morpheus targets with `-fsanitize=fuzzer-no-link`.
+- On Debian/Ubuntu (`apt.llvm.org`), `libclang_rt.fuzzer` is built against `libstdc++` (`std::__cxx11::*`) while Morpheus links Clang builds with `-stdlib=libc++`. `cmake/fuzzing.cmake` handles this automatically by using `mold` (or `lld`) and linking `libstdc++.so.6` by full path (bypassing Clang's `-lstdc++` interception under `-stdlib=libc++`).
 - Each fuzz executable is compiled and linked with `-fsanitize=fuzzer`, which provides `main()` and the coverage-guided mutation engine.
 - Sanitizer default options and suppressions (`cmake/sanitizers/lsan.supp`, `cmake/sanitizers/tsan.supp`, and UBSan `print_stacktrace=1:halt_on_error=1`) are embedded via `libraries/core/testing/morpheus/fuzzing/sanitizer_options.cpp.in`.
 - CTest registers a short, time-bounded smoke test (default `5s`, configurable via `MAX_TOTAL_TIME`) labelled `FUZZ`. To keep the source tree clean, libFuzzer writes newly discovered inputs into a scratch directory under `${CMAKE_CURRENT_BINARY_DIR}/fuzz_corpus/<target>` while reading the checked-in `CORPUS_DIR` as a read-only seed directory.
@@ -186,5 +187,5 @@ Fuzzing is automated via `.github/workflows/fuzzing.yml` and invoked from `.gith
 
 - **Toolchain**: `Ubuntu Clang-22 + libc++` with `-DENABLE_FUZZING=ON -DENABLE_ADDRESS_SANITIZER=ON -DENABLE_UNDEFINED_BEHAVIOUR_SANITIZER=ON`.
 - **Pull requests & pushes**: Runs each target for **30 seconds** as a fast smoke test.
-- **Nightly schedule** (`02:00 UTC`): Runs each target for **300 seconds** (5 minutes) and persists discovered corpora across runs via `actions/cache`.
+- **Nightly schedule** (`02:00 UTC`): Runs each target for **300 seconds** (5 minutes) and persists discovered corpora across runs via `actions/cache` (using a unique per-run primary key with a shared `restore-keys` prefix so consecutive runs accumulate new corpus entries).
 - **Failure artifacts**: If any target crashes, times out, or hits an OOM, the reproducer files are uploaded under the `fuzz-crash-artifacts` workflow artifact for local debugging.
