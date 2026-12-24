@@ -81,17 +81,6 @@ struct WindowLoop::Impl
 
     void pumpEventsForDisplay(::Display* const display)
     {
-        // Pull any events sitting in the X11 socket buffer into Xlib's local queue before
-        // XCheckIfEvent scans it. XPending() flushes and reads when the local queue is empty;
-        // if unrelated events remain queued (e.g. on a shared display), poll() + XSync(False)
-        // drains newly arrived socket bytes without discarding queued events.
-        (void)XPending(display);
-        ::pollfd pfd{ConnectionNumber(display), POLLIN, 0};
-        if (::poll(&pfd, 1, 0) > 0 && (pfd.revents & POLLIN) != 0)
-        {
-            XSync(display, False);
-        }
-
         PredicateArg predArg{display, &entries};
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
         auto* const argPtr = reinterpret_cast<::XPointer>(&predArg);

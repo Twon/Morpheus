@@ -552,11 +552,19 @@ TEMPLATE_LIST_TEST_CASE("Visualisation forwards dynamic attachWindow during acti
         int secondaryTicks = 0;
         bool callbackMutationRejectedWhileRunning = false;
         bool secondaryAttached = false;
+        bool destroyedHosts = false;
+        constexpr int maxTicksAfterDestroy = 10000;
 
         REQUIRE(vis.setWindowUpdateCallback(0u,
                                             [&]
                                             {
                                                 ++primaryTicks;
+                                                if (destroyedHosts && primaryTicks > maxTicksAfterDestroy)
+                                                {
+                                                    FAIL("vis.run() did not exit after host destruction (primaryTicks="
+                                                         << primaryTicks << ", secondaryTicks=" << secondaryTicks << ", windowCount=" << vis.windowCount()
+                                                         << ")");
+                                                }
                                                 if (!secondaryAttached)
                                                 {
                                                     callbackMutationRejectedWhileRunning = !vis.setWindowUpdateCallback(0u, {});
@@ -565,10 +573,17 @@ TEMPLATE_LIST_TEST_CASE("Visualisation forwards dynamic attachWindow during acti
                                                                                   [&]
                                                                                   {
                                                                                       ++secondaryTicks;
-                                                                                      if (secondaryTicks >= 2)
+                                                                                      if (destroyedHosts && secondaryTicks > maxTicksAfterDestroy)
+                                                                                      {
+                                                                                          FAIL("vis.run() did not exit after host destruction (primaryTicks="
+                                                                                               << primaryTicks << ", secondaryTicks=" << secondaryTicks
+                                                                                               << ", windowCount=" << vis.windowCount() << ")");
+                                                                                      }
+                                                                                      if (secondaryTicks >= 2 && !destroyedHosts)
                                                                                       {
                                                                                           secondary.destroy();
                                                                                           primary.destroy();
+                                                                                          destroyedHosts = true;
                                                                                       }
                                                                                   });
                                                     REQUIRE(added.has_value());
