@@ -126,8 +126,11 @@ public:
 
     /// Completes a close request for this window.
     /// \details
-    ///     For owned windows created via create(), destroys the underlying Win32 HWND immediately
-    ///     and clears the handle so teardown does not repeat destruction.
+    ///     For owned windows created via create():
+    ///     - When called on the thread that created the HWND, destroys the underlying Win32 HWND immediately
+    ///       and clears the handle so teardown does not repeat destruction.
+    ///     - When called from another thread, posts WM_CLOSE asynchronously to the creating thread and
+    ///       retains the HWND (returned by getHandle()) and shared class reference until WM_CLOSE is processed.
     ///     For externally attached windows created via attach(), this is a no-op so the
     ///     caller's borrowed handle remains intact.
     void close() noexcept;

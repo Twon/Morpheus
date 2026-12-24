@@ -377,7 +377,7 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         XPutBackEvent(display, &closeEvent);
     };
 
-    // 1. Owned windows: WM_DELETE_WINDOW destroys the closed window immediately while other tracked windows stay open.
+    SECTION("Owned windows: WM_DELETE_WINDOW destroys the closed window immediately while other tracked windows stay open")
     {
         RenderWindow::Config config;
         config.width = 200u;
@@ -456,7 +456,7 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         }
     }
 
-    // 2. Externally attached windows: WM_DELETE_WINDOW detaches from the loop without destroying the borrowed handle.
+    SECTION("Externally attached windows: WM_DELETE_WINDOW detaches from the loop without destroying the borrowed handle")
     {
         RenderWindow::Config hostConfig;
         hostConfig.width = 180u;
@@ -491,7 +491,7 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         }
     }
 
-    // 3. Owned window destroyed externally: DestroyNotify releases ownership without double-destroying on teardown.
+    SECTION("Owned window destroyed externally: DestroyNotify releases ownership without double-destroying on teardown")
     {
         RenderWindow::Config config;
         config.width = 160u;
@@ -513,7 +513,7 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
     }
 
-    // 4. Closing an owned window directly still allows immediate removal from WindowLoop by registration identity.
+    SECTION("Closing an owned window directly still allows immediate removal from WindowLoop by registration identity")
     {
         RenderWindow::Config config;
         config.width = 160u;
@@ -532,7 +532,7 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         REQUIRE(loop.empty());
     }
 
-    // 5. Native destruction preceding WM_DELETE_WINDOW dispatch completes without triggering a BadWindow abort.
+    SECTION("Native destruction preceding WM_DELETE_WINDOW dispatch completes without triggering a BadWindow abort")
     {
         RenderWindow::Config config;
         config.width = 160u;
@@ -555,6 +555,31 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
         loop.run();
         REQUIRE(loop.empty());
         REQUIRE(owned.getHandle() == RenderWindow::WindowHandle{});
+    }
+
+    SECTION("Querying visible() or resize() on an attached window after host destruction fails safely without BadWindow abort")
+    {
+        auto hostDisplayResult = makeDisplay();
+        REQUIRE(hostDisplayResult.has_value());
+        auto hostDisplay = std::move(hostDisplayResult).value();
+        int const screen = DefaultScreen(hostDisplay.get());
+
+        ::Window const rawWindow = XCreateSimpleWindow(
+            hostDisplay.get(), RootWindow(hostDisplay.get(), screen), 0, 0, 160u, 120u, 1u, BlackPixel(hostDisplay.get(), screen), WhitePixel(hostDisplay.get(), screen));
+        REQUIRE(rawWindow != None);
+        XSync(hostDisplay.get(), False);
+
+        auto attachedResult = RenderWindow::attach(rawWindow);
+        REQUIRE(attachedResult.has_value());
+        auto& attached = attachedResult.value();
+
+        XDestroyWindow(hostDisplay.get(), rawWindow);
+        XSync(hostDisplay.get(), False);
+
+        REQUIRE_FALSE(attached.visible());
+        attached.resize();
+        REQUIRE(attached.width() == 160u);
+        REQUIRE(attached.height() == 120u);
     }
 }
 
