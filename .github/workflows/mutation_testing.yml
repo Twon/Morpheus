@@ -49,14 +49,14 @@ permissions:
 env:
   BUILD_TYPE: Debug
   COMPILER_TYPE: clang
-  COMPILER_VERSION: 22
+  COMPILER_VERSION: 20
   CPPSTD: "26"
   STDLIB: libc++
 
 jobs:
   mutation-testing:
-    name: Mull Mutation Testing (Clang 22)
-    runs-on: ubuntu-26.04
+    name: Mull Mutation Testing (Clang 20)
+    runs-on: ubuntu-24.04 # Avoid ubuntu-26.04 due to CMake 4.5 / libc++ std.compat.cppm failure during Conan builds.
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
