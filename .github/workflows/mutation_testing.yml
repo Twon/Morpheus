@@ -52,11 +52,10 @@ env:
   COMPILER_VERSION: 22
   CPPSTD: "26"
   STDLIB: libc++
-  MULL_CONFIG: ${{ github.workspace }}/mull.yml
 
 jobs:
   mutation-testing:
-    name: Mull Mutation Testing (Clang ${{ env.COMPILER_VERSION }})
+    name: Mull Mutation Testing (Clang 22)
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout

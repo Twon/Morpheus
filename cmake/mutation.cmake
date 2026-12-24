@@ -22,10 +22,6 @@ include(morpheus_add_library)
 
 option(ENABLE_MUTATION_TESTING "Enable mutation testing with Mull." OFF)
 
-set(MORPHEUS_MUTATION_PLUGIN "" CACHE FILEPATH
-    "Path to the Mull Clang pass plugin (e.g. /usr/lib/mull-ir-frontend-19).")
-set(MORPHEUS_MUTATION_RUNNER "" CACHE FILEPATH
-    "Path to the mull-runner executable.")
 set(MORPHEUS_MUTATION_CONFIG "${PROJECT_SOURCE_DIR}/mull.yml" CACHE FILEPATH
     "Path to the Mull configuration file (mull.yml).")
 set(MORPHEUS_MUTATION_TEST_TARGETS
@@ -46,7 +42,8 @@ enable_mutation_testing
 Overview
 ^^^^^^^^
 
-Instruments compiled Morpheus targets with the Mull LLVM IR pass plugin
+Instruments compiled Morpheus library targets (and configured test targets so
+header-only templates are covered) with the Mull LLVM IR pass plugin
 (``mull-ir-frontend-<llvm-major>``) and creates custom targets
 (``mutation-<TestTarget>`` and the aggregate ``mutation-test``) that invoke
 ``mull-runner`` against the configured Catch2 test executables.
@@ -74,22 +71,30 @@ function(enable_mutation_testing)
     get_filename_component(_compiler_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
     get_filename_component(_compiler_prefix "${_compiler_dir}" DIRECTORY)
 
-    if (NOT MORPHEUS_MUTATION_PLUGIN)
-        find_file(MORPHEUS_MUTATION_PLUGIN
-            NAMES
-                "mull-ir-frontend-${_clang_major}"
-                "mull-ir-frontend-${_clang_major}.so"
-                "mull-ir-frontend-${_clang_major}.dylib"
-            HINTS
-                "${_compiler_prefix}/lib"
-                "/opt/homebrew/opt/mull@${_clang_major}/lib"
-                "/usr/local/opt/mull@${_clang_major}/lib"
-            PATHS
-                /usr/lib
-                /usr/local/lib
-                /opt/homebrew/lib
-        )
+    # Clear empty cache entries so find_file / find_program can search, while
+    # preserving explicit user-supplied paths.
+    if (DEFINED CACHE{MORPHEUS_MUTATION_PLUGIN} AND "${MORPHEUS_MUTATION_PLUGIN}" STREQUAL "")
+        unset(MORPHEUS_MUTATION_PLUGIN CACHE)
     endif()
+    if (DEFINED CACHE{MORPHEUS_MUTATION_RUNNER} AND "${MORPHEUS_MUTATION_RUNNER}" STREQUAL "")
+        unset(MORPHEUS_MUTATION_RUNNER CACHE)
+    endif()
+
+    find_file(MORPHEUS_MUTATION_PLUGIN
+        NAMES
+            "mull-ir-frontend-${_clang_major}"
+            "mull-ir-frontend-${_clang_major}.so"
+            "mull-ir-frontend-${_clang_major}.dylib"
+        HINTS
+            "${_compiler_prefix}/lib"
+            "/opt/homebrew/opt/mull@${_clang_major}/lib"
+            "/usr/local/opt/mull@${_clang_major}/lib"
+        PATHS
+            /usr/lib
+            /usr/local/lib
+            /opt/homebrew/lib
+        DOC "Path to the Mull Clang pass plugin (e.g. /usr/lib/mull-ir-frontend-${_clang_major})."
+    )
 
     if (NOT MORPHEUS_MUTATION_PLUGIN OR NOT EXISTS "${MORPHEUS_MUTATION_PLUGIN}")
         message(FATAL_ERROR
@@ -97,17 +102,16 @@ function(enable_mutation_testing)
             "Install Mull matching Clang ${_clang_major} or set MORPHEUS_MUTATION_PLUGIN.")
     endif()
 
-    if (NOT MORPHEUS_MUTATION_RUNNER)
-        find_program(MORPHEUS_MUTATION_RUNNER
-            NAMES
-                "mull-runner-${_clang_major}"
-                "mull-runner"
-            HINTS
-                "${_compiler_dir}"
-                "/opt/homebrew/opt/mull@${_clang_major}/bin"
-                "/usr/local/opt/mull@${_clang_major}/bin"
-        )
-    endif()
+    find_program(MORPHEUS_MUTATION_RUNNER
+        NAMES
+            "mull-runner"
+            "mull-runner-${_clang_major}"
+        HINTS
+            "${_compiler_dir}"
+            "/opt/homebrew/opt/mull@${_clang_major}/bin"
+            "/usr/local/opt/mull@${_clang_major}/bin"
+        DOC "Path to the mull-runner executable."
+    )
 
     if (NOT MORPHEUS_MUTATION_RUNNER)
         message(FATAL_ERROR
@@ -115,10 +119,37 @@ function(enable_mutation_testing)
             "Install Mull or set MORPHEUS_MUTATION_RUNNER.")
     endif()
 
+    if (NOT EXISTS "${MORPHEUS_MUTATION_CONFIG}")
+        message(FATAL_ERROR
+            "Mull configuration file does not exist: ${MORPHEUS_MUTATION_CONFIG}")
+    endif()
+
+    set(MUTATION_REPORT_DIR "${CMAKE_BINARY_DIR}/mutation")
+    file(MAKE_DIRECTORY "${MUTATION_REPORT_DIR}")
+
+    # Generate a runner-specific config when incremental git-diff mode is requested
+    # so Mull receives gitProjectRoot and gitDiffRef via YAML while compilation keeps
+    # using MORPHEUS_MUTATION_CONFIG cleanly.
+    set(_mull_runner_config "${MORPHEUS_MUTATION_CONFIG}")
+    if (MORPHEUS_MUTATION_GIT_DIFF_REF)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MORPHEUS_MUTATION_CONFIG}")
+        file(READ "${MORPHEUS_MUTATION_CONFIG}" _mull_base_config)
+        set(_mull_runner_config "${MUTATION_REPORT_DIR}/mull-runner.yml")
+        file(WRITE "${_mull_runner_config}"
+            "${_mull_base_config}\n"
+            "# Generated incremental diff settings\n"
+            "gitProjectRoot: \"${PROJECT_SOURCE_DIR}\"\n"
+            "gitDiffRef: \"${MORPHEUS_MUTATION_GIT_DIFF_REF}\"\n"
+        )
+    endif()
+
     message(STATUS "Mutation testing enabled with Mull:")
     message(STATUS "  Plugin: ${MORPHEUS_MUTATION_PLUGIN}")
     message(STATUS "  Runner: ${MORPHEUS_MUTATION_RUNNER}")
     message(STATUS "  Config: ${MORPHEUS_MUTATION_CONFIG}")
+    if (MORPHEUS_MUTATION_GIT_DIFF_REF)
+        message(STATUS "  Runner config (git diff ${MORPHEUS_MUTATION_GIT_DIFF_REF}): ${_mull_runner_config}")
+    endif()
 
     if (NOT TARGET MutationTesting)
         morpheus_add_library(
@@ -139,12 +170,32 @@ function(enable_mutation_testing)
     targets_get_all(RESULT allTargets DIRECTORY ${PROJECT_SOURCE_DIR})
     targets_filter_for_sources(RESULT targetsWithSource TARGETS ${allTargets})
 
+    # Instrument Morpheus library targets and configured mutation test targets (so
+    # header-only templates instantiated by tests are mutated), while skipping
+    # third-party code, examples, mocks, and unrelated test binaries.
     foreach(target IN LISTS targetsWithSource)
-        target_link_libraries(${target} PRIVATE $<BUILD_INTERFACE:mutation::mull>)
-    endforeach()
+        get_target_property(_target_src_dir ${target} SOURCE_DIR)
+        set(_should_instrument FALSE)
+        if (target IN_LIST MORPHEUS_MUTATION_TEST_TARGETS)
+            set(_should_instrument TRUE)
+        elseif (_target_src_dir MATCHES "/libraries/.*/lib(/|$)" AND NOT _target_src_dir MATCHES "thirdparty")
+            set(_should_instrument TRUE)
+        endif()
 
-    set(MUTATION_REPORT_DIR "${CMAKE_BINARY_DIR}/mutation")
-    file(MAKE_DIRECTORY "${MUTATION_REPORT_DIR}")
+        if (_should_instrument)
+            target_link_libraries(${target} PRIVATE $<BUILD_INTERFACE:mutation::mull>)
+            get_target_property(_existing_launcher ${target} CXX_COMPILER_LAUNCHER)
+            if (_existing_launcher)
+                set_target_properties(${target} PROPERTIES
+                    CXX_COMPILER_LAUNCHER "${CMAKE_COMMAND};-E;env;MULL_CONFIG=${MORPHEUS_MUTATION_CONFIG};${_existing_launcher}"
+                )
+            else()
+                set_target_properties(${target} PROPERTIES
+                    CXX_COMPILER_LAUNCHER "${CMAKE_COMMAND};-E;env;MULL_CONFIG=${MORPHEUS_MUTATION_CONFIG}"
+                )
+            endif()
+        endif()
+    endforeach()
 
     set(_mull_common_args
         "--report-dir=${MUTATION_REPORT_DIR}"
@@ -153,13 +204,6 @@ function(enable_mutation_testing)
     foreach(_reporter IN LISTS MORPHEUS_MUTATION_REPORTERS)
         list(APPEND _mull_common_args "--reporters=${_reporter}")
     endforeach()
-
-    if (MORPHEUS_MUTATION_GIT_DIFF_REF)
-        list(APPEND _mull_common_args
-            "--git-project-root=${PROJECT_SOURCE_DIR}"
-            "--git-diff-ref=${MORPHEUS_MUTATION_GIT_DIFF_REF}"
-        )
-    endif()
 
     if (MORPHEUS_MUTATION_WORKERS)
         list(APPEND _mull_common_args "--workers=${MORPHEUS_MUTATION_WORKERS}")
@@ -176,7 +220,7 @@ function(enable_mutation_testing)
         add_custom_target(${_suite_target}
             COMMAND
                 ${CMAKE_COMMAND} -E env
-                    "MULL_CONFIG=${MORPHEUS_MUTATION_CONFIG}"
+                    "MULL_CONFIG=${_mull_runner_config}"
                     "${MORPHEUS_MUTATION_RUNNER}"
                     ${_mull_common_args}
                     "--report-name=${testTarget}"
@@ -193,11 +237,15 @@ function(enable_mutation_testing)
         list(APPEND _mutation_suite_targets ${_suite_target})
     endforeach()
 
+    if (NOT _mutation_suite_targets)
+        message(FATAL_ERROR
+            "Mutation testing enabled, but none of the configured MORPHEUS_MUTATION_TEST_TARGETS "
+            "(${MORPHEUS_MUTATION_TEST_TARGETS}) exist in this build.")
+    endif()
+
     add_custom_target(mutation-test
         COMMENT "Running Mull mutation testing across configured suites"
     )
-    if (_mutation_suite_targets)
-        add_dependencies(mutation-test ${_mutation_suite_targets})
-    endif()
+    add_dependencies(mutation-test ${_mutation_suite_targets})
 
 endfunction()
