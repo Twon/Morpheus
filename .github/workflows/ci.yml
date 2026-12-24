@@ -59,6 +59,15 @@ jobs:
     uses: ./.github/workflows/code_coverage.yml
     secrets: inherit
 
+  mutation-testing:
+    name: Mutation Testing
+    needs: [pre-commit, integrity-checks]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mutation_testing.yml
+    with:
+      git_diff_ref: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+
   documentation:
     name: Documentation
     needs: [pre-commit, integrity-checks]
@@ -90,7 +99,7 @@ jobs:
   # Gate 3: CMake build across all compilers
   cmake:
     name: CMake
-    needs: [sanitizers, code-coverage, documentation, iwyu, clang-tidy, verify-headers]
+    needs: [sanitizers, code-coverage, mutation-testing, documentation, iwyu, clang-tidy, verify-headers]
     permissions:
       contents: read
     uses: ./.github/workflows/cmake.yml
