@@ -62,6 +62,12 @@ TEST_CASE("Binary reader handles error cases gracefully", "[morpheus.serialisati
     {
         REQUIRE(testing::deserialiseWithIoStream<std::byte>(testing::makeCharArray(0x42)) == std::byte{0x42});
     }
+    SECTION("Boolean validation")
+    {
+        REQUIRE(testing::deserialiseWithIoStream<bool>(testing::makeCharArray(0x00)) == false);
+        REQUIRE(testing::deserialiseWithIoStream<bool>(testing::makeCharArray(0x01)) == true);
+        REQUIRE_THROWS_AS(testing::deserialiseWithIoStream<bool>(testing::makeCharArray(0x04)), BinaryException);
+    }
 }
 
 } // namespace morpheus::serialisation

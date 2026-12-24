@@ -145,18 +145,7 @@ public:
         if (!next)
             fail("Unable to convert to floating point representation");
         return std::visit(functional::Overload {
-            [this](std::integral auto const value) -> Float
-            {
-                try
-                {
-                    return boost::numeric_cast<Float>(value);
-                }
-                catch (...)
-                {
-                    mHasError = true;
-                    throw;
-                }
-            },
+            [](std::integral auto const value) -> Float { return boost::numeric_cast<Float>(value); },
             [this](std::floating_point auto const value) -> Float
             {
                 if (std::isinf(value)) [[unlikely]]

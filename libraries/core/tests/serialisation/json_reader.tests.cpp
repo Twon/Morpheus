@@ -709,4 +709,27 @@ TEST_CASE("Json reader can read ranges of composites", "[morpheus.serialisation.
         ContainsSubstring("Parse error at offset"));
 }
 
+TEST_CASE("Json reader rejects mismatched scalar, sequence, and nullable inputs cleanly", "[morpheus.serialisation.json_reader.validation]")
+{
+    REQUIRE_THROWS_AS(test::deserialise<bool>("null"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<bool>("42"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<std::string>("null"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<std::string>("42"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<std::int32_t>("null"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<std::int32_t>(R"("bad")"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<std::uint8_t>("999"), boost::numeric::positive_overflow);
+    REQUIRE_THROWS_AS(test::deserialise<double>("null"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<double>(R"("bad")"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<float>("1e308"), boost::numeric::positive_overflow);
+
+    REQUIRE_THROWS_AS(test::deserialise<std::vector<int>>("{}"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<std::vector<int>>(R"(["bad", 1])"), JsonException);
+    REQUIRE_THROWS_AS((test::deserialise<std::pair<int, int>>("[1, 2, 3]")), JsonException);
+    REQUIRE_THROWS_AS((test::deserialise<std::pair<int, int>>("[null, 1]")), JsonException);
+    REQUIRE_THROWS_AS((test::deserialise<std::tuple<int, int>>("[null, 1]")), JsonException);
+
+    REQUIRE_FALSE(test::deserialise<std::optional<int>>("null").has_value());
+    REQUIRE(test::deserialise<std::optional<int>>("7") == 7);
+}
+
 } // namespace morpheus::serialisation

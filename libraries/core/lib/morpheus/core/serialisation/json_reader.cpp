@@ -215,9 +215,6 @@ void JsonReader::beginValue(std::string_view const key)
     if (!next)
         fail("Unexpected empty composite");
 
-    if (!std::holds_alternative<std::string>(*next))
-        fail("Expected key {} but encountered non-string key token", key);
-
     if (std::get<std::string>(*next) != key)
         fail("Expected key {} does not match actual key {}", key, std::get<std::string>(*next));
 }
