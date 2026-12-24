@@ -71,6 +71,20 @@ auto acquireWindowClass(HINSTANCE const hInstance) -> conf::exp::expected<Shared
     return SharedWindowClass{state.atom};
 }
 
+void tryUnregisterWindowClassIfUnused() noexcept
+{
+    auto& state = sharedWindowClassState();
+    std::scoped_lock const lock{state.mutex};
+    if (state.refCount == 0u && state.atom != 0)
+    {
+        if (::UnregisterClass(MAKEINTATOM(state.atom), state.hInstance) != FALSE || ::GetLastError() == ERROR_CLASS_DOES_NOT_EXIST)
+        {
+            state.atom = 0;
+            state.hInstance = nullptr;
+        }
+    }
+}
+
 void releaseWindowClass(ATOM const classAtom) noexcept
 {
     if (classAtom == 0)
@@ -167,19 +181,23 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     ///    Handle activation or deactivation of the window
     case WM_ACTIVATE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_ACTIVATE");
-
-        // Check if the window is active
-        // thisWindow->SetActive( WA_ACTIVE == LOWORD(wParam) );
+        // thisWindow may be null after detachment during teardown; tolerate detached windows cleanly.
+        if (thisWindow != nullptr)
+        {
+            // Check if the window is active
+            // thisWindow->SetActive( WA_ACTIVE == LOWORD(wParam) );
+        }
     }
     break;
 
     case WM_PAINT:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_PAINT");
-        //            if ( pThisWindow->IsActive() )
+        if (thisWindow != nullptr)
         {
-            //                    thisWindow->PresentBackBuffer();
+            // if ( thisWindow->IsActive() )
+            {
+                // thisWindow->PresentBackBuffer();
+            }
         }
     }
     break;
@@ -217,24 +235,35 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
     case WM_ENTERSIZEMOVE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_ENTERSIZEMOVE");
-        //            thisWindow->SetActive( false );
+        if (thisWindow != nullptr)
+        {
+            // thisWindow->SetActive( false );
+        }
     }
     break;
 
     case WM_EXITSIZEMOVE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_EXITSIZEMOVE");
-        //            pThisWindow->SetActive( true );
+        if (thisWindow != nullptr)
+        {
+            // thisWindow->SetActive( true );
 
-        //! @todo    Temp measure, find a better solution
-        //            pThisWindow->ResizeWindow();
+            //! @todo    Temp measure, find a better solution
+            // thisWindow->ResizeWindow();
+        }
     }
     break;
 
     case WM_CLOSE:
     {
-        // Shut down the relevant window (thisWindow may be null if already detached during cross-thread teardown)
+        // If the RenderWindow was already detached (e.g. cross-thread destructor), destroy the HWND
+        // synchronously here and retry unregistering the shared class once DestroyWindow completes.
+        if (thisWindow == nullptr)
+        {
+            ::DestroyWindow(hWnd);
+            detail::tryUnregisterWindowClassIfUnused();
+            return 0;
+        }
     }
     break;
 

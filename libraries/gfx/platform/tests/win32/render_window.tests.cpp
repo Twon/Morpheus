@@ -365,6 +365,23 @@ TEST_CASE("Multiple Win32 render windows share a single window class and remain 
         // Destroying the remaining window now unregisters the shared class cleanly
         nextWindow.reset();
         REQUIRE_FALSE(isMorpheusClassRegistered(hInstance));
+
+        // Cross-thread destruction of the sole window unregisters the class as soon as WM_CLOSE is drained,
+        // without requiring a subsequent acquire/release cycle
+        auto soloResult = RenderWindow::create(config);
+        REQUIRE(soloResult.has_value());
+        std::optional<RenderWindow> soloWindow(std::move(soloResult).value());
+        HWND const soloHwnd = soloWindow->getHandle();
+        REQUIRE(isMorpheusClassRegistered(hInstance));
+
+        std::thread([&soloWindow] { soloWindow.reset(); }).join();
+        while (::PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE) != FALSE)
+        {
+            ::TranslateMessage(&msg);
+            ::DispatchMessage(&msg);
+        }
+        REQUIRE(::IsWindow(soloHwnd) == FALSE);
+        REQUIRE_FALSE(isMorpheusClassRegistered(hInstance));
     }
 }
 

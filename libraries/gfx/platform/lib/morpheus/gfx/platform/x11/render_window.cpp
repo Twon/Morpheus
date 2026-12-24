@@ -233,14 +233,6 @@ auto RenderWindow::attach(WindowHandle const window, Config const& config) -> Ex
                         conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XGetWindowAttributes failed")));
                     // LCOV_EXCL_STOP
                 }
-                // Subscribe this Morpheus-owned display connection to StructureNotifyMask so WindowLoop
-                // receives DestroyNotify/ConfigureNotify when the host destroys or resizes the window.
-                XSelectInput(display.get(), window, StructureNotifyMask);
-                if (errorHandler.syncAndCheck())
-                {
-                    return conf::exp::unexpected(
-                        conf::fmt::format("Failed to wrap X11 window handle: {}", errorHandler.describeOrDefault("XSelectInput failed")));
-                }
             }
 
             Config const resolvedConfig = resolveExternalConfig(display.get(), window, config, attrs);
@@ -281,7 +273,8 @@ bool RenderWindow::visible() const noexcept
     }
 
     XWindowAttributes attrs{};
-    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0)
+    ScopedXErrorHandler errorHandler(mDisplay);
+    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0 || errorHandler.syncAndCheck())
     {
         return false;
     }
@@ -320,7 +313,8 @@ void RenderWindow::resize()
     }
 
     XWindowAttributes attrs{};
-    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0)
+    ScopedXErrorHandler errorHandler(mDisplay);
+    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0 || errorHandler.syncAndCheck())
     {
         return;
     }
@@ -334,7 +328,8 @@ void RenderWindow::resize()
         int rootX = attrs.x;
         int rootY = attrs.y;
         ::Window child = None;
-        if (XTranslateCoordinates(mDisplay, mWindowHandle, rootWindow, -attrs.border_width, -attrs.border_width, &rootX, &rootY, &child) != 0)
+        if (XTranslateCoordinates(mDisplay, mWindowHandle, rootWindow, -attrs.border_width, -attrs.border_width, &rootX, &rootY, &child) != 0 &&
+            !errorHandler.syncAndCheck())
         {
             startX = rootX - static_cast<int>(monitor()->startX());
             startY = rootY - static_cast<int>(monitor()->startY());
