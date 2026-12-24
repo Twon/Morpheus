@@ -59,20 +59,34 @@ function(morpheus_check_fuzzer_support)
     set(_fuzzer_extra_link_libraries "")
     if (NOT MORPHEUS_HAS_LIBFUZZER AND LINUX)
         # On Debian/Ubuntu (apt.llvm.org), libclang_rt.fuzzer.a is built against libstdc++
-        # (std::__cxx11::*), so linking with -stdlib=libc++ requires libstdc++ for libFuzzer's
-        # internal symbols (no ABI clash with libc++'s std::__1::* symbols). Because Clang's
-        # driver appends libclang_rt.fuzzer.a after user arguments, mold/lld (order-independent
-        # symbol resolution across shared libraries) is used for the probe and fuzz targets.
+        # (std::__cxx11::*), so linking with -stdlib=libc++ requires libstdc++.so.6 for
+        # libFuzzer's internal symbols (no ABI clash with libc++'s std::__1::* symbols).
+        # Pass the full library path (or -Wl,-lstdc++) so Clang's driver does not intercept
+        # -lstdc++ when -stdlib=libc++ is active, and use mold/lld for order-independent
+        # resolution after Clang's implicit libclang_rt.fuzzer.a.
+        find_library(_morpheus_libstdcxx NAMES libstdc++.so.6 stdc++)
+        set(_fuzzer_stdcxx_link_opts ${_fuzzer_probe_link_options})
+        set(_fuzzer_stdcxx_link_libs "")
+        if (_morpheus_libstdcxx)
+            set(_fuzzer_stdcxx_link_libs "${_morpheus_libstdcxx}")
+        else()
+            list(APPEND _fuzzer_stdcxx_link_opts "-Wl,-lstdc++")
+        endif()
+
         unset(MORPHEUS_HAS_LIBFUZZER CACHE)
         try_compile(MORPHEUS_HAS_LIBFUZZER
             SOURCES "${_fuzzer_probe_src}"
             COMPILE_DEFINITIONS -fsanitize=fuzzer
-            LINK_OPTIONS ${_fuzzer_probe_link_options}
-            LINK_LIBRARIES stdc++
+            LINK_OPTIONS ${_fuzzer_stdcxx_link_opts}
+            LINK_LIBRARIES ${_fuzzer_stdcxx_link_libs}
             OUTPUT_VARIABLE _fuzzer_probe_output
         )
         if (MORPHEUS_HAS_LIBFUZZER)
-            set(_fuzzer_extra_link_libraries "stdc++")
+            if (_morpheus_libstdcxx)
+                set(_fuzzer_extra_link_libraries "${_morpheus_libstdcxx}")
+            else()
+                list(APPEND _fuzzer_extra_link_options "-Wl,-lstdc++")
+            endif()
         endif()
     endif()
 
