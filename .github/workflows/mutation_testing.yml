@@ -120,6 +120,7 @@ jobs:
           CMAKE_ARGS=(
             --preset "${{ env.CONAN_CONFIGURE_PRESET }}"
             -DENABLE_MUTATION_TESTING=ON
+            "-DMORPHEUS_MUTATION_REPORTERS=IDE;Elements;GitHubAnnotations"
             "-DMORPHEUS_MUTATION_TEST_TARGETS=${TEST_TARGETS}"
             "-DMORPHEUS_MUTATION_WORKERS=$(nproc)"
           )
