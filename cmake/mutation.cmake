@@ -134,12 +134,28 @@ function(enable_mutation_testing)
     if (MORPHEUS_MUTATION_GIT_DIFF_REF)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MORPHEUS_MUTATION_CONFIG}")
         file(READ "${MORPHEUS_MUTATION_CONFIG}" _mull_base_config)
+        # Strip any existing top-level gitProjectRoot / gitDiffRef keys to avoid duplicate YAML mapping keys.
+        string(REGEX REPLACE "(^|\n)[ \t]*(gitProjectRoot|gitDiffRef)[ \t]*:[^\n]*" "" _mull_base_config "${_mull_base_config}")
+
+        # YAML-escape double-quoted scalar values (escape backslashes first).
+        string(REPLACE "\\" "\\\\" _mull_git_root "${PROJECT_SOURCE_DIR}")
+        string(REPLACE "\"" "\\\"" _mull_git_root "${_mull_git_root}")
+        string(REPLACE "\r" "\\r" _mull_git_root "${_mull_git_root}")
+        string(REPLACE "\n" "\\n" _mull_git_root "${_mull_git_root}")
+        string(REPLACE "\t" "\\t" _mull_git_root "${_mull_git_root}")
+
+        string(REPLACE "\\" "\\\\" _mull_git_diff_ref "${MORPHEUS_MUTATION_GIT_DIFF_REF}")
+        string(REPLACE "\"" "\\\"" _mull_git_diff_ref "${_mull_git_diff_ref}")
+        string(REPLACE "\r" "\\r" _mull_git_diff_ref "${_mull_git_diff_ref}")
+        string(REPLACE "\n" "\\n" _mull_git_diff_ref "${_mull_git_diff_ref}")
+        string(REPLACE "\t" "\\t" _mull_git_diff_ref "${_mull_git_diff_ref}")
+
         set(_mull_runner_config "${MUTATION_REPORT_DIR}/mull-runner.yml")
         file(WRITE "${_mull_runner_config}"
             "${_mull_base_config}\n"
             "# Generated incremental diff settings\n"
-            "gitProjectRoot: \"${PROJECT_SOURCE_DIR}\"\n"
-            "gitDiffRef: \"${MORPHEUS_MUTATION_GIT_DIFF_REF}\"\n"
+            "gitProjectRoot: \"${_mull_git_root}\"\n"
+            "gitDiffRef: \"${_mull_git_diff_ref}\"\n"
         )
     endif()
 
