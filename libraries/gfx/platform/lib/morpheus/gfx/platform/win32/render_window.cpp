@@ -46,7 +46,7 @@ auto acquireWindowClass(HINSTANCE const hInstance) -> conf::exp::expected<Shared
 {
     auto& state = sharedWindowClassState();
     std::scoped_lock const lock{state.mutex};
-    if (state.refCount == 0u)
+    if (state.atom == 0)
     {
         ::WNDCLASS const wcex{.style = CS_OWNDC,
                               .lpfnWndProc = WndProc,
@@ -88,9 +88,14 @@ void releaseWindowClass(ATOM const classAtom) noexcept
     --state.refCount;
     if (state.refCount == 0u)
     {
-        ::UnregisterClass(MAKEINTATOM(state.atom), state.hInstance);
-        state.atom = 0;
-        state.hInstance = nullptr;
+        // Only clear the cached registration if UnregisterClass actually succeeded (or the class is already gone).
+        // If another HWND of this class is still alive (ERROR_CLASS_HAS_WINDOWS, e.g. pending cross-thread teardown),
+        // retain state.atom so subsequent acquireWindowClass() calls reuse it instead of failing with ERROR_CLASS_ALREADY_EXISTS.
+        if (::UnregisterClass(MAKEINTATOM(state.atom), state.hInstance) != FALSE || ::GetLastError() == ERROR_CLASS_DOES_NOT_EXIST)
+        {
+            state.atom = 0;
+            state.hInstance = nullptr;
+        }
     }
 }
 
@@ -229,9 +234,7 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
     case WM_CLOSE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_CLOSE");
-        // Shut down the relevant window
-        //            pThisWindow->Destroy();
+        // Shut down the relevant window (thisWindow may be null if already detached during cross-thread teardown)
     }
     break;
 
@@ -261,7 +264,7 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         case SC_MAXIMIZE:
         case SC_KEYMENU:
         case SC_MONITORPOWER:
-            if (thisWindow->fullScreen())
+            if (thisWindow != nullptr && thisWindow->fullScreen())
                 return 1;
             break;
         }
@@ -396,7 +399,8 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
     if (this != &rhs)
     {
         mResizeCallback.reset();
-        // Replace mWindow before mWindowClass so any previously owned HWND is destroyed before its class is unregistered.
+        // Destroy any previously owned HWND before replacing mWindowClass so the window is torn down before its class is unregistered.
+        destroyOwnedWindow(true);
         mWindow = std::exchange(rhs.mWindow, detail::MaybeOwnedHwnd{});
         mWindowClass = std::move(rhs.mWindowClass);
         mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
@@ -405,6 +409,11 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
         setWindowLongPtrIfOwned();
     }
     return *this;
+}
+
+RenderWindow::~RenderWindow() noexcept
+{
+    destroyOwnedWindow(true);
 }
 
 void RenderWindow::setWindowLongPtrIfOwned() noexcept
@@ -643,7 +652,7 @@ void RenderWindow::resize()
     }
 }
 
-void RenderWindow::close() noexcept
+void RenderWindow::destroyOwnedWindow(bool const isDestructor) noexcept
 {
     auto* const owned = std::get_if<wil::unique_hwnd>(&mWindow);
     if (owned == nullptr)
@@ -651,12 +660,47 @@ void RenderWindow::close() noexcept
         return;
     }
 
-    if (*owned)
+    if (HWND const hWnd = owned->get(); hWnd != nullptr)
     {
-        wil::unique_hwnd localWindow{owned->release()};
-        ::SetWindowLongPtr(localWindow.get(), 0, 0);
+        DWORD const ownerThreadId = ::GetWindowThreadProcessId(hWnd, nullptr);
+        if (ownerThreadId == ::GetCurrentThreadId())
+        {
+            ::SetWindowLongPtr(hWnd, 0, 0);
+            if (::DestroyWindow(hWnd) != FALSE || ::IsWindow(hWnd) == FALSE)
+            {
+                (void)owned->release();
+                mWindowClass.reset();
+            }
+            else if (isDestructor)
+            {
+                (void)owned->release();
+                mWindowClass.reset();
+            }
+            return;
+        }
+
+        // Win32 rejects DestroyWindow from a non-owning thread; schedule closure on the creating thread instead.
+        if (isDestructor)
+        {
+            ::SetWindowLongPtr(hWnd, 0, 0);
+            (void)owned->release();
+            (void)::PostMessage(hWnd, WM_CLOSE, 0, 0);
+            mWindowClass.reset();
+        }
+        else
+        {
+            // Retain ownership and the class reference until the creating thread processes WM_CLOSE / WM_NCDESTROY.
+            (void)::PostMessage(hWnd, WM_CLOSE, 0, 0);
+        }
+        return;
     }
+
     mWindowClass.reset();
+}
+
+void RenderWindow::close() noexcept
+{
+    destroyOwnedWindow(false);
 }
 
 } // namespace morpheus::gfx::win32
