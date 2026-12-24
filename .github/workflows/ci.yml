@@ -51,6 +51,15 @@ jobs:
       contents: read
     uses: ./.github/workflows/sanitizers.yml
 
+  fuzzing:
+    name: Fuzzing
+    needs: [pre-commit, integrity-checks]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/fuzzing.yml
+    with:
+      max-total-time: ${{ github.event_name == 'schedule' && 300 || 30 }}
+
   code-coverage:
     name: Code Coverage
     needs: [pre-commit, integrity-checks]

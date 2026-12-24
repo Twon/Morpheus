@@ -1,0 +1,129 @@
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <vector>
+
+#if defined(__has_feature)
+#    define MORPHEUS_HAS_FEATURE(x) __has_feature(x)
+#else
+#    define MORPHEUS_HAS_FEATURE(x) 0
+#endif
+
+#if defined(__linux__) && (@MORPHEUS_ENABLE_ASAN@ || defined(__SANITIZE_ADDRESS__) || MORPHEUS_HAS_FEATURE(address_sanitizer))
+extern "C"
+{
+    [[gnu::visibility("default"), gnu::used]] char const* __lsan_default_suppressions();
+    [[gnu::visibility("default"), gnu::used]] char const* __lsan_default_suppressions()
+    {
+        return R"MORPHEUS_SUPP(
+@MORPHEUS_LSAN_SUPPRESSIONS@
+)MORPHEUS_SUPP";
+    }
+}
+#endif
+
+#if defined(__linux__) && (@MORPHEUS_ENABLE_TSAN@ || defined(__SANITIZE_THREAD__) || MORPHEUS_HAS_FEATURE(thread_sanitizer))
+extern "C"
+{
+    [[gnu::visibility("default"), gnu::used]] char const* __tsan_default_suppressions();
+    [[gnu::visibility("default"), gnu::used]] char const* __tsan_default_suppressions()
+    {
+        return R"MORPHEUS_SUPP(
+@MORPHEUS_TSAN_SUPPRESSIONS@
+)MORPHEUS_SUPP";
+    }
+}
+#endif
+
+#if !defined(_MSC_VER) && (@MORPHEUS_ENABLE_UBSAN@ || MORPHEUS_HAS_FEATURE(undefined_behavior_sanitizer))
+extern "C"
+{
+    [[gnu::visibility("default"), gnu::used]] char const* __ubsan_default_options();
+    [[gnu::visibility("default"), gnu::used]] char const* __ubsan_default_options()
+    {
+        return "print_stacktrace=1:halt_on_error=1";
+    }
+}
+#endif
+
+#undef MORPHEUS_HAS_FEATURE
+
+extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size);
+
+namespace
+{
+
+bool replayFile(std::filesystem::path const& filePath)
+{
+    std::ifstream input(filePath, std::ios::binary);
+    if (!input)
+    {
+        std::cerr << "Failed to open corpus file: " << filePath << '\n';
+        return false;
+    }
+
+    std::vector<std::uint8_t> buffer{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    std::uint8_t const empty = 0;
+    auto const* const dataPtr = buffer.empty() ? &empty : buffer.data();
+    return LLVMFuzzerTestOneInput(dataPtr, buffer.size()) == 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    if (argc <= 1)
+    {
+        std::uint8_t const empty = 0;
+        return LLVMFuzzerTestOneInput(&empty, 0);
+    }
+
+    std::vector<std::filesystem::path> files;
+    for (int i = 1; i < argc; ++i)
+    {
+        std::filesystem::path const argPath{argv[i]};
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(argPath, ec))
+        {
+            files.push_back(argPath);
+        }
+        else if (std::filesystem::is_directory(argPath, ec))
+        {
+            for (auto const& entry : std::filesystem::recursive_directory_iterator(argPath, ec))
+            {
+                if (entry.is_regular_file(ec))
+                {
+                    files.push_back(entry.path());
+                }
+            }
+        }
+        else
+        {
+            std::cerr << "Corpus path does not exist: " << argPath << '\n';
+            return 1;
+        }
+    }
+
+    std::ranges::sort(files);
+
+    if (files.empty())
+    {
+        std::uint8_t const empty = 0;
+        return LLVMFuzzerTestOneInput(&empty, 0);
+    }
+
+    for (auto const& file : files)
+    {
+        if (!replayFile(file))
+        {
+            std::cerr << "Fuzz target returned non-zero for: " << file << '\n';
+            return 1;
+        }
+    }
+
+    return 0;
+}

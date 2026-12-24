@@ -1,0 +1,162 @@
+#
+# Copyright 2026 Antony Peacock
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+# documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+# rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+# persons to whom the Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+# Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+# WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+# COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+
+name: Fuzzing
+
+on:
+  workflow_call:
+    inputs:
+      max-total-time:
+        description: "Maximum fuzzing duration in seconds per target"
+        required: false
+        type: number
+        default: 30
+  workflow_dispatch:
+    inputs:
+      max-total-time:
+        description: "Maximum fuzzing duration in seconds per target"
+        required: false
+        type: number
+        default: 60
+
+permissions:
+  contents: read
+
+env:
+  BUILD_TYPE: Debug
+
+jobs:
+  fuzzing:
+    name: Ubuntu Clang-22 + libc++ Fuzzing (ASan + UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.0.2
+
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: CLANG
+          compiler-version: "22"
+          stdlib: libc++
+          os: ubuntu-24.04
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Cache Conan Restore
+        uses: ./.github/actions/conan-cache-restore
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          conan-compiler: clang
+          compiler-version: "22"
+          cppstd: "26"
+          stdlib: libc++
+
+      - name: Setup Conan
+        uses: ./.github/actions/setup-conan
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          compiler-type: CLANG
+          compiler-version: "22"
+          conan-compiler: clang
+          stdlib: libc++
+          cppstd: "26"
+          generator: "Ninja Multi-Config"
+
+      - name: Conan Install
+        shell: bash
+        run: |
+          conan install "${{ github.workspace }}" --build missing -pr:b default
+
+      - name: Configure CMake
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} \
+            -DENABLE_FUZZING=ON \
+            -DENABLE_ADDRESS_SANITIZER=ON \
+            -DENABLE_UNDEFINED_BEHAVIOUR_SANITIZER=ON
+
+      - name: Build Fuzz Targets
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+          cmake --build --preset ${{ env.CONAN_BUILD_PRESET }} \
+            --target \
+              MorpheusCoreSerialisationJsonFuzz \
+              MorpheusCoreSerialisationBinaryFuzz \
+              MorpheusCoreConversionChronoFuzz \
+              MorpheusApplicationVersionFuzz \
+              MorpheusApplicationPoFuzz
+
+      - name: Restore Fuzz Corpus Cache
+        uses: actions/cache@v4
+        with:
+          path: build/fuzz_corpus
+          key: fuzz-corpus-${{ runner.os }}-clang22-${{ github.sha }}
+          restore-keys: |
+            fuzz-corpus-${{ runner.os }}-clang22-
+
+      - name: Run Fuzz Targets
+        shell: bash
+        env:
+          FUZZ_MAX_TIME: ${{ inputs.max-total-time || (github.event_name == 'schedule' && 300 || 30) }}
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          fi
+
+          mkdir -p build/fuzz_artifacts build/fuzz_corpus
+          BIN_DIR="build/bin/${{ env.BUILD_TYPE }}"
+
+          run_fuzzer() {
+            local name="$1"
+            local seed_dir="$2"
+            local dict_arg="${3:-}"
+            local work_corpus="build/fuzz_corpus/${name}"
+            local artifact_dir="build/fuzz_artifacts/${name}/"
+            mkdir -p "${work_corpus}" "${artifact_dir}"
+
+            echo "=== Fuzzing ${name} for ${FUZZ_MAX_TIME}s ==="
+            "${BIN_DIR}/${name}" \
+              -max_total_time="${FUZZ_MAX_TIME}" \
+              -artifact_prefix="${artifact_dir}" \
+              ${dict_arg} \
+              "${work_corpus}" \
+              "${seed_dir}"
+          }
+
+          run_fuzzer MorpheusCoreSerialisationJsonFuzz libraries/core/fuzz/corpus/serialisation_json_reader "-dict=libraries/core/fuzz/dicts/json.dict"
+          run_fuzzer MorpheusCoreSerialisationBinaryFuzz libraries/core/fuzz/corpus/serialisation_binary_reader
+          run_fuzzer MorpheusCoreConversionChronoFuzz libraries/core/fuzz/corpus/conversion_chrono
+          run_fuzzer MorpheusApplicationVersionFuzz libraries/application/fuzz/corpus/version_scan
+          run_fuzzer MorpheusApplicationPoFuzz libraries/application/fuzz/corpus/po_options
+
+      - name: Upload Crash Artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crash-artifacts
+          path: build/fuzz_artifacts
+          if-no-files-found: ignore
+
+      - name: Cache Conan Save
+        uses: ./.github/actions/conan-cache-save

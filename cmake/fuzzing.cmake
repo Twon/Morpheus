@@ -1,0 +1,70 @@
+#[[
+Copyright 2026 Antony Peacock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+]]
+
+include_guard(GLOBAL)
+
+include(CheckCXXSourceCompiles)
+include(CMakePushCheckState)
+include(targets)
+
+option(ENABLE_FUZZING "Enable coverage-guided fuzz testing with LLVM libFuzzer." OFF)
+
+function(morpheus_check_fuzzer_support)
+    if (NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR
+            "ENABLE_FUZZING requires LLVM Clang with libFuzzer support, but CMAKE_CXX_COMPILER_ID is '${CMAKE_CXX_COMPILER_ID}'. "
+            "On macOS, AppleClang does not ship libFuzzer; use Homebrew LLVM Clang instead.")
+    endif()
+
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_FLAGS "-fsanitize=fuzzer")
+    set(CMAKE_REQUIRED_LINK_OPTIONS "-fsanitize=fuzzer")
+    check_cxx_source_compiles(
+        "#include <cstddef>
+         #include <cstdint>
+         extern \"C\" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t) { return 0; }"
+        MORPHEUS_HAS_LIBFUZZER
+    )
+    cmake_pop_check_state()
+
+    if (NOT MORPHEUS_HAS_LIBFUZZER)
+        message(FATAL_ERROR
+            "ENABLE_FUZZING is ON, but the compiler/linker failed to build a minimal -fsanitize=fuzzer target. "
+            "Ensure the LLVM libFuzzer runtime (e.g., libclang-rt-dev on Linux or Homebrew LLVM on macOS) is installed.")
+    endif()
+endfunction()
+
+function(enable_fuzzing)
+    if (NOT ENABLE_FUZZING)
+        return()
+    endif()
+
+    morpheus_check_fuzzer_support()
+
+    targets_get_all(RESULT allTargets DIRECTORY ${PROJECT_SOURCE_DIR})
+    targets_filter_for_sources(RESULT targetsWithSource TARGETS ${allTargets})
+
+    foreach(target IN LISTS targetsWithSource)
+        get_target_property(isFuzzTarget ${target} MORPHEUS_IS_FUZZ_TARGET)
+        if (isFuzzTarget)
+            continue()
+        endif()
+
+        target_compile_options(${target} PRIVATE -fsanitize=fuzzer-no-link)
+        target_link_options(${target} PRIVATE -fsanitize=fuzzer-no-link)
+    endforeach()
+endfunction()
