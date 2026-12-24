@@ -142,7 +142,9 @@ JsonReader::EventValue JsonReader::getNext()
         return result;
     }
 
-    mJsonReader->IterativeParseNext<kParseCommentsFlag | kParseNanAndInfFlag | kParseValidateEncodingFlag>(*mStream, *mExtractor);
+    // Omit kParseCommentsFlag: RapidJSON's IterativeParseNext hits RAPIDJSON_ASSERT(!HasParseError())
+    // in ParseNumber when a lone '/' appears at EOF with kParseCommentsFlag enabled.
+    mJsonReader->IterativeParseNext<kParseNanAndInfFlag | kParseValidateEncodingFlag>(*mStream, *mExtractor);
     if (mJsonReader->HasParseError())
     {
         rapidjson::ParseErrorCode const c = mJsonReader->GetParseErrorCode();
@@ -158,7 +160,8 @@ JsonReader::EventValue const& JsonReader::peekNext()
 
     if (!mPendingEvent)
     {
-        mJsonReader->IterativeParseNext<kParseCommentsFlag | kParseNanAndInfFlag | kParseValidateEncodingFlag>(*mStream, *mExtractor);
+        // Omit kParseCommentsFlag: see getNext() for the upstream RapidJSON IterativeParseNext bug on lone '/'.
+        mJsonReader->IterativeParseNext<kParseNanAndInfFlag | kParseValidateEncodingFlag>(*mStream, *mExtractor);
         if (mJsonReader->HasParseError())
         {
             rapidjson::ParseErrorCode const c = mJsonReader->GetParseErrorCode();
