@@ -35,10 +35,24 @@ function(morpheus_check_fuzzer_support)
         "extern \"C\" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t) { return 0; }\n"
     )
 
+    set(_fuzzer_probe_link_options -fsanitize=fuzzer)
+    set(_fuzzer_extra_link_options "")
+    if (LINUX)
+        if (MORPHEUS_LINK_WITH_MOLD AND MOLD_BIN)
+            list(APPEND _fuzzer_probe_link_options "-fuse-ld=mold")
+        else()
+            find_program(_morpheus_lld_bin NAMES ld.lld lld)
+            if (_morpheus_lld_bin)
+                list(APPEND _fuzzer_probe_link_options "-fuse-ld=lld")
+                list(APPEND _fuzzer_extra_link_options "-fuse-ld=lld")
+            endif()
+        endif()
+    endif()
+
     try_compile(MORPHEUS_HAS_LIBFUZZER
         SOURCES "${_fuzzer_probe_src}"
         COMPILE_DEFINITIONS -fsanitize=fuzzer
-        LINK_OPTIONS -fsanitize=fuzzer
+        LINK_OPTIONS ${_fuzzer_probe_link_options}
         OUTPUT_VARIABLE _fuzzer_probe_output
     )
 
@@ -46,14 +60,14 @@ function(morpheus_check_fuzzer_support)
     if (NOT MORPHEUS_HAS_LIBFUZZER AND LINUX)
         # On Debian/Ubuntu (apt.llvm.org), libclang_rt.fuzzer.a is built against libstdc++
         # (std::__cxx11::*), so linking with -stdlib=libc++ requires libstdc++ for libFuzzer's
-        # internal symbols (no ABI clash with libc++'s std::__1::* symbols). Pass it via
-        # LINK_LIBRARIES / target_link_libraries so it is placed after libclang_rt.fuzzer.a
-        # on the linker command line.
+        # internal symbols (no ABI clash with libc++'s std::__1::* symbols). Because Clang's
+        # driver appends libclang_rt.fuzzer.a after user arguments, mold/lld (order-independent
+        # symbol resolution across shared libraries) is used for the probe and fuzz targets.
         unset(MORPHEUS_HAS_LIBFUZZER CACHE)
         try_compile(MORPHEUS_HAS_LIBFUZZER
             SOURCES "${_fuzzer_probe_src}"
             COMPILE_DEFINITIONS -fsanitize=fuzzer
-            LINK_OPTIONS -fsanitize=fuzzer
+            LINK_OPTIONS ${_fuzzer_probe_link_options}
             LINK_LIBRARIES stdc++
             OUTPUT_VARIABLE _fuzzer_probe_output
         )
@@ -62,6 +76,8 @@ function(morpheus_check_fuzzer_support)
         endif()
     endif()
 
+    set(MORPHEUS_FUZZER_EXTRA_LINK_OPTIONS "${_fuzzer_extra_link_options}" CACHE INTERNAL
+        "Extra linker options required by libFuzzer on this toolchain.")
     set(MORPHEUS_FUZZER_EXTRA_LINK_LIBRARIES "${_fuzzer_extra_link_libraries}" CACHE INTERNAL
         "Extra linker libraries required by libFuzzer on this toolchain.")
 
@@ -86,6 +102,9 @@ function(enable_fuzzing)
     foreach(target IN LISTS targetsWithSource)
         get_target_property(isFuzzTarget ${target} MORPHEUS_IS_FUZZ_TARGET)
         if (isFuzzTarget)
+            if (MORPHEUS_FUZZER_EXTRA_LINK_OPTIONS)
+                target_link_options(${target} PRIVATE ${MORPHEUS_FUZZER_EXTRA_LINK_OPTIONS})
+            endif()
             if (MORPHEUS_FUZZER_EXTRA_LINK_LIBRARIES)
                 target_link_libraries(${target} PRIVATE ${MORPHEUS_FUZZER_EXTRA_LINK_LIBRARIES})
             endif()
