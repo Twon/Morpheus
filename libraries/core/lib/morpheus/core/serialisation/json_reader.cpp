@@ -11,6 +11,7 @@
 #include <boost/archive/iterators/transform_width.hpp>
 
 #include <algorithm>
+#include <exception>
 #include <istream>
 #include <utility>
 
@@ -195,7 +196,7 @@ JsonReader& JsonReader::operator=(JsonReader&& rhs) noexcept = default;
 
 JsonReader::~JsonReader()
 {
-    if (mValidate)
+    if (mValidate && mJsonReader && std::uncaught_exceptions() == 0)
         ASSERT(mJsonReader->IterativeParseComplete());
 }
 
@@ -232,14 +233,14 @@ void JsonReader::endValue()
 std::optional<std::size_t> JsonReader::beginSequence()
 {
     auto const [event, next] = getNext();
-    ASSERT(event == Event::BeginSequence);
+    checkExpectedEvent(event, Event::BeginSequence);
     return std::nullopt;
 }
 
 void JsonReader::endSequence()
 {
     auto const [event, next] = getNext();
-    ASSERT(event == Event::EndSequence);
+    checkExpectedEvent(event, Event::EndSequence);
 }
 
 bool JsonReader::beginNullable()
@@ -247,7 +248,7 @@ bool JsonReader::beginNullable()
     auto const [event, next] = getNext();
     // if (null)
     //     beginComposite();
-    ASSERT(event == Event::Value);
+    checkExpectedEvent(event, Event::Value);
     return !next;
 }
 

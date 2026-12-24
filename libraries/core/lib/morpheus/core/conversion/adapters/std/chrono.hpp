@@ -10,7 +10,9 @@
 #include <ctre.hpp>
 
 #include <array>
+#include <charconv>
 #include <string_view>
+#include <system_error>
 
 /// \def MORPHEUS_CPP_LIB_CHRONO_FORMATTING
 ///   Ensures that std::format support for std::chrono is implemented as specified in
@@ -377,7 +379,14 @@ struct StringConverter<std::chrono::duration<Rep, Period>>
         {
             if (auto m = ctre::match<T>(searchStr))
             {
-                return std::chrono::duration<Rep, Period>(std::stoi(std::string(m.template get<1>().to_view())));
+                auto const digits = m.template get<1>().to_view();
+                Rep parsed{};
+                auto const [ptr, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), parsed);
+                if (ec == std::errc{} && ptr == digits.data() + digits.size())
+                {
+                    return std::chrono::duration<Rep, Period>(parsed);
+                }
+                return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::duration"});
             }
             else
             {

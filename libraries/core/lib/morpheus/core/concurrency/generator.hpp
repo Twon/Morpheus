@@ -238,7 +238,7 @@ struct Generator
         coro::coroutine_handle<promise_type> handle;
     };
 
-    [[nodiscard]] iterator begin() const noexcept
+    [[nodiscard]] iterator begin() const
     {
         // Pre: Coroutine is suspended at its initial suspend point
         assert(coro && "Can't call begin on moved-from generator");

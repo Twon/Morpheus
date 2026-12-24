@@ -99,7 +99,8 @@ public:
     T read()
     {
         auto const [event, next] = getNext();
-        DEBUG_ASSERT(next->index() == 0);
+        if (!next || !std::holds_alternative<bool>(*next))
+            throwJsonException("Unable to convert to boolean representation");
         return std::get<T>(*next);
     }
 
@@ -117,6 +118,8 @@ public:
     Integer read()
     {
         auto const [event, next] = getNext();
+        if (!next)
+            throwJsonException("Unable to convert to integral representation");
         return std::visit(functional::Overload{
             [](std::integral auto const value) -> Integer { return boost::numeric_cast<Integer>(value); },
             [](auto const) -> Integer { throwJsonException("Unable to convert to integral representation"); }
@@ -128,6 +131,8 @@ public:
     Float read()
     {
         auto const [event, next] = getNext();
+        if (!next)
+            throwJsonException("Unable to convert to floating point representation");
         return std::visit(functional::Overload {
             [](std::integral auto const value) -> Float { return boost::numeric_cast<Float>(value); },
             [](std::floating_point auto const value) -> Float
@@ -151,7 +156,8 @@ public:
     T read()
     {
         auto const [event, next] = getNext();
-        DEBUG_ASSERT(next->index() == magic_enum::enum_integer(FundamentalType::String));
+        if (!next || !std::holds_alternative<std::string>(*next))
+            throwJsonException("Unable to convert to string representation");
         return std::get<T>(*next);
     }
 

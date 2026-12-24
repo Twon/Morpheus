@@ -3,6 +3,7 @@
 #include "morpheus/core/serialisation/concepts/reader_archetype.hpp"
 #include "morpheus/core/serialisation/exceptions.hpp"
 
+#include <algorithm>
 #include <array>
 #include <concepts>
 #include <cstddef>
@@ -60,9 +61,20 @@ public:
     /// \copydoc morpheus::serialisation::concepts::ReaderArchetype::endNullable()
     void endNullable() noexcept {}
 
-    /// Reads a integral type, a float or double type from the serialisation.
+    /// Reads a boolean from the serialisation.
     template <typename T>
-    requires std::integral<T> or std::floating_point<T> or std::same_as<T, std::byte>
+    requires std::same_as<T, bool>
+    T read()
+    {
+        auto const raw = read<std::uint8_t>();
+        if (raw > 1)
+            throwBinaryException("Invalid boolean value {} read from stream; expected 0 or 1.", raw);
+        return raw != 0;
+    }
+
+    /// Reads an integral type, a float or double type, or std::byte from the serialisation.
+    template <typename T>
+    requires(std::integral<T> and not std::same_as<T, bool>) or std::floating_point<T> or std::same_as<T, std::byte>
     T read()
     {
         T value = {};
@@ -78,11 +90,21 @@ public:
     requires std::is_same_v<T, std::string>
     T read()
     {
+        constexpr std::size_t chunkSize = 65536;
         std::size_t const length = static_cast<std::size_t>(read<std::uint64_t>());
-        T value(length, '\0');
-        auto const readSize = static_cast<std::size_t>(mInStream.rdbuf()->sgetn(value.data(), value.size()));
-        if (readSize != value.size())
-            throwBinaryException("Error reading data from stream.  Attempted to read {} bytes, but only {} bytes were read.", value.size(), readSize);
+        T value;
+        value.reserve(std::min(length, chunkSize));
+        std::size_t totalRead = 0;
+        while (totalRead < length)
+        {
+            auto const toRead = std::min(length - totalRead, chunkSize);
+            auto const oldSize = value.size();
+            value.resize(oldSize + toRead);
+            auto const readSize = static_cast<std::size_t>(mInStream.rdbuf()->sgetn(value.data() + oldSize, static_cast<std::streamsize>(toRead)));
+            totalRead += readSize;
+            if (readSize != toRead)
+                throwBinaryException("Error reading data from stream.  Attempted to read {} bytes, but only {} bytes were read.", length, totalRead);
+        }
         return value;
     }
 
@@ -91,11 +113,22 @@ public:
     requires std::is_same_v<T, std::vector<std::byte>>
     T read()
     {
+        constexpr std::size_t chunkSize = 65536;
         std::size_t const length = static_cast<std::size_t>(read<std::uint64_t>());
-        T value(length, std::byte{0});
-        auto const readSize = static_cast<std::size_t>(mInStream.rdbuf()->sgetn(reinterpret_cast<char*>(value.data()), value.size()));
-        if (readSize != value.size())
-            throwBinaryException("Error reading data from stream.  Attempted to read {} bytes, but only {} bytes were read.", value.size(), readSize);
+        T value;
+        value.reserve(std::min(length, chunkSize));
+        std::size_t totalRead = 0;
+        while (totalRead < length)
+        {
+            auto const toRead = std::min(length - totalRead, chunkSize);
+            auto const oldSize = value.size();
+            value.resize(oldSize + toRead);
+            auto const readSize = static_cast<std::size_t>(
+                mInStream.rdbuf()->sgetn(reinterpret_cast<char*>(value.data() + oldSize), static_cast<std::streamsize>(toRead)));
+            totalRead += readSize;
+            if (readSize != toRead)
+                throwBinaryException("Error reading data from stream.  Attempted to read {} bytes, but only {} bytes were read.", length, totalRead);
+        }
         return value;
     }
 
