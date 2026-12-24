@@ -605,30 +605,16 @@ TEST_CASE("WindowLoop completes WM_DELETE_WINDOW close requests according to X11
 
         constexpr int parentX = 50;
         constexpr int parentY = 60;
-        ::Window const parentWindow = XCreateSimpleWindow(rawDisplay,
-                                                          RootWindow(rawDisplay, screen),
-                                                          parentX,
-                                                          parentY,
-                                                          300u,
-                                                          240u,
-                                                          0u,
-                                                          BlackPixel(rawDisplay, screen),
-                                                          WhitePixel(rawDisplay, screen));
+        ::Window const parentWindow = XCreateSimpleWindow(
+            rawDisplay, RootWindow(rawDisplay, screen), parentX, parentY, 300u, 240u, 0u, BlackPixel(rawDisplay, screen), WhitePixel(rawDisplay, screen));
         REQUIRE(parentWindow != None);
         WindowPtr ownedParent(parentWindow, detail::XDestroyWindowDispatch(rawDisplay));
 
         constexpr int initialChildX = 20;
         constexpr int initialChildY = 30;
         constexpr unsigned int borderWidth = 4u;
-        ::Window const childWindow = XCreateSimpleWindow(rawDisplay,
-                                                         parentWindow,
-                                                         initialChildX,
-                                                         initialChildY,
-                                                         160u,
-                                                         120u,
-                                                         borderWidth,
-                                                         BlackPixel(rawDisplay, screen),
-                                                         WhitePixel(rawDisplay, screen));
+        ::Window const childWindow = XCreateSimpleWindow(
+            rawDisplay, parentWindow, initialChildX, initialChildY, 160u, 120u, borderWidth, BlackPixel(rawDisplay, screen), WhitePixel(rawDisplay, screen));
         REQUIRE(childWindow != None);
         WindowPtr ownedChild(childWindow, detail::XDestroyWindowDispatch(rawDisplay));
         XSync(rawDisplay, False);
