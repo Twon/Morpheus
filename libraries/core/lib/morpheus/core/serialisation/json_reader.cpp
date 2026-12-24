@@ -18,16 +18,11 @@
 namespace morpheus::serialisation
 {
 
-namespace
-{
-
-void checkExpectedEvent(auto const event, auto const expected)
+void JsonReader::checkExpectedEvent(Event const event, Event const expected)
 {
     if (event != expected)
-        throwJsonException("{} expected, but {} encountered", magic_enum::enum_name(expected), magic_enum::enum_name(event));
+        fail("{} expected, but {} encountered", magic_enum::enum_name(expected), magic_enum::enum_name(event));
 }
-
-} // namespace
 
 /// \struct JsonExtracter
 ///     Specialisation of rapidjson::BaseReaderHandler to extract values from a Json stream.
@@ -152,7 +147,7 @@ JsonReader::EventValue JsonReader::getNext()
     {
         rapidjson::ParseErrorCode const c = mJsonReader->GetParseErrorCode();
         size_t const o = mJsonReader->GetErrorOffset();
-        throwJsonException("Parse error at offset {}, error {}", o, magic_enum::enum_name(c));
+        fail("Parse error at offset {}, error {}", o, magic_enum::enum_name(c));
     }
     return mExtractor->mCurrent;
 }
@@ -168,7 +163,7 @@ JsonReader::EventValue const& JsonReader::peekNext()
         {
             rapidjson::ParseErrorCode const c = mJsonReader->GetParseErrorCode();
             size_t const o = mJsonReader->GetErrorOffset();
-            throwJsonException("Parse error at offset {}, error {}", o, magic_enum::enum_name(c));
+            fail("Parse error at offset {}, error {}", o, magic_enum::enum_name(c));
         }
         mPendingEvent = mExtractor->mCurrent;
     }
@@ -196,7 +191,7 @@ JsonReader& JsonReader::operator=(JsonReader&& rhs) noexcept = default;
 
 JsonReader::~JsonReader()
 {
-    if (mValidate && mJsonReader && std::uncaught_exceptions() == 0)
+    if (mValidate && !mHasError && mJsonReader && std::uncaught_exceptions() == 0)
         ASSERT(mJsonReader->IterativeParseComplete());
 }
 
@@ -218,10 +213,13 @@ void JsonReader::beginValue(std::string_view const key)
     checkExpectedEvent(event, Event::BeginComposite);
 
     if (!next)
-        throwJsonException("Unexpected empty composite");
+        fail("Unexpected empty composite");
+
+    if (!std::holds_alternative<std::string>(*next))
+        fail("Expected key {} but encountered non-string key token", key);
 
     if (std::get<std::string>(*next) != key)
-        throwJsonException("Expected key {} does not match actual key {}", key, std::get<std::string>(*next));
+        fail("Expected key {} does not match actual key {}", key, std::get<std::string>(*next));
 }
 
 void JsonReader::endValue()
@@ -245,11 +243,13 @@ void JsonReader::endSequence()
 
 bool JsonReader::beginNullable()
 {
-    auto const [event, next] = getNext();
-    // if (null)
-    //     beginComposite();
-    checkExpectedEvent(event, Event::Value);
-    return !next;
+    auto const& [event, next] = peekNext();
+    if (event == Event::Value && !next)
+    {
+        [[maybe_unused]] auto const consumed = getNext();
+        return true;
+    }
+    return false;
 }
 
 void JsonReader::endNullable() {}
@@ -272,7 +272,7 @@ std::vector<std::byte> JsonReader::readBytes()
     }
     catch (std::exception const& e)
     {
-        throwJsonException("Failed to decode Base64 string: {}", e.what());
+        fail("Failed to decode Base64 string: {}", e.what());
     }
 
     return decoded;

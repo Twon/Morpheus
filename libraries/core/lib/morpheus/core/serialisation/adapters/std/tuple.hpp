@@ -28,13 +28,15 @@ T deserialise(Serialiser& serialiser, std::type_identity<T>)
 {
     constexpr std::size_t size = std::tuple_size<T>::value;
 
-    auto const scope = makeScopedSequence(serialiser.reader(), std::tuple_size<T>::value);
-    return [&serialiser]<std::size_t... Indexes>(std::index_sequence<Indexes...>)
+    serialiser.reader().beginSequence();
+    auto result = [&serialiser]<std::size_t... Indexes>(std::index_sequence<Indexes...>)
     {
         // More work required to support std::tuples containing references.
         static_assert((!std::is_reference_v<std::tuple_element_t<Indexes, T>> || ...));
         return T{serialiser.template deserialise<std::remove_const_t<std::tuple_element_t<Indexes, T>>>()...};
     }(std::make_index_sequence<size>());
+    serialiser.reader().endSequence();
+    return result;
 }
 
 } // namespace morpheus::serialisation::detail
