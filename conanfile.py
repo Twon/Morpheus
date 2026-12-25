@@ -154,6 +154,11 @@ class Morpheus(ConanFile):
         if not (self.settings.os in ["Windows"]):
             self.options.rm_safe("with_rs_direct_x12")
 
+        # Upstream glbinding/3.5.0 uses CMake's WriteCompilerDetectionHeader without IntelLLVM support,
+        # causing glbinding_features.h to fail compilation with #error Unsupported compiler.
+        if self.settings.compiler == "intel-cc":
+            self.options.rm_safe("with_rs_opengl")
+
     def build_requirements(self):
         self.tool_requires("ninja/1.13.2")
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
