@@ -31,6 +31,8 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      CTCACHE_SAVE_OUTPUT: "1"
     steps:
       - uses: actions/checkout@v6.0.2
 
@@ -53,6 +55,14 @@ jobs:
 
       - name: Setup Python
         uses: ./.github/actions/setup-python
+
+      - name: Cache Clang-Tidy Results
+        uses: actions/cache@v5.0.5
+        with:
+          path: ${{ runner.temp }}/ctcache
+          key: clang-tidy-cache-${{ runner.os }}-${{ runner.arch }}-clang-${{ env.COMPILER_VERSION }}-${{ env.STDLIB }}-cpp${{ env.CPPSTD }}-${{ hashFiles('.clang-tidy') }}-${{ github.sha }}
+          restore-keys: |
+            clang-tidy-cache-${{ runner.os }}-${{ runner.arch }}-clang-${{ env.COMPILER_VERSION }}-${{ env.STDLIB }}-cpp${{ env.CPPSTD }}-${{ hashFiles('.clang-tidy') }}-
 
       - name: Cache Conan Restore
         uses: ./.github/actions/conan-cache-restore
@@ -90,6 +100,8 @@ jobs:
 
       - name: Build
         shell: bash
+        env:
+          CTCACHE_DIR: ${{ runner.temp }}/ctcache
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
