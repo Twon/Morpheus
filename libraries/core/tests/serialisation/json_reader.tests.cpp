@@ -732,6 +732,7 @@ TEST_CASE("Json reader rejects mismatched scalar, sequence, and nullable inputs 
     REQUIRE(test::deserialise<std::optional<int>>("7") == 7);
     REQUIRE_THROWS_AS(test::deserialise<std::optional<int>>("{invalid"), JsonException);
     REQUIRE_THROWS_AS(test::deserialise<std::vector<std::byte>>(R"("!!!")"), JsonException);
+    REQUIRE_THROWS_AS(test::deserialise<int>("/"), JsonException);
 }
 
 } // namespace morpheus::serialisation
