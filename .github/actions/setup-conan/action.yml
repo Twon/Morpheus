@@ -6,7 +6,7 @@ inputs:
     description: 'Debug or Release'
     required: true
   compiler-type:
-    description: 'GCC, CLANG, APPLE_CLANG, or VISUAL'
+    description: 'GCC, CLANG, APPLE_CLANG, VISUAL, or INTEL'
     required: true
   compiler-version:
     description: 'Version of the compiler'
@@ -46,6 +46,20 @@ runs:
           sed -i.backup '1a mold*:compiler.libcxx=libstdc++11' "$PROFILE"
         fi
 
+        if [[ "${{ inputs.compiler-type }}" == "INTEL" ]]; then
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            RUNTIME_TYPE="Release"
+            if [[ "${{ inputs.build-type }}" == "Debug" ]]; then
+              RUNTIME_TYPE="Debug"
+            fi
+            printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=intel-cc\ncompiler.cppstd=%s\ncompiler.mode=icx\ncompiler.runtime=dynamic\ncompiler.runtime_type=%s\ncompiler.version=%s\nos=Windows\n" \
+              "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${RUNTIME_TYPE}" "${{ inputs.compiler-version }}" > "$PROFILE"
+          else
+            printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=intel-cc\ncompiler.cppstd=%s\ncompiler.libcxx=%s\ncompiler.mode=icx\ncompiler.version=%s\nos=Linux\n" \
+              "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${{ inputs.stdlib }}" "${{ inputs.compiler-version }}" > "$PROFILE"
+          fi
+        fi
+
         grep -q "^\[options\]" "$PROFILE" || echo -e "\n[options]" >> "$PROFILE"
         printf "date*:tz_db=system\n" >> "$PROFILE"
 
@@ -59,6 +73,16 @@ runs:
 
         if [[ "${{ inputs.conan-compiler }}" == "clang" && "${{ runner.os }}" == "Linux" ]]; then
            echo "tools.build:compiler_executables = {\"c\": \"clang-${{ inputs.compiler-version }}\", \"cpp\": \"clang++-${{ inputs.compiler-version }}\"}" >> .conan2/global.conf
+        fi
+
+        if [[ "${{ inputs.conan-compiler }}" == "intel-cc" ]]; then
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            echo 'tools.intel:installation_path = C:/Program Files (x86)/Intel/oneAPI' >> .conan2/global.conf
+            echo 'tools.build:compiler_executables = {"c": "icx", "cpp": "icx"}' >> .conan2/global.conf
+          else
+            echo 'tools.intel:installation_path = /opt/intel/oneapi' >> .conan2/global.conf
+            echo 'tools.build:compiler_executables = {"c": "icx", "cpp": "icpx"}' >> .conan2/global.conf
+          fi
         fi
 
         conan profile show -pr default

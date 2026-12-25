@@ -1,9 +1,9 @@
 name: 'Install Compiler'
-description: 'Installs GCC, Clang, MSVC, or Apple Clang based on inputs'
+description: 'Installs GCC, Clang, MSVC, Apple Clang, or Intel oneAPI based on inputs'
 
 inputs:
   compiler-type:
-    description: 'GCC, CLANG, APPLE_CLANG, or VISUAL'
+    description: 'GCC, CLANG, APPLE_CLANG, VISUAL, or INTEL'
     required: true
   compiler-version:
     description: 'Version of the compiler'
@@ -50,6 +50,75 @@ runs:
       shell: bash
       run: |
         sudo apt install -y libc++-${{ inputs.compiler-version }}-dev libc++abi-${{ inputs.compiler-version }}-dev libunwind-${{ inputs.compiler-version }}-dev
+
+    - name: Install Intel oneAPI C++ Compiler (Linux)
+      if: inputs.compiler-type == 'INTEL' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends gpg wget ca-certificates
+        wget -qO- https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB \
+          | gpg --dearmor \
+          | sudo tee /usr/share/keyrings/oneapi-archive-keyring.gpg > /dev/null
+        echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
+          | sudo tee /etc/apt/sources.list.d/oneAPI.list > /dev/null
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends "intel-oneapi-compiler-dpcpp-cpp-${{ inputs.compiler-version }}"
+        source "/opt/intel/oneapi/compiler/${{ inputs.compiler-version }}/env/vars.sh"
+        echo "${PATH}" | tr ':' '\n' >> "$GITHUB_PATH"
+        for var in CMPLR_ROOT ONEAPI_ROOT LD_LIBRARY_PATH LIBRARY_PATH CPATH PKG_CONFIG_PATH; do
+          if [ -n "${!var:-}" ]; then
+            echo "${var}=${!var}" >> "$GITHUB_ENV"
+          fi
+        done
+        icx --version
+        icpx --version
+
+    - name: Cache Intel oneAPI C++ Compiler (Windows)
+      id: cache-intel-windows
+      if: inputs.compiler-type == 'INTEL' && runner.os == 'Windows'
+      uses: actions/cache@v5.0.5
+      with:
+        path: |
+          C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat
+          C:\Program Files (x86)\Intel\oneAPI\compiler
+        key: intel-oneapi-win-${{ inputs.compiler-version }}-v1
+
+    - name: Install Intel oneAPI C++ Compiler (Windows)
+      if: inputs.compiler-type == 'INTEL' && runner.os == 'Windows' && steps.cache-intel-windows.outputs.cache-hit != 'true'
+      shell: cmd
+      run: |
+        set "URL=https://registrationcenter-download.intel.com/akdlm/IRC_NAS/4144bec3-82ce-4672-bd71-5c93a79cd5e7/intel-oneapi-toolkit-2026.1.0.191_offline.exe"
+        set "COMPONENTS=intel.oneapi.win.cpp-dpcpp-common"
+        curl.exe --fail --location --output "%TEMP%\oneapi_installer.exe" --url "%URL%" --retry 5 --retry-delay 5
+        start /b /wait "" "%TEMP%\oneapi_installer.exe" -s -x -f "%TEMP%\oneapi_extracted" --log "%TEMP%\extract.log"
+        del "%TEMP%\oneapi_installer.exe"
+        "%TEMP%\oneapi_extracted\bootstrapper.exe" -s --action install --components=%COMPONENTS% --eula=accept -p=NEED_VS2017_INTEGRATION=0 -p=NEED_VS2019_INTEGRATION=0 -p=NEED_VS2022_INTEGRATION=0 --log-dir="%TEMP%"
+        set "INSTALL_EXIT=%ERRORLEVEL%"
+        rd /s /q "%TEMP%\oneapi_extracted"
+        exit /b %INSTALL_EXIT%
+
+    - name: Activate Intel oneAPI Environment (Windows)
+      if: inputs.compiler-type == 'INTEL' && runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $envFile = [System.IO.Path]::GetTempFileName()
+        cmd.exe /c "call `"C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat`" vs2022 && call `"C:\Program Files (x86)\Intel\oneAPI\compiler\${{ inputs.compiler-version }}\env\vars.bat`" && set > `"$envFile`""
+        if ($LASTEXITCODE -ne 0) {
+          throw "Failed to initialize Intel oneAPI environment"
+        }
+        foreach ($line in Get-Content $envFile) {
+          if ($line -match '^([^=]+)=(.*)$') {
+            $name = $matches[1]
+            $value = $matches[2]
+            if ($name -ieq 'PATH') {
+              $value -split ';' | Where-Object { $_ -ne '' } | ForEach-Object { $_ | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+            } elseif ($name -notmatch '^(PROMPT|_|SHLVL)$' -and $value -notmatch '[\r\n]') {
+              "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            }
+          }
+        }
+        Remove-Item $envFile -Force
 
     - name: Select Xcode
       if: inputs.compiler-type == 'APPLE_CLANG' && runner.os == 'macOS'
