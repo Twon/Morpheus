@@ -20,7 +20,8 @@
 #
 include_guard(GLOBAL)
 
-option(CLANG_TIDY_ENABLE "Build with support for Include What You Use" OFF)
+option(CLANG_TIDY_ENABLE "Build with support for Clang-Tidy" OFF)
+option(CLANG_TIDY_CACHE_ENABLE "Wrap clang-tidy with clang-tidy-cache (ctcache) installed in a CMake-managed Python virtualenv" ON)
 
 set(ClangTidy_VERBOSITY_LEVEL 3 CACHE STRING "Clang Tidy verbosity level (the higher the level, the more output)")
 
@@ -179,7 +180,30 @@ function(enable_clang_tidy)
         _clang_tidy_args_append("--extra-arg-before=${MACOS_SDK_PATH}/usr/include/c++/v1")
     endif()
 
-    set(CMAKE_CXX_CLANG_TIDY "${ClangTidy_EXECUTABLE};-p=${CMAKE_BINARY_DIR};${_clang_tidy_args}" PARENT_SCOPE)
+    if(CLANG_TIDY_CACHE_ENABLE)
+        include(virtualenv)
+        set(_clang_tidy_venv "${CMAKE_BINARY_DIR}/clang_tidy_venv")
+        virtualenv_create(
+            IMMEDIATE
+            DESTINATION "${_clang_tidy_venv}"
+            REQUIREMENTS "${PROJECT_SOURCE_DIR}/cmake/requirements/clang_tidy_requirements.txt"
+            WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+        )
+        find_program(ClangTidyCache_EXECUTABLE
+            NAMES clang-tidy-cache
+            HINTS
+                "${_clang_tidy_venv}/bin"
+                "${_clang_tidy_venv}/Scripts"
+        )
+        mark_as_advanced(ClangTidyCache_EXECUTABLE)
+    endif()
+
+    if(CLANG_TIDY_CACHE_ENABLE AND ClangTidyCache_EXECUTABLE)
+        _clang_tidy_log("  Cache wrapper: ${ClangTidyCache_EXECUTABLE}")
+        set(CMAKE_CXX_CLANG_TIDY "${ClangTidyCache_EXECUTABLE};${ClangTidy_EXECUTABLE};-p=${CMAKE_BINARY_DIR};${_clang_tidy_args}" PARENT_SCOPE)
+    else()
+        set(CMAKE_CXX_CLANG_TIDY "${ClangTidy_EXECUTABLE};-p=${CMAKE_BINARY_DIR};${_clang_tidy_args}" PARENT_SCOPE)
+    endif()
 
     _clang_tidy_log("  Arguments: ${_clang_tidy_args}")
     _clang_tidy_log("Enabling clang-tidy - done")
