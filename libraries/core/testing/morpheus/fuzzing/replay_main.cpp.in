@@ -101,11 +101,6 @@ int main(int argc, char** argv)
             }
             for (std::filesystem::recursive_directory_iterator const end; it != end; it.increment(ec))
             {
-                if (ec)
-                {
-                    std::cerr << "Error reading corpus directory: " << argPath << " (" << ec.message() << ")\n";
-                    return 1;
-                }
                 if (it->is_regular_file(ec))
                 {
                     files.push_back(it->path());
@@ -115,6 +110,11 @@ int main(int argc, char** argv)
                     std::cerr << "Error inspecting corpus entry: " << it->path() << " (" << ec.message() << ")\n";
                     return 1;
                 }
+            }
+            if (ec)
+            {
+                std::cerr << "Error reading corpus directory: " << argPath << " (" << ec.message() << ")\n";
+                return 1;
             }
         }
         else
