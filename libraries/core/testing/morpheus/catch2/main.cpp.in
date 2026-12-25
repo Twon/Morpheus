@@ -39,6 +39,21 @@ extern "C"
 }
 #endif
 
+#if !defined(_MSC_VER) && defined(_LIBCPP_VERSION) && (@MORPHEUS_ENABLE_ASAN@ || defined(__SANITIZE_ADDRESS__) || MORPHEUS_HAS_FEATURE(address_sanitizer))
+extern "C"
+{
+    [[gnu::visibility("default"), gnu::used]] char const* __asan_default_options();
+    [[gnu::visibility("default"), gnu::used]] char const* __asan_default_options()
+    {
+        // Conan dependencies (e.g. FTXUI) are built without ASan instrumentation. When compiled
+        // with libc++ in Release mode, inlined std::vector operations in uninstrumented libraries
+        // do not update ASan container-overflow shadow annotations, causing false positives when
+        // mixed with ASan-instrumented Morpheus translation units.
+        return "detect_container_overflow=0";
+    }
+}
+#endif
+
 #if !defined(_MSC_VER) && (@MORPHEUS_ENABLE_UBSAN@ || MORPHEUS_HAS_FEATURE(undefined_behavior_sanitizer))
 extern "C"
 {
