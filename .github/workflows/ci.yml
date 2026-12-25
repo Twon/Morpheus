@@ -88,6 +88,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/clang-tidy.yml
+    with:
+      git_diff_ref: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
 
   verify-headers:
     name: Verify Headers

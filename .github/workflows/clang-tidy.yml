@@ -19,6 +19,12 @@ name: Clang Tidy
 
 on:
   workflow_call:
+    inputs:
+      git_diff_ref:
+        description: "Optional Git ref for diff-scoped Clang-Tidy on pull requests (empty = full run)"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
 
 env:
@@ -35,8 +41,25 @@ jobs:
       CTCACHE_SAVE_OUTPUT: "1"
     steps:
       - uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: Determine Clang-Tidy Scope
+        id: scope
+        shell: bash
+        env:
+          GIT_DIFF_REF: ${{ inputs.git_diff_ref }}
+        run: |
+          if [ -z "${GIT_DIFF_REF}" ]; then
+            MODE="full"
+          else
+            MODE=$(python3 .github/scripts/clang_tidy_diff.py --git-diff-ref "${GIT_DIFF_REF}" --detect)
+          fi
+          echo "mode=${MODE}" >> "${GITHUB_OUTPUT}"
+          echo "Clang-Tidy mode: ${MODE}"
 
       - name: Install Compiler
+        if: steps.scope.outputs.mode != 'skip'
         uses: ./.github/actions/setup-compiler
         with:
           compiler-type: CLANG
@@ -45,6 +68,7 @@ jobs:
           os: Linux
 
       - name: Install Clang-Tidy
+        if: steps.scope.outputs.mode != 'skip'
         shell: bash
         run: |
           sudo apt-get update
@@ -54,9 +78,11 @@ jobs:
           clang-tidy --version
 
       - name: Setup Python
+        if: steps.scope.outputs.mode != 'skip'
         uses: ./.github/actions/setup-python
 
       - name: Cache Clang-Tidy Results
+        if: steps.scope.outputs.mode != 'skip'
         uses: actions/cache@v5.0.5
         with:
           path: ${{ runner.temp }}/ctcache
@@ -65,6 +91,7 @@ jobs:
             clang-tidy-cache-${{ runner.os }}-${{ runner.arch }}-clang-${{ env.COMPILER_VERSION }}-${{ env.STDLIB }}-cpp${{ env.CPPSTD }}-${{ hashFiles('.clang-tidy') }}-
 
       - name: Cache Conan Restore
+        if: steps.scope.outputs.mode != 'skip'
         uses: ./.github/actions/conan-cache-restore
         with:
           build-type: ${{ env.BUILD_TYPE }}
@@ -74,6 +101,7 @@ jobs:
           stdlib: ${{ env.STDLIB }}
 
       - name: Setup Conan
+        if: steps.scope.outputs.mode != 'skip'
         uses: ./.github/actions/setup-conan
         with:
           build-type: ${{ env.BUILD_TYPE }}
@@ -84,11 +112,13 @@ jobs:
           cppstd: ${{ env.CPPSTD }}
 
       - name: Conan Install
+        if: steps.scope.outputs.mode != 'skip'
         shell: bash
         run: |
           conan install "${{ github.workspace }}" --build missing
 
       - name: Configure CMake
+        if: steps.scope.outputs.mode != 'skip'
         shell: bash
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
@@ -96,9 +126,10 @@ jobs:
           elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
             source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
           fi
-          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} -DCLANG_TIDY_ENABLE=1
+          cmake --preset ${{ env.CONAN_CONFIGURE_PRESET }} -DCLANG_TIDY_ENABLE=1 -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
-      - name: Build
+      - name: Build (Full Clang-Tidy)
+        if: steps.scope.outputs.mode == 'full'
         shell: bash
         env:
           CTCACHE_DIR: ${{ runner.temp }}/ctcache
@@ -110,5 +141,27 @@ jobs:
           fi
           cmake --build --preset ${{ env.CONAN_BUILD_PRESET }}
 
+      - name: Run Clang-Tidy (Diff-Scoped)
+        if: steps.scope.outputs.mode == 'diff'
+        shell: bash
+        env:
+          CTCACHE_DIR: ${{ runner.temp }}/ctcache
+          GIT_DIFF_REF: ${{ inputs.git_diff_ref }}
+        run: |
+          if [ -f build/compile_commands.json ]; then
+            BUILD_DIR="build"
+          elif [ -f build/${{ env.BUILD_TYPE }}/compile_commands.json ]; then
+            BUILD_DIR="build/${{ env.BUILD_TYPE }}"
+          else
+            echo "error: compile_commands.json not found" >&2
+            exit 1
+          fi
+          python3 .github/scripts/clang_tidy_diff.py \
+            --git-diff-ref "${GIT_DIFF_REF}" \
+            --build-dir "${BUILD_DIR}" \
+            --config-file .clang-tidy \
+            --jobs "$(nproc)"
+
       - name: Cache Conan Save
+        if: steps.scope.outputs.mode != 'skip'
         uses: ./.github/actions/conan-cache-save
