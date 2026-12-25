@@ -153,6 +153,38 @@
       "hidden": true
     },
     {
+      "name": "intel-linux",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "icx",
+        "CMAKE_CXX_COMPILER": "icpx"
+      },
+      "inherits": [
+        "default"
+      ],
+      "hidden": true
+    },
+    {
+      "name": "intel-windows",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "icx",
+        "CMAKE_CXX_COMPILER": "icx"
+      },
+      "inherits": [
+        "default"
+      ],
+      "hidden": true
+    },
+    {
       "name": "debug",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
@@ -237,7 +269,17 @@
     { "name": "clang20-x64-debug", "displayName": "clang-20 x64 Debug", "description": "clang20 for x64 (Debug)", "inherits": [ "clang20", "debug" ] },
     { "name": "clang20-x64-release", "displayName": "clang-20 x64 Release", "description": "clang20 for x64 (Release)", "inherits": [ "clang20", "release" ] },
     { "name": "clang20-x64-rwdi", "displayName": "clang-20 x64 RelWithDebInfo", "description": "clang20 for x64 (RelWithDebInfo)", "inherits": [ "clang20", "rwdi" ] },
-    { "name": "clang20-x64-msr", "displayName": "clang-20 x64 MinSizeRel", "description": "clang20 for x64 (MinSizeRel)", "inherits": [ "clang20", "msr" ] }
+    { "name": "clang20-x64-msr", "displayName": "clang-20 x64 MinSizeRel", "description": "clang20 for x64 (MinSizeRel)", "inherits": [ "clang20", "msr" ] },
+
+    { "name": "intel-linux-x64-debug", "displayName": "Intel oneAPI Linux x64 Debug", "description": "Intel oneAPI icx/icpx for Linux x64 (Debug)", "inherits": [ "intel-linux", "debug" ] },
+    { "name": "intel-linux-x64-release", "displayName": "Intel oneAPI Linux x64 Release", "description": "Intel oneAPI icx/icpx for Linux x64 (Release)", "inherits": [ "intel-linux", "release" ] },
+    { "name": "intel-linux-x64-rwdi", "displayName": "Intel oneAPI Linux x64 RelWithDebInfo", "description": "Intel oneAPI icx/icpx for Linux x64 (RelWithDebInfo)", "inherits": [ "intel-linux", "rwdi" ] },
+    { "name": "intel-linux-x64-msr", "displayName": "Intel oneAPI Linux x64 MinSizeRel", "description": "Intel oneAPI icx/icpx for Linux x64 (MinSizeRel)", "inherits": [ "intel-linux", "msr" ] },
+
+    { "name": "intel-windows-x64-debug", "displayName": "Intel oneAPI Windows x64 Debug", "description": "Intel oneAPI icx for Windows x64 (Debug)", "inherits": [ "intel-windows", "debug" ] },
+    { "name": "intel-windows-x64-release", "displayName": "Intel oneAPI Windows x64 Release", "description": "Intel oneAPI icx for Windows x64 (Release)", "inherits": [ "intel-windows", "release" ] },
+    { "name": "intel-windows-x64-rwdi", "displayName": "Intel oneAPI Windows x64 RelWithDebInfo", "description": "Intel oneAPI icx for Windows x64 (RelWithDebInfo)", "inherits": [ "intel-windows", "rwdi" ] },
+    { "name": "intel-windows-x64-msr", "displayName": "Intel oneAPI Windows x64 MinSizeRel", "description": "Intel oneAPI icx for Windows x64 (MinSizeRel)", "inherits": [ "intel-windows", "msr" ] }
   ],
   "buildPresets": [
     { "name": "msvc-x64-debug", "displayName": "MSVC x64 Debug", "configurePreset": "msvc-x64-debug" },
@@ -293,6 +335,16 @@
     { "name": "clang20-x64-debug", "displayName": "clang-20 x64 Debug", "configurePreset": "clang20-x64-debug" },
     { "name": "clang20-x64-release", "displayName": "clang-20 x64 Release", "configurePreset": "clang20-x64-release" },
     { "name": "clang20-x64-rwdi", "displayName": "clang-20 x64 RelWithDebInfo", "configurePreset": "clang20-x64-rwdi" },
-    { "name": "clang20-x64-msr", "displayName": "clang-20 x64 MinSizeRel", "configurePreset": "clang20-x64-msr" }
+    { "name": "clang20-x64-msr", "displayName": "clang-20 x64 MinSizeRel", "configurePreset": "clang20-x64-msr" },
+
+    { "name": "intel-linux-x64-debug", "displayName": "Intel oneAPI Linux x64 Debug", "configurePreset": "intel-linux-x64-debug" },
+    { "name": "intel-linux-x64-release", "displayName": "Intel oneAPI Linux x64 Release", "configurePreset": "intel-linux-x64-release" },
+    { "name": "intel-linux-x64-rwdi", "displayName": "Intel oneAPI Linux x64 RelWithDebInfo", "configurePreset": "intel-linux-x64-rwdi" },
+    { "name": "intel-linux-x64-msr", "displayName": "Intel oneAPI Linux x64 MinSizeRel", "configurePreset": "intel-linux-x64-msr" },
+
+    { "name": "intel-windows-x64-debug", "displayName": "Intel oneAPI Windows x64 Debug", "configurePreset": "intel-windows-x64-debug" },
+    { "name": "intel-windows-x64-release", "displayName": "Intel oneAPI Windows x64 Release", "configurePreset": "intel-windows-x64-release" },
+    { "name": "intel-windows-x64-rwdi", "displayName": "Intel oneAPI Windows x64 RelWithDebInfo", "configurePreset": "intel-windows-x64-rwdi" },
+    { "name": "intel-windows-x64-msr", "displayName": "Intel oneAPI Windows x64 MinSizeRel", "configurePreset": "intel-windows-x64-msr" }
   ]
 }

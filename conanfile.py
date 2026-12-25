@@ -86,11 +86,16 @@ class Morpheus(ConanFile):
         return self.settings.os == "Linux" and (self.settings.compiler == "clang" or self.settings.compiler == "gcc")
 
     @property
+    def _isIntelWindowsModern(self):
+        """ Intel oneAPI on Windows uses the host MSVC STL (VS 2022+). """
+        return self.settings.compiler == "intel-cc" and self.settings.os == "Windows" and Version(self.settings.compiler.version) >= Version("2024.0")
+
+    @property
     def useDate(self):
         """ Does the current compiler version lack support for Date and timezones via the STL. """
         compiler = self.settings.compiler
         version = Version(self.settings.compiler.version)
-        std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("14"))
+        std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("14")) or self._isIntelWindowsModern
         return not std_support
 
     @property
@@ -99,7 +104,8 @@ class Morpheus(ConanFile):
         compiler = self.settings.compiler
         version = Version(self.settings.compiler.version)
         std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("13")) or \
-                      (compiler == "clang" and version >= Version("17")) or (compiler == "apple-clang" and version >= Version("15"))
+                      (compiler == "clang" and version >= Version("17")) or (compiler == "apple-clang" and version >= Version("15")) or \
+                      self._isIntelWindowsModern
         return not std_support
 
     @property
@@ -108,7 +114,7 @@ class Morpheus(ConanFile):
         compiler = self.settings.compiler
         version = Version(self.settings.compiler.version)
         std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("14")) or \
-                      (compiler == "clang" and version >= Version("19"))
+                      (compiler == "clang" and version >= Version("19")) or self._isIntelWindowsModern
         return not std_support
 
     @property
@@ -117,7 +123,8 @@ class Morpheus(ConanFile):
         compiler = self.settings.compiler
         version = Version(self.settings.compiler.version)
         std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("10")) or \
-                      (compiler == "clang" and version >= Version("16")) or (compiler == "apple-clang" and version >= Version("15"))
+                      (compiler == "clang" and version >= Version("16")) or (compiler == "apple-clang" and version >= Version("15")) or \
+                      self._isIntelWindowsModern
         return not std_support
 
     @property
@@ -126,7 +133,7 @@ class Morpheus(ConanFile):
         compiler = self.settings.compiler
         version = Version(self.settings.compiler.version)
         std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("14")) or \
-                      (compiler == "clang" and version >= Version("19"))
+                      (compiler == "clang" and version >= Version("19")) or self._isIntelWindowsModern
         return not std_support
 
     @property
@@ -146,6 +153,11 @@ class Morpheus(ConanFile):
 
         if not (self.settings.os in ["Windows"]):
             self.options.rm_safe("with_rs_direct_x12")
+
+        # Upstream glbinding/3.5.0 uses CMake's WriteCompilerDetectionHeader without IntelLLVM support,
+        # causing glbinding_features.h to fail compilation with #error Unsupported compiler.
+        if self.settings.compiler == "intel-cc":
+            self.options.rm_safe("with_rs_opengl")
 
     def build_requirements(self):
         self.tool_requires("ninja/1.13.2")
@@ -221,7 +233,7 @@ class Morpheus(ConanFile):
     @property
     def _minimum_compilers_version(self):
         return {
-#            "intel-cc": "??"
+            "intel-cc": "2024.0",
             "msvc": "16",
             "gcc": "12",
             "clang": "13",
@@ -230,6 +242,9 @@ class Morpheus(ConanFile):
 
     def configure(self):
         self.options["boost"].without_cobalt = True
+        if self.settings.compiler == "intel-cc":
+            # Boost.Build passes the classic Intel compiler flag -pch-create which icpx does not accept.
+            self.options["boost"].pch = False
 
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
             self.options["sdl"].audio = False

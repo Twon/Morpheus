@@ -1,0 +1,15 @@
+include(../../default)
+include(../../arch/x64)
+include(../../config/release)
+include(../../os/current)
+include(../../packages/settings)
+include(../../compiler/intel-cc)
+include(../../cpp/23)
+
+[settings]
+compiler.version=2025.1
+compiler.runtime=dynamic
+compiler.runtime_type=Release
+
+[conf]
+tools.build:compiler_executables={"c":"icx","cpp":"icx"}

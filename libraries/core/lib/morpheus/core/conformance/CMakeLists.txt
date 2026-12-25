@@ -20,10 +20,19 @@ target_sources(MorpheusCore
             version.hpp
 )
 
+# IntelLLVM on Windows uses MSVC's STL (VS 2022+), while on Linux it uses the host GCC libstdc++
+# whose version is independent of the IntelLLVM version. Only mark STL features supported for IntelLLVM on Windows.
+if (WIN32)
+    set(MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS INTELLLVM_VERSION "2024.0")
+else()
+    set(MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS)
+endif()
+
 morpheus_conformance_check(
     RESULT DATE_SUPPORTED
     MSVC_VERSION "19.26"
     GNU_VERSION "14"
+    ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
 )
 
 morpheus_conformance_check(
@@ -32,6 +41,7 @@ morpheus_conformance_check(
     GNU_VERSION "13"
     CLANG_VERSION "17"
     APPLECLANG_VERSION "15"
+    ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
 )
 
 # Used for <format> and <print> support, so take the greatest version of both from https://en.cppreference.com/w/cpp/compiler_support
@@ -40,6 +50,7 @@ morpheus_conformance_check(
     MSVC_VERSION "19.37"
     GNU_VERSION "14"
     CLANG_VERSION "19"
+    ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
 )
 
 morpheus_conformance_check(
@@ -47,6 +58,7 @@ morpheus_conformance_check(
     MSVC_VERSION "19.37"
     GNU_VERSION "14"
     CLANG_VERSION "19"
+    ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
 )
 
 morpheus_conformance_check(
@@ -55,6 +67,7 @@ morpheus_conformance_check(
     GNU_VERSION "10"
     CLANG_VERSION "16"
     APPLECLANG_VERSION "15"
+    ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
 )
 
 morpheus_conformance_check(

@@ -37,6 +37,9 @@ target_compile_options(MorpheusConfig
         $<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor> # Enable preprocessor conformance mode: https://learn.microsoft.com/en-us/cpp/build/reference/zc-preprocessor?view=msvc-170
         $<$<CXX_COMPILER_ID:MSVC>:/EHsc>
         $<$<CXX_COMPILER_ID:MSVC>:${MSVC_WARNINGS}>
+        $<$<AND:$<CXX_COMPILER_ID:IntelLLVM>,$<PLATFORM_ID:Windows>>:/EHsc>
+        $<$<AND:$<CXX_COMPILER_ID:IntelLLVM>,$<PLATFORM_ID:Windows>>:${INTEL_LLVM_WINDOWS_WARNINGS}>
+        $<$<AND:$<CXX_COMPILER_ID:IntelLLVM>,$<NOT:$<PLATFORM_ID:Windows>>>:${INTEL_LLVM_LINUX_WARNINGS}>
         $<$<CXX_COMPILER_ID:GNU>:${GCC_WARNINGS}>
         $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:${CLANG_WARNINGS}>
         $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-stdlib=libc++> # Clang defaults to libc++ explicit to avoid picking up the system header when GCC and Clang are installed.
