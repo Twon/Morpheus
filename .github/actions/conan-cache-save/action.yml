@@ -10,8 +10,15 @@ runs:
       shell: bash
       run: |
         PYTHON=$(command -v python3 || command -v python)
+        EXTRA_ARGS=()
+        if [ -n "${CONAN_RESTORED_PKGLIST:-}" ] && [ -f "$CONAN_RESTORED_PKGLIST" ]; then
+          EXTRA_ARGS+=(--restored-list "$CONAN_RESTORED_PKGLIST")
+        fi
         SAVE_RC=0
-        "$PYTHON" "${{ github.action_path }}/../../scripts/conan_cache_save.py" --output conan_cache_save.tgz || SAVE_RC=$?
+        "$PYTHON" "${{ github.action_path }}/../../scripts/conan_cache_save.py" --output conan_cache_save.tgz "${EXTRA_ARGS[@]}" || SAVE_RC=$?
+        if [ -n "${CONAN_RESTORED_PKGLIST:-}" ]; then
+          rm -f "$CONAN_RESTORED_PKGLIST"
+        fi
 
         if [ "$SAVE_RC" -eq 0 ]; then
           echo "has-archive=true" >> "$GITHUB_OUTPUT"

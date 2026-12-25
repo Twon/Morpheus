@@ -56,15 +56,33 @@ def resolve_conan_cache_path(pkg_ref: str) -> str | None:
     return res.stdout.strip()
 
 
+def extract_package_refs(pkglist: dict) -> set[str]:
+    """Extract full package references (`ref#rrev:pkg_id` and `ref#rrev:pkg_id#prev`) from a Conan list dict."""
+    refs: set[str] = set()
+    for ref, ref_data in pkglist.get("Local Cache", {}).items():
+        for rrev, rrev_data in ref_data.get("revisions", {}).items():
+            for pkg_id, pkg_data in rrev_data.get("packages", {}).items():
+                base_ref = f"{ref}#{rrev}:{pkg_id}"
+                refs.add(base_ref)
+                for prev in pkg_data.get("revisions", {}):
+                    refs.add(f"{base_ref}#{prev}")
+    return refs
+
+
 def filter_built_from_source_packages(
     pkglist: dict,
     path_resolver: Callable[[str], str | None],
     exclude_prefixes: tuple[str, ...] = ("morpheus/",),
+    restored_refs: set[str] | None = None,
 ) -> tuple[dict, list[str], list[str]]:
-    """Filter a Conan `conan list --format=json` dict to built-from-source packages only.
+    """Filter a Conan `conan list --format=json` dict to built-from-source and restored packages.
+
+    Packages listed in `restored_refs` (inherited from a restored cache archive) are retained even
+    if Conan restored them into the canonical `p/<hash>/p` layout rather than `p/b/<hash>/p`.
 
     Returns `(filtered_pkglist, kept_labels, skipped_labels)`.
     """
+    inherited = restored_refs or set()
     local_cache = pkglist.get("Local Cache", {})
     filtered_cache: dict = {}
     kept: list[str] = []
@@ -80,11 +98,16 @@ def filter_built_from_source_packages(
             filtered_pkgs: dict = {}
             for pkg_id, pkg_data in rrev_data.get("packages", {}).items():
                 label = f"{ref}:{pkg_id[:8]}"
+                base_ref = f"{ref}#{rrev}:{pkg_id}"
                 revs = pkg_data.get("revisions", {})
                 if revs:
                     filtered_prevs: dict = {}
                     for prev, prev_data in revs.items():
-                        full_ref = f"{ref}#{rrev}:{pkg_id}#{prev}"
+                        full_ref = f"{base_ref}#{prev}"
+                        if full_ref in inherited:
+                            filtered_prevs[prev] = prev_data
+                            kept.append(label)
+                            continue
                         pkg_path = path_resolver(full_ref)
                         if pkg_path and is_built_from_source_path(pkg_path):
                             filtered_prevs[prev] = prev_data
@@ -96,8 +119,11 @@ def filter_built_from_source_packages(
                         new_pkg_data["revisions"] = filtered_prevs
                         filtered_pkgs[pkg_id] = new_pkg_data
                 else:
-                    full_ref = f"{ref}#{rrev}:{pkg_id}"
-                    pkg_path = path_resolver(full_ref)
+                    if base_ref in inherited:
+                        filtered_pkgs[pkg_id] = pkg_data
+                        kept.append(label)
+                        continue
+                    pkg_path = path_resolver(base_ref)
                     if pkg_path and is_built_from_source_path(pkg_path):
                         filtered_pkgs[pkg_id] = pkg_data
                         kept.append(label)
@@ -121,12 +147,18 @@ def save_conan_cache(
     output_file: Path,
     compress_level: int = 0,
     exclude_prefixes: tuple[str, ...] = ("morpheus/",),
+    restored_list_file: Path | None = None,
     dry_run: bool = False,
 ) -> bool:
-    """Clean the Conan cache, filter to built-from-source packages, and save an archive.
+    """Clean the Conan cache, filter to built-from-source/restored packages, and save an archive.
 
     Returns True if packages were found (and saved unless `dry_run` is True), False otherwise.
     """
+    restored_refs: set[str] = set()
+    if restored_list_file and restored_list_file.is_file():
+        with restored_list_file.open("r", encoding="utf-8") as f:
+            restored_refs = extract_package_refs(json.load(f))
+
     if not dry_run:
         subprocess.run(["conan", "cache", "clean"], check=True)
 
@@ -142,6 +174,7 @@ def save_conan_cache(
         pkglist,
         path_resolver=resolve_conan_cache_path,
         exclude_prefixes=exclude_prefixes,
+        restored_refs=restored_refs,
     )
 
     print(f"Caching {len(kept)} built-from-source package(s): {', '.join(sorted(kept))}")
@@ -202,6 +235,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Package reference prefix to exclude (repeatable; default: morpheus/).",
     )
     parser.add_argument(
+        "--restored-list",
+        type=Path,
+        default=None,
+        help="Optional Conan list JSON snapshot captured right after cache restore to retain inherited packages.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="List which packages would be cached or skipped without cleaning or saving.",
@@ -216,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         output_file=args.output,
         compress_level=args.compress_level,
         exclude_prefixes=exclude_prefixes,
+        restored_list_file=args.restored_list,
         dry_run=args.dry_run,
     )
     return EXIT_SAVED if has_packages else EXIT_NOTHING_TO_SAVE

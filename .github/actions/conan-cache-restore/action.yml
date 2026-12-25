@@ -113,4 +113,6 @@ runs:
         if [ -f conan_cache_save.tgz ]; then
             conan cache restore conan_cache_save.tgz
             rm -f conan_cache_save.tgz
+            conan list "*/*:*#*" --format=json > conan_restored_pkglist.json
+            echo "CONAN_RESTORED_PKGLIST=conan_restored_pkglist.json" >> "$GITHUB_ENV"
         fi
