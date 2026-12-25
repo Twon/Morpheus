@@ -21,6 +21,11 @@ inputs:
     description: 'Optional cache suffix'
     default: ""
 
+outputs:
+  cache-hit:
+    description: 'Whether an exact Conan cache hit occurred'
+    value: ${{ steps.conan-cache.outputs.cache-hit }}
+
 runs:
   using: "composite"
   steps:
@@ -77,6 +82,7 @@ runs:
         fi
 
     - name: Cache Conan data
+      id: conan-cache
       uses: actions/cache@v5.0.5
       env:
         cache-name: cache-conan-data
@@ -89,6 +95,7 @@ runs:
     - name: Conan Cache Restore
       shell: bash
       run: |
+        echo "CONAN_CACHE_HIT=${{ steps.conan-cache.outputs.cache-hit }}" >> "$GITHUB_ENV"
         if [ -f conan_cache_save.tgz ]; then
             conan cache restore conan_cache_save.tgz
         fi
