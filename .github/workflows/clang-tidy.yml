@@ -34,17 +34,22 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.2
 
-      - name: Install Clang
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: CLANG
+          compiler-version: ${{ env.COMPILER_VERSION }}
+          stdlib: ${{ env.STDLIB }}
+          os: Linux
+
+      - name: Install Clang-Tidy
         shell: bash
         run: |
-          wget https://apt.llvm.org/llvm.sh
-          chmod +x llvm.sh
-          sudo ./llvm.sh ${{ env.COMPILER_VERSION }} all
-          sudo rm -f /usr/bin/clang /usr/bin/clang++ /usr/bin/clang-tidy
-          sudo ln -s /usr/bin/clang-${{ env.COMPILER_VERSION }} /usr/bin/clang
-          sudo ln -s /usr/bin/clang++-${{ env.COMPILER_VERSION }} /usr/bin/clang++
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-tidy-${{ env.COMPILER_VERSION }}
+          sudo rm -f /usr/bin/clang-tidy
           sudo ln -s /usr/bin/clang-tidy-${{ env.COMPILER_VERSION }} /usr/bin/clang-tidy
-          sudo apt install -y libc++-${{ env.COMPILER_VERSION }}-dev libc++abi-${{ env.COMPILER_VERSION }}-dev libunwind-${{ env.COMPILER_VERSION }}-dev
+          clang-tidy --version
 
       - name: Setup Python
         uses: ./.github/actions/setup-python
