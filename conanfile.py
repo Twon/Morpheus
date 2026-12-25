@@ -286,6 +286,9 @@ class Morpheus(ConanFile):
         )
         for lib in unused_boost_libs:
             setattr(self.options["boost"], f"without_{lib}", True)
+        if self.settings.compiler == "intel-cc":
+            # Boost.Build passes the classic Intel compiler flag -pch-create which icpx does not accept.
+            self.options["boost"].pch = False
 
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
             self.options["sdl"].audio = False
