@@ -1,0 +1,3 @@
+[settings]
+compiler=intel-cc
+compiler.mode=icx

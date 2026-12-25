@@ -1,3 +1,4 @@
+#include <morpheus/core/base/compiler.hpp>
 #include <morpheus/core/conformance/version.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -6,6 +7,21 @@
 
 namespace morpheus
 {
+
+TEST_CASE("Explicitly check compiler detection macros", "[morpheus.base.compilers.detection]")
+{
+    STATIC_REQUIRE(MORPHEUS_COMPILER != MORPHEUS_UNKNOWN_COMPILER);
+    STATIC_REQUIRE(MORPHEUS_COMP_VER > 0);
+    STATIC_REQUIRE((MORPHEUS_IS_GCC_COMPATIBLE_COMPILER) || (MORPHEUS_IS_VISUALSTUDIO_COMPATIBLE_COMPILER));
+#if defined(__INTEL_LLVM_COMPILER)
+    STATIC_REQUIRE(MORPHEUS_IS_INTEL_COMPILER);
+    STATIC_REQUIRE(MORPHEUS_IS_INTEL_LLVM_COMPILER);
+    STATIC_REQUIRE(!MORPHEUS_IS_CLANG_COMPILER);
+#elif defined(__INTEL_COMPILER)
+    STATIC_REQUIRE(MORPHEUS_IS_INTEL_COMPILER);
+    STATIC_REQUIRE(MORPHEUS_COMPILER == MORPHEUS_ICC_COMPILER);
+#endif
+}
 
 TEST_CASE("Explicitly check compiler feature flags requirements for language features", "[morpheus.base.compilers.features.language]")
 {

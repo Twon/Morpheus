@@ -1,0 +1,7 @@
+include(../../compiler/intel-cc)
+
+[settings]
+compiler.version=2025.1
+
+[conf]
+tools.build:compiler_executables={"c":"icx","cpp":"icpx"}
