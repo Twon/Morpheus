@@ -21,7 +21,7 @@ Gate 2: Sanitizers  |  Code Coverage  |  Mutation Testing  |  Documentation
         IWYU        |  Clang-Tidy     |  Verify Headers
                          |
                          v
-Gate 3: CMake (30-job multi-compiler matrix: Release & Debug)
+Gate 3: CMake (32-job multi-compiler matrix: Release & Debug)
                          |
                          v
 Gate 4: Conan Package (conan create + test_package)
@@ -37,8 +37,8 @@ Gate 4: Conan Package (conan create + test_package)
 | 2 | `code_coverage.yml` | Lcov/Cobertura coverage upload to Codecov (`Debug`) | `ubuntu-latest` GCC-15 | Shares base cache key with `cmake.yml` |
 | 2 | `mutation_testing.yml` | Incremental Mull LLVM-IR mutation testing (`Debug`) | `ubuntu-24.04` Clang-20 (`libc++`) | Shares base cache key with `cmake.yml` |
 | 2 | `documentation.yml` | Doxygen + Breathe + Sphinx build & GitHub Pages deploy (`Debug`) | `ubuntu-latest` GCC-15 | Uses `-documentation` suffix with base-key fallback |
-| 2 | `iwyu.yml` | Include What You Use analysis (`Debug`) | `ubuntu-24.04` Clang-19 (`libc++`) | Shares base cache key with `cmake.yml` |
-| 2 | `clang-tidy.yml` | Static analysis via `clang-tidy` (`Debug`) | `ubuntu-24.04` Clang-19 (`libc++`) | Shares base cache key with `cmake.yml` |
+| 2 | `iwyu.yml` | Include What You Use analysis (`Debug`) | `ubuntu-24.04` Clang-19 (`libc++`, C++23) | Shares cache key with `clang-tidy.yml` (separate from `cmake.yml`, which uses C++26) |
+| 2 | `clang-tidy.yml` | Static analysis via `clang-tidy` (`Debug`) | `ubuntu-24.04` Clang-19 (`libc++`, C++23) | Shares cache key with `iwyu.yml` (separate from `cmake.yml`, which uses C++26) |
 | 2 | `verify_headers.yml` | Standalone header self-containment checks (`Debug`) | Ubuntu GCC-16, Ubuntu Clang-22 (`libc++`), macOS Apple Clang 17, Windows MSVC 2019 | Shares base cache keys with `cmake.yml` |
 | 3 | `cmake.yml` | Full CMake configure, build, and CTest matrix (`Release` & `Debug`) | Ubuntu GCC 12–16, Ubuntu Clang 16–22 (`libc++`), Windows MSVC 2019, macOS Apple Clang 16–18 | Populates and reuses all base compiler cache keys |
 | 4 | `conan.yml` | `conan create` and `test_package` verification (`Release` & `Debug`) | Ubuntu GCC-15, Ubuntu Clang-20 (`libc++`), Windows MSVC 2019, macOS Apple Clang 17 | Shares base cache keys with `cmake.yml` |
@@ -55,7 +55,7 @@ Common CI setup lives under `.github/actions/` so all workflows behave consisten
 
 ## How Conan CI Caching Works
 
-GitHub Actions enforces a **10 GB total cache quota per repository** with LRU eviction. With 15+ compiler/OS configurations, naively caching every Debug and Release Conan directory from every branch quickly overflows 10 GB and forces repeated full rebuilds of Boost and other dependencies. Morpheus uses five layered optimisations to keep cache size small and hit rates high.
+GitHub Actions enforces a **10 GB total cache quota per repository** with LRU eviction. With 16 compiler/OS configurations, naively caching every Debug and Release Conan directory from every branch quickly overflows 10 GB and forces repeated full rebuilds of Boost and other dependencies. Morpheus uses five layered optimisations to keep cache size small and hit rates high.
 
 ### 1. Cache Key Format and Fallback
 
@@ -66,7 +66,7 @@ GitHub Actions enforces a **10 GB total cache quota per repository** with LRU ev
 ```
 
 - **`base-key`** omits `[-<suffix>]` and is passed as `restore-keys`. Workflows that need extra build tools (such as `documentation.yml`, which passes `cache-suffix: "documentation"` for `doxygen`) can therefore seed their cache from the matching compiler's base cache instead of rebuilding Boost and all runtime dependencies from scratch.
-- Because `sanitizers.yml`, `code_coverage.yml`, `mutation_testing.yml`, `iwyu.yml`, `clang-tidy.yml`, `verify_headers.yml`, and `conan.yml` use the same key components as `cmake.yml`, all of them share the exact same cached binaries.
+- Workflows reuse the same cached binaries whenever **all** key inputs match (OS, architecture, dependency build type, compiler, version, C++ standard, and stdlib). In practice, `sanitizers.yml`, `code_coverage.yml`, `mutation_testing.yml`, `verify_headers.yml`, and `conan.yml` share base cache keys directly with `cmake.yml`, while `iwyu.yml` and `clang-tidy.yml` share a Clang-19 / C++23 cache with each other (distinct from `cmake.yml`'s Clang-19 / C++26 entry).
 
 ### 2. Sharing Release Dependencies for Debug Builds on Linux and macOS
 
