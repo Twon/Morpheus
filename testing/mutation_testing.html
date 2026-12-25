@@ -1,0 +1,295 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mutation Testing &mdash; Morpheus 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Index" href="../genindex.html" />
+    <link rel="prev" title="Serialisation" href="../libraries/core/serialisation.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            Morpheus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Library:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../libraries/core/serialisation.html">Serialisation</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Testing:</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Mutation Testing</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#how-mutation-testing-works-in-morpheus">How Mutation Testing Works in Morpheus</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#compile-time-instrumentation-mull-ir-frontend">1. Compile-Time Instrumentation (<code class="docutils literal notranslate"><span class="pre">mull-ir-frontend</span></code>)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#runtime-execution-and-per-library-scoping-mull-runner">2. Runtime Execution and Per-Library Scoping (<code class="docutils literal notranslate"><span class="pre">mull-runner</span></code>)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#configuration-mull-yml">Configuration (<code class="docutils literal notranslate"><span class="pre">mull.yml</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#cmake-options-and-targets-reference">CMake Options and Targets Reference</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#cache-variables">Cache Variables</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#custom-targets">Custom Targets</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#running-mutation-testing-locally">Running Mutation Testing Locally</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#install-mull-matching-your-clang-version">1. Install Mull Matching Your Clang Version</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#configure-and-run">2. Configure and Run</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#interpreting-results-and-reporters">Interpreting Results and Reporters</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#continuous-integration">Continuous Integration</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Appendix:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../genindex.html">Index</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../CHANGELOG.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">Morpheus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Mutation Testing</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/testing/mutation_testing.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="mutation-testing">
+<h1>Mutation Testing<a class="headerlink" href="#mutation-testing" title="Link to this heading"></a></h1>
+<p>Morpheus integrates LLVM IR-level mutation testing using <strong>Mull</strong> (<code class="docutils literal notranslate"><span class="pre">mull-ir-frontend</span></code> + <code class="docutils literal notranslate"><span class="pre">mull-runner</span></code>) to evaluate the effectiveness of Catch2 unit test suites beyond line and branch coverage.</p>
+<p>While code coverage verifies which lines of production code are <em>executed</em> by tests, mutation testing introduces small, controlled faults (“mutants” such as changing <code class="docutils literal notranslate"><span class="pre">+</span></code> to <code class="docutils literal notranslate"><span class="pre">-</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;</span></code> to <code class="docutils literal notranslate"><span class="pre">&lt;=</span></code>) and verifies whether the test suite actually <em>fails</em> when behaviour changes. Every <strong>surviving</strong> mutant highlights either a missing assertion, an untested edge case, or redundant/equivalent logic.</p>
+<section id="how-mutation-testing-works-in-morpheus">
+<h2>How Mutation Testing Works in Morpheus<a class="headerlink" href="#how-mutation-testing-works-in-morpheus" title="Link to this heading"></a></h2>
+<p>Unlike source-to-source mutation tools that edit source files and recompile once per mutant, Mull instruments LLVM Intermediate Representation (IR) during a single Clang build and toggles individual mutants at runtime.</p>
+<section id="compile-time-instrumentation-mull-ir-frontend">
+<h3>1. Compile-Time Instrumentation (<code class="docutils literal notranslate"><span class="pre">mull-ir-frontend</span></code>)<a class="headerlink" href="#compile-time-instrumentation-mull-ir-frontend" title="Link to this heading"></a></h3>
+<p>When <code class="docutils literal notranslate"><span class="pre">ENABLE_MUTATION_TESTING=ON</span></code> is configured with LLVM Clang, <code class="docutils literal notranslate"><span class="pre">cmake/mutation.cmake</span></code>:</p>
+<ul class="simple">
+<li><p>Auto-discovers the Mull Clang pass plugin (<code class="docutils literal notranslate"><span class="pre">mull-ir-frontend-&lt;clang-major&gt;</span></code>) and runner (<code class="docutils literal notranslate"><span class="pre">mull-runner</span></code>) matching the active Clang major version.</p></li>
+<li><p>Creates a build-only <code class="docutils literal notranslate"><span class="pre">INTERFACE</span></code> target <code class="docutils literal notranslate"><span class="pre">MutationTesting</span></code> (<code class="docutils literal notranslate"><span class="pre">mutation::mull</span></code>) with <code class="docutils literal notranslate"><span class="pre">-fpass-plugin=&lt;plugin&gt;</span> <span class="pre">-g</span> <span class="pre">-grecord-command-line</span></code>, linked via <code class="docutils literal notranslate"><span class="pre">$&lt;BUILD_INTERFACE:mutation::mull&gt;</span></code> so instrumentation flags never leak into <code class="docutils literal notranslate"><span class="pre">morpheus-export-set</span></code>.</p></li>
+<li><p>Instruments Morpheus library targets under <code class="docutils literal notranslate"><span class="pre">libraries/*/lib</span></code> (excluding <code class="docutils literal notranslate"><span class="pre">thirdparty</span></code>) <strong>and</strong> the configured test executables in <code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_TEST_TARGETS</span></code>. Instrumenting the test executables ensures that <strong>header-only templates</strong> from <code class="docutils literal notranslate"><span class="pre">libraries/*/lib/*.hpp</span></code> instantiated inside test translation units are also mutated, while <code class="docutils literal notranslate"><span class="pre">mull.yml</span></code>’s path filters ensure test <code class="docutils literal notranslate"><span class="pre">.cpp</span></code> files themselves are skipped.</p></li>
+<li><p>Sets <code class="docutils literal notranslate"><span class="pre">CXX_COMPILER_LAUNCHER</span></code> (<code class="docutils literal notranslate"><span class="pre">cmake</span> <span class="pre">-E</span> <span class="pre">env</span> <span class="pre">MULL_CONFIG=&lt;config&gt;</span></code>, preserving any existing launcher such as <code class="docutils literal notranslate"><span class="pre">ccache</span></code>) on instrumented targets so locally selected configurations control compilation as well as the runner.</p></li>
+</ul>
+</section>
+<section id="runtime-execution-and-per-library-scoping-mull-runner">
+<h3>2. Runtime Execution and Per-Library Scoping (<code class="docutils literal notranslate"><span class="pre">mull-runner</span></code>)<a class="headerlink" href="#runtime-execution-and-per-library-scoping-mull-runner" title="Link to this heading"></a></h3>
+<p>For each test executable in <code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_TEST_TARGETS</span></code>, <code class="docutils literal notranslate"><span class="pre">cmake/mutation.cmake</span></code> creates a <code class="docutils literal notranslate"><span class="pre">mutation-&lt;TestTarget&gt;</span></code> custom target (and an aggregate <code class="docutils literal notranslate"><span class="pre">mutation-test</span></code> target):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">mull-runner</span></code> first executes the unmutated test binary as a baseline (failing immediately if baseline tests fail), then activates each mutant in parallel (<code class="docutils literal notranslate"><span class="pre">--workers</span></code>) and classifies it as <strong>Killed</strong>, <strong>Survived</strong>, or <strong>Timed out</strong>.</p></li>
+<li><p><strong>Per-library scoping</strong>: For any test target located under <code class="docutils literal notranslate"><span class="pre">libraries/&lt;lib&gt;/tests</span></code>, CMake generates a runner-specific config (<code class="docutils literal notranslate"><span class="pre">&lt;build&gt;/mutation/mull-runner-&lt;TestTarget&gt;.yml</span></code>) whose <code class="docutils literal notranslate"><span class="pre">includePaths</span></code> is narrowed to <code class="docutils literal notranslate"><span class="pre">.*libraries/&lt;lib&gt;/lib/.*</span></code>. This prevents transitively linked libraries (tested by other suites) from leaking uncovered mutants into unrelated test binaries.</p></li>
+<li><p><strong>Incremental Git-diff mode</strong>: When <code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_GIT_DIFF_REF</span></code> is set, CMake strips any existing <code class="docutils literal notranslate"><span class="pre">gitProjectRoot</span></code> / <code class="docutils literal notranslate"><span class="pre">gitDiffRef</span></code> keys from the base config and appends YAML-escaped <code class="docutils literal notranslate"><span class="pre">gitProjectRoot</span></code> and <code class="docutils literal notranslate"><span class="pre">gitDiffRef</span></code> entries to the generated runner config so Mull only evaluates mutants on lines modified relative to that Git ref.</p></li>
+</ul>
+</section>
+</section>
+<section id="configuration-mull-yml">
+<h2>Configuration (<code class="docutils literal notranslate"><span class="pre">mull.yml</span></code>)<a class="headerlink" href="#configuration-mull-yml" title="Link to this heading"></a></h2>
+<p>The repository-root <code class="docutils literal notranslate"><span class="pre">mull.yml</span></code> controls default mutators, timeouts, and path filtering:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">timeout:</span> <span class="pre">5000</span></code></strong>: Aborts any mutant execution exceeding 5 seconds (catching infinite loops introduced by boundary or increment mutations).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">mutators:</span> <span class="pre">[cxx_default]</span></code></strong>: Enables Mull’s default C++ mutator group (<code class="docutils literal notranslate"><span class="pre">cxx_increment</span></code>, <code class="docutils literal notranslate"><span class="pre">cxx_arithmetic</span></code>, <code class="docutils literal notranslate"><span class="pre">cxx_comparison</span></code>, and <code class="docutils literal notranslate"><span class="pre">cxx_boundary</span></code>). Additional groups such as <code class="docutils literal notranslate"><span class="pre">cxx_logical</span></code>, <code class="docutils literal notranslate"><span class="pre">cxx_bitwise</span></code>, <code class="docutils literal notranslate"><span class="pre">cxx_assignment</span></code>, <code class="docutils literal notranslate"><span class="pre">cxx_calls</span></code>, or <code class="docutils literal notranslate"><span class="pre">cxx_all</span></code> can be enabled in <code class="docutils literal notranslate"><span class="pre">mull.yml</span></code> or via a custom <code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_CONFIG</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">includePaths</span></code></strong>: Restricts mutations to <code class="docutils literal notranslate"><span class="pre">.*libraries/.*/lib/.*</span></code> (Morpheus production library sources and public headers).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">excludePaths</span></code></strong>: Excludes <code class="docutils literal notranslate"><span class="pre">.*thirdparty.*</span></code>, <code class="docutils literal notranslate"><span class="pre">.*tests/.*</span></code>, <code class="docutils literal notranslate"><span class="pre">.*mocking/.*</span></code>, <code class="docutils literal notranslate"><span class="pre">.*testing/.*</span></code>, <code class="docutils literal notranslate"><span class="pre">.*examples/.*</span></code>, and <code class="docutils literal notranslate"><span class="pre">.*build/.*</span></code>. Mutating test code, mocks, or third-party headers does not measure library test quality and adds unnecessary runtime overhead.</p></li>
+</ul>
+</section>
+<section id="cmake-options-and-targets-reference">
+<h2>CMake Options and Targets Reference<a class="headerlink" href="#cmake-options-and-targets-reference" title="Link to this heading"></a></h2>
+<p>Mutation testing is implemented in <code class="docutils literal notranslate"><span class="pre">cmake/mutation.cmake</span></code> and wired into the root <code class="docutils literal notranslate"><span class="pre">CMakeLists.txt</span></code>.</p>
+<section id="cache-variables">
+<h3>Cache Variables<a class="headerlink" href="#cache-variables" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ENABLE_MUTATION_TESTING</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">OFF</span></code></p></td>
+<td><p>Enables Mull instrumentation and creates <code class="docutils literal notranslate"><span class="pre">mutation-*</span></code> targets. Requires upstream LLVM Clang.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_PLUGIN</span></code></p></td>
+<td><p><em>(auto-detected)</em></p></td>
+<td><p>Explicit path to <code class="docutils literal notranslate"><span class="pre">mull-ir-frontend-&lt;clang-major&gt;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_RUNNER</span></code></p></td>
+<td><p><em>(auto-detected)</em></p></td>
+<td><p>Explicit path to <code class="docutils literal notranslate"><span class="pre">mull-runner</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_CONFIG</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">${PROJECT_SOURCE_DIR}/mull.yml</span></code></p></td>
+<td><p>Base Mull YAML configuration file used during compilation and as the template for per-target runner configs.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_TEST_TARGETS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests</span></code></p></td>
+<td><p>Semicolon-separated list of Catch2 test executables to run under Mull. Fails configure if none of the listed targets exist.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_REPORTERS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">IDE;Elements</span></code></p></td>
+<td><p>Semicolon-separated list of Mull reporters (<code class="docutils literal notranslate"><span class="pre">IDE</span></code>, <code class="docutils literal notranslate"><span class="pre">Elements</span></code>, <code class="docutils literal notranslate"><span class="pre">SQLite</span></code>, <code class="docutils literal notranslate"><span class="pre">GitHubAnnotations</span></code>, <code class="docutils literal notranslate"><span class="pre">Patches</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_GIT_DIFF_REF</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code></p></td>
+<td><p>Optional Git ref (e.g. <code class="docutils literal notranslate"><span class="pre">origin/main</span></code> or <code class="docutils literal notranslate"><span class="pre">HEAD~1</span></code>) for incremental diff-scoped mutation testing.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MORPHEUS_MUTATION_WORKERS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code></p></td>
+<td><p>Optional parallel worker count passed to <code class="docutils literal notranslate"><span class="pre">mull-runner</span> <span class="pre">--workers</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="custom-targets">
+<h3>Custom Targets<a class="headerlink" href="#custom-targets" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">mutation-&lt;TestTarget&gt;</span></code> (e.g. <code class="docutils literal notranslate"><span class="pre">mutation-MorpheusCoreTests</span></code>): Builds <code class="docutils literal notranslate"><span class="pre">&lt;TestTarget&gt;</span></code> and runs <code class="docutils literal notranslate"><span class="pre">mull-runner</span></code> on it, writing reports to <code class="docutils literal notranslate"><span class="pre">&lt;build&gt;/mutation/</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">mutation-test</span></code>: Aggregate target that runs every configured <code class="docutils literal notranslate"><span class="pre">mutation-&lt;TestTarget&gt;</span></code> suite.</p></li>
+</ul>
+</section>
+</section>
+<section id="running-mutation-testing-locally">
+<h2>Running Mutation Testing Locally<a class="headerlink" href="#running-mutation-testing-locally" title="Link to this heading"></a></h2>
+<section id="install-mull-matching-your-clang-version">
+<h3>1. Install Mull Matching Your Clang Version<a class="headerlink" href="#install-mull-matching-your-clang-version" title="Link to this heading"></a></h3>
+<p>Mull’s compiler plugin must match your LLVM/Clang major version.</p>
+<p><strong>Ubuntu / Debian</strong> (e.g. Clang 20):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-1sLf<span class="w"> </span><span class="s1">'https://dl.cloudsmith.io/public/mull-project/mull-stable/setup.deb.sh'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sudo<span class="w"> </span>-E<span class="w"> </span>bash
+sudo<span class="w"> </span>apt-get<span class="w"> </span>update
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>mull<span class="w"> </span>mull-20
+</pre></div>
+</div>
+<p><strong>macOS (Homebrew)</strong> (requires upstream Homebrew LLVM, not Apple Clang):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>brew<span class="w"> </span>install<span class="w"> </span>llvm@20<span class="w"> </span>mull-project/mull/mull@20
+</pre></div>
+</div>
+<blockquote>
+<div><p><strong>macOS note:</strong> Apple Clang does not support loading upstream LLVM pass plugins. Configure with Homebrew LLVM (<code class="docutils literal notranslate"><span class="pre">-DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm&#64;20/bin/clang</span> <span class="pre">-DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm&#64;20/bin/clang++</span></code>).</p>
+</div></blockquote>
+</section>
+<section id="configure-and-run">
+<h3>2. Configure and Run<a class="headerlink" href="#configure-and-run" title="Link to this heading"></a></h3>
+<p>Run all default suites:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>--preset<span class="w"> </span>&lt;clang-preset&gt;<span class="w"> </span>-DENABLE_MUTATION_TESTING<span class="o">=</span>ON
+cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>&lt;clang-preset&gt;<span class="w"> </span>--target<span class="w"> </span>mutation-test
+</pre></div>
+</div>
+<p>Run a single library’s suite:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>&lt;clang-preset&gt;<span class="w"> </span>--target<span class="w"> </span>mutation-MorpheusCoreTests
+</pre></div>
+</div>
+<p>Run incrementally against changes relative to <code class="docutils literal notranslate"><span class="pre">origin/main</span></code> (recommended during local development):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>--preset<span class="w"> </span>&lt;clang-preset&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-DENABLE_MUTATION_TESTING<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-DMORPHEUS_MUTATION_GIT_DIFF_REF<span class="o">=</span>origin/main<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-DMORPHEUS_MUTATION_WORKERS<span class="o">=</span><span class="k">$(</span>nproc<span class="k">)</span>
+cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>&lt;clang-preset&gt;<span class="w"> </span>--target<span class="w"> </span>mutation-test
+</pre></div>
+</div>
+</section>
+</section>
+<section id="interpreting-results-and-reporters">
+<h2>Interpreting Results and Reporters<a class="headerlink" href="#interpreting-results-and-reporters" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">IDE</span></code> reporter</strong>: Prints compiler-style <code class="docutils literal notranslate"><span class="pre">file:line:col:</span> <span class="pre">warning:</span> <span class="pre">Survived:</span> <span class="pre">...</span></code> diagnostics directly to the console and CI logs.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">Elements</span></code> reporter</strong>: Generates Stryker Mutation Testing Elements reports under <code class="docutils literal notranslate"><span class="pre">&lt;build&gt;/mutation/&lt;TestTarget&gt;.json</span></code> (and HTML when viewed with Mutation Testing Elements), showing per-file mutation scores and surviving mutants.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">GitHubAnnotations</span></code> reporter</strong>: Emits GitHub Actions <code class="docutils literal notranslate"><span class="pre">::warning</span></code> workflow commands so surviving mutants appear inline on PR diffs and in the workflow run summary.</p></li>
+</ul>
+<p>If a surviving mutant represents an <strong>equivalent mutant</strong> (a syntactic change that produces identical observable behaviour, such as changing <code class="docutils literal notranslate"><span class="pre">&lt;=</span></code> to <code class="docutils literal notranslate"><span class="pre">&lt;</span></code> on a branch where equality is unreachable), consider whether the code can be simplified, or verify whether an additional boundary assertion would meaningfully tighten the test suite.</p>
+</section>
+<section id="continuous-integration">
+<h2>Continuous Integration<a class="headerlink" href="#continuous-integration" title="Link to this heading"></a></h2>
+<p>Mutation testing runs in <strong>Gate 2</strong> of <code class="docutils literal notranslate"><span class="pre">.github/workflows/ci.yml</span></code> via <code class="docutils literal notranslate"><span class="pre">.github/workflows/mutation_testing.yml</span></code>:</p>
+<ul class="simple">
+<li><p><strong>Environment</strong>: <code class="docutils literal notranslate"><span class="pre">ubuntu-24.04</span></code> with <strong>Clang 20 + <code class="docutils literal notranslate"><span class="pre">libc++</span></code> + C++26</strong> and <code class="docutils literal notranslate"><span class="pre">mull</span></code> / <code class="docutils literal notranslate"><span class="pre">mull-20</span></code> (running under <code class="docutils literal notranslate"><span class="pre">xvfb-run</span></code> so <code class="docutils literal notranslate"><span class="pre">MorpheusGfxTests</span></code> can exercise X11 platform code).</p></li>
+<li><p><strong>Scoping</strong>:</p>
+<ul>
+<li><p>On <strong>pull requests</strong>, <code class="docutils literal notranslate"><span class="pre">ci.yml</span></code> passes <code class="docutils literal notranslate"><span class="pre">git_diff_ref:</span> <span class="pre">origin/&lt;base_ref&gt;</span></code> for fast diff-scoped checks.</p></li>
+<li><p>On <strong>pushes to <code class="docutils literal notranslate"><span class="pre">main</span></code></strong>, <code class="docutils literal notranslate"><span class="pre">ci.yml</span></code> diffs against <code class="docutils literal notranslate"><span class="pre">github.event.before</span></code> (falling back to <code class="docutils literal notranslate"><span class="pre">HEAD~1</span></code>).</p></li>
+<li><p>On <strong>manual runs</strong> (<code class="docutils literal notranslate"><span class="pre">workflow_dispatch</span></code>), you can specify a custom <code class="docutils literal notranslate"><span class="pre">git_diff_ref</span></code> (or leave it empty for a full run) and customize <code class="docutils literal notranslate"><span class="pre">test_targets</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong>Reporting</strong>: CI enables <code class="docutils literal notranslate"><span class="pre">-DMORPHEUS_MUTATION_REPORTERS=IDE;Elements;GitHubAnnotations</span></code> and always uploads <code class="docutils literal notranslate"><span class="pre">&lt;build&gt;/mutation</span></code> as the <code class="docutils literal notranslate"><span class="pre">mull-mutation-reports</span></code> workflow artifact.</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../libraries/core/serialisation.html" class="btn btn-neutral float-left" title="Serialisation" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../genindex.html" class="btn btn-neutral float-right" title="Index" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, Antony Peacock.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
