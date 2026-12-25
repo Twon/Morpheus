@@ -29,7 +29,7 @@ on:
         description: "Semicolon-separated list of test targets to run under Mull"
         required: false
         type: string
-        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests"
+        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests"
   workflow_dispatch:
     inputs:
       git_diff_ref:
@@ -41,7 +41,7 @@ on:
         description: "Semicolon-separated list of test targets to run under Mull"
         required: false
         type: string
-        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests"
+        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests"
 
 permissions:
   contents: read
@@ -71,12 +71,12 @@ jobs:
           stdlib: ${{ env.STDLIB }}
           os: Linux
 
-      - name: Install Mull
+      - name: Install Mull and Xvfb
         shell: bash
         run: |
           curl -1sLf 'https://dl.cloudsmith.io/public/mull-project/mull-stable/setup.deb.sh' | sudo -E bash
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mull mull-${{ env.COMPILER_VERSION }}
+          sudo apt-get install -y --no-install-recommends mull mull-${{ env.COMPILER_VERSION }} xvfb
           mull-runner --version
 
       - name: Setup Python
@@ -110,7 +110,7 @@ jobs:
         shell: bash
         env:
           GIT_DIFF_REF: ${{ inputs.git_diff_ref }}
-          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests' }}
+          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests' }}
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
@@ -125,6 +125,15 @@ jobs:
             "-DMORPHEUS_MUTATION_WORKERS=$(nproc)"
           )
           if [ -n "${GIT_DIFF_REF}" ]; then
+            if ! git rev-parse --verify --quiet "${GIT_DIFF_REF}^{commit}" >/dev/null; then
+              if git rev-parse --verify --quiet "HEAD~1^{commit}" >/dev/null; then
+                GIT_DIFF_REF="HEAD~1"
+              else
+                GIT_DIFF_REF=""
+              fi
+            fi
+          fi
+          if [ -n "${GIT_DIFF_REF}" ]; then
             CMAKE_ARGS+=("-DMORPHEUS_MUTATION_GIT_DIFF_REF=${GIT_DIFF_REF}")
           fi
           cmake "${CMAKE_ARGS[@]}"
@@ -132,7 +141,7 @@ jobs:
       - name: Build Test Targets
         shell: bash
         env:
-          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests' }}
+          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests' }}
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
@@ -150,7 +159,7 @@ jobs:
           elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
             source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
           fi
-          cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}" --target mutation-test
+          xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}" --target mutation-test
 
       - name: Upload Mutation Reports
         if: always()
