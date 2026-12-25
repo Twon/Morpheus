@@ -11,9 +11,10 @@
 
 The build uses CMake for build system generation and Conan 2 for dependency management.  Prerequisites for building are:
  - A supported C++ compiler
-   * GCC, 11.x and later
-   * Clang, 14.x and later
-   * MSCV, 2022 and later
+   * GCC, 12.x and later
+   * Clang, 16.x and later
+   * MSVC, 2022 and later
+   * Intel oneAPI DPC++/C++ Compiler (`icx`/`icpx`), 2024.0 and later
  - Python
  - Git
 
