@@ -33,8 +33,16 @@ runs:
         conan profile detect --force
         PROFILE=".conan2/profiles/default"
 
+        # On Linux and macOS, build Conan dependencies in Release even for Debug Morpheus builds
+        # so Debug and Release jobs share a single smaller dependency cache. Windows keeps matching
+        # build types for MSVC CRT compatibility.
+        DEPS_BUILD_TYPE="${{ inputs.build-type }}"
+        if [[ "${{ runner.os }}" != "Windows" && "${{ inputs.build-type }}" == "Debug" ]]; then
+          DEPS_BUILD_TYPE="Release"
+        fi
+
         # Base settings
-        sed -i.backup '/^\[settings\]$/,/^\[/ s/^build_type=.*/build_type=${{ inputs.build-type }}/' "$PROFILE"
+        sed -i.backup "/^\[settings\]$/,/^\[/ s/^build_type=.*/build_type=${DEPS_BUILD_TYPE}/" "$PROFILE"
         sed -i.backup '/^\[settings\]$/,/^\[/ s/^compiler.cppstd=.*/compiler.cppstd=${{ inputs.cppstd }}/' "$PROFILE"
 
         if [[ "${{ inputs.compiler-type }}" == "GCC" || "${{ inputs.compiler-type }}" == "CLANG" ]]; then
@@ -44,6 +52,11 @@ runs:
           sed -i.backup '1a mold*:build_type=Release' "$PROFILE"
           sed -i.backup '1a onetbb*:build_type=Release' "$PROFILE"
           sed -i.backup '1a mold*:compiler.libcxx=libstdc++11' "$PROFILE"
+        fi
+
+        if [[ "${{ runner.os }}" != "Windows" && "${{ inputs.build-type }}" == "Debug" ]]; then
+          awk '/^build_type=Release$/ { print; print "&:build_type=Debug"; print "morpheus/*:build_type=Debug"; next } { print }' "$PROFILE" > "$PROFILE.tmp"
+          mv "$PROFILE.tmp" "$PROFILE"
         fi
 
         grep -q "^\[options\]" "$PROFILE" || echo -e "\n[options]" >> "$PROFILE"

@@ -229,7 +229,36 @@ class Morpheus(ConanFile):
         }
 
     def configure(self):
-        self.options["boost"].without_cobalt = True
+        # Only build the Boost compiled libraries Morpheus links (log, test, program_options,
+        # filesystem) and their transitive dependencies (atomic, chrono, container, date_time,
+        # exception, regex, thread). All Boost headers remain available via Boost::headers.
+        unused_boost_libs = (
+            "charconv",
+            "cobalt",
+            "context",
+            "contract",
+            "coroutine",
+            "fiber",
+            "graph",
+            "graph_parallel",
+            "iostreams",
+            "json",
+            "locale",
+            "math",
+            "mpi",
+            "nowide",
+            "process",
+            "python",
+            "random",
+            "serialization",
+            "stacktrace",
+            "timer",
+            "type_erasure",
+            "url",
+            "wave",
+        )
+        for lib in unused_boost_libs:
+            setattr(self.options["boost"], f"without_{lib}", True)
 
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
             self.options["sdl"].audio = False

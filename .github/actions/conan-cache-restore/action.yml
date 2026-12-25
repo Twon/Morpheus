@@ -61,36 +61,50 @@ runs:
 
         CPPSTD="${{ inputs.cppstd }}"
         if [ -n "$CPPSTD" ]; then
-          echo "cppstd=-cpp$CPPSTD" >> "$GITHUB_OUTPUT"
+          CPPSTD_VAL="-cpp$CPPSTD"
         else
-          echo "cppstd=" >> "$GITHUB_OUTPUT"
+          CPPSTD_VAL=""
         fi
+        echo "cppstd=$CPPSTD_VAL" >> "$GITHUB_OUTPUT"
 
         STDLIB="${{ inputs.stdlib }}"
         if [ -n "$STDLIB" ]; then
-          echo "stdlib=-$STDLIB" >> "$GITHUB_OUTPUT"
+          STDLIB_VAL="-$STDLIB"
         else
-          echo "stdlib=" >> "$GITHUB_OUTPUT"
+          STDLIB_VAL=""
+        fi
+        echo "stdlib=$STDLIB_VAL" >> "$GITHUB_OUTPUT"
+
+        DEPS_BUILD_TYPE="${{ inputs.build-type }}"
+        if [ "${{ runner.os }}" != "Windows" ] && [ "$DEPS_BUILD_TYPE" = "Debug" ]; then
+          DEPS_BUILD_TYPE="Release"
         fi
 
         SUFFIX="${{ inputs.cache-suffix }}"
         SUFFIX="${SUFFIX#-}" # Remove leading hyphen if present
         if [ -n "$SUFFIX" ]; then
-          echo "suffix=-$SUFFIX" >> "$GITHUB_OUTPUT"
+          SUFFIX="-$SUFFIX"
         else
-          echo "suffix=" >> "$GITHUB_OUTPUT"
+          SUFFIX=""
         fi
+        echo "suffix=$SUFFIX" >> "$GITHUB_OUTPUT"
 
-    - name: Cache Conan data
+        BASE_KEY="${{ hashFiles('**/conanfile.py') }}-build-${OS_ID}-${ARCH}-${DEPS_BUILD_TYPE}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${CPPSTD_VAL}${STDLIB_VAL}"
+        CACHE_KEY="${BASE_KEY}${SUFFIX}"
+        echo "base-key=$BASE_KEY" >> "$GITHUB_OUTPUT"
+        echo "cache-key=$CACHE_KEY" >> "$GITHUB_OUTPUT"
+        echo "CONAN_CACHE_KEY=$CACHE_KEY" >> "$GITHUB_ENV"
+
+    - name: Restore Conan data
       id: conan-cache
-      uses: actions/cache@v5.0.5
+      uses: actions/cache/restore@v5.0.5
       env:
         cache-name: cache-conan-data
       with:
         path: conan_cache_save.tgz
-        key: ${{ hashFiles('**/conanfile.py') }}-build-${{ steps.prep.outputs.os }}-${{ steps.prep.outputs.arch }}-${{ inputs.build-type }}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${{ steps.prep.outputs.cppstd }}${{ steps.prep.outputs.stdlib }}${{ steps.prep.outputs.suffix }}
+        key: ${{ steps.prep.outputs.cache-key }}
         restore-keys: |
-          ${{ hashFiles('**/conanfile.py') }}-build-${{ steps.prep.outputs.os }}-${{ steps.prep.outputs.arch }}-${{ inputs.build-type }}-${{ inputs.conan-compiler }}-${{ inputs.compiler-version }}${{ steps.prep.outputs.cppstd }}${{ steps.prep.outputs.stdlib }}
+          ${{ steps.prep.outputs.base-key }}
 
     - name: Conan Cache Restore
       shell: bash
@@ -98,4 +112,5 @@ runs:
         echo "CONAN_CACHE_HIT=${{ steps.conan-cache.outputs.cache-hit }}" >> "$GITHUB_ENV"
         if [ -f conan_cache_save.tgz ]; then
             conan cache restore conan_cache_save.tgz
+            rm -f conan_cache_save.tgz
         fi
