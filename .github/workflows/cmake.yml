@@ -158,9 +158,36 @@ jobs:
               lib: "libc++",
             }
           - {
+              name: "Ubuntu Intel oneAPI 2026.1 + libstdc++11",
+              os: ubuntu-24.04,
+              compiler:
+                {
+                  type: INTEL,
+                  version: "2026.1",
+                  conan: "intel-cc",
+                  cc: "icx",
+                  cxx: "icpx",
+                  std: 23
+                },
+              lib: "libstdc++11",
+            }
+          - {
               name: "Visual Studio 2019",
               os: windows-latest,
               compiler: { type: VISUAL, version: 16, conan: "msvc", cc: "cl", cxx: "cl", std: 23 },
+            }
+          - {
+              name: "Windows Intel oneAPI 2026.1",
+              os: windows-latest,
+              compiler:
+                {
+                  type: INTEL,
+                  version: "2026.1",
+                  conan: "intel-cc",
+                  cc: "icx",
+                  cxx: "icx",
+                  std: 23
+                },
             }
           - {
               name: "MacOS Apple Clang 16",
