@@ -4,14 +4,20 @@
 #include "morpheus/logging.hpp"
 #include "morpheus/redirect_stream.hpp"
 
+#include <boost/core/null_deleter.hpp>
+#include <boost/log/core.hpp>
+#include <boost/log/sinks/sync_frontend.hpp>
+#include <boost/log/sinks/text_ostream_backend.hpp>
 #include <boost/program_options/options_description.hpp>
 #include <boost/program_options/value_semantic.hpp>
+#include <boost/smart_ptr/make_shared.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <cstdint>
 #include <iostream>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -94,15 +100,6 @@ TEST_CASE_METHOD(LoggingFixture, "Ensure options parsing of native types works",
                 REQUIRE(result);
             }
         }
-        WHEN("Parsing an unrecognised option containing a Boost placeholder token")
-        {
-            std::array const cliOptions = {"dummyProgram.exe", "-%original_token%"};
-            auto const result = parseProgramOptions(cliOptions, HelpDocumentation{}, person);
-            THEN("Expect an error result without hanging in Boost.Program_options error formatting")
-            {
-                REQUIRE(result == 1);
-            }
-        }
         WHEN("Requesting the help text is displayed")
         {
             std::array const cliOptions = {"dummyProgram.exe", "-h"};
@@ -165,6 +162,53 @@ TEST_CASE_METHOD(LoggingFixture, "Ensure options parsing of native types works",
                 REQUIRE(findOption("--extra"));
             }
         }
+    }
+}
+
+TEST_CASE("Ensure error logging handles unrecognised options and Boost placeholders safely", "[morpheus.application.po.error_logging]")
+{
+    using TextSink = boost::log::sinks::synchronous_sink<boost::log::sinks::text_ostream_backend>;
+
+    struct ScopedLogCapture
+    {
+        std::ostringstream stream;
+        boost::shared_ptr<TextSink> sink;
+
+        ScopedLogCapture()
+        {
+            auto backend = boost::make_shared<boost::log::sinks::text_ostream_backend>();
+            backend->add_stream(boost::shared_ptr<std::ostream>(&stream, boost::null_deleter{}));
+            backend->auto_flush(true);
+            sink = boost::make_shared<TextSink>(backend);
+            boost::log::core::get()->add_sink(sink);
+        }
+
+        ~ScopedLogCapture() { boost::log::core::get()->remove_sink(sink); }
+
+        [[nodiscard]] std::string output() const { return stream.str(); }
+    };
+
+    Person person;
+
+    SECTION("Normal unrecognised option formats the full Boost error message")
+    {
+        ScopedLogCapture captureLog;
+        std::array const cliOptions = {"dummyProgram.exe", "--unknown-option"};
+        auto const result = parseProgramOptions(cliOptions, HelpDocumentation{}, person);
+        REQUIRE(result == 1);
+        auto const logOutput = captureLog.output();
+        REQUIRE(logOutput.contains("--unknown-option"));
+        REQUIRE_FALSE(logOutput.contains("%canonical_option%"));
+    }
+
+    SECTION("Unrecognised option with Boost placeholder avoids replace_token infinite loop")
+    {
+        ScopedLogCapture captureLog;
+        std::array const cliOptions = {"dummyProgram.exe", "-%original_token%"};
+        auto const result = parseProgramOptions(cliOptions, HelpDocumentation{}, person);
+        REQUIRE(result == 1);
+        auto const logOutput = captureLog.output();
+        REQUIRE(logOutput.contains("%canonical_option%"));
     }
 }
 

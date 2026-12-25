@@ -88,9 +88,8 @@ std::optional<int> parseProgramOptions(std::span<char const* const> parameters, 
         // Work around an infinite loop in Boost.Program_options' error_with_option_name::replace_token()
         // when a CLI argument contains a placeholder such as "%original_token%" (e.what() repeatedly
         // replaces the placeholder with a string containing the same placeholder).
-        bool const hasPercent = std::any_of(parameters.begin(),
-                                            parameters.end(),
-                                            [](char const* const arg) { return arg != nullptr && std::string_view(arg).find('%') != std::string_view::npos; });
+        bool const hasPercent =
+            std::any_of(parameters.begin(), parameters.end(), [](char const* const arg) { return arg && std::string_view(arg).contains('%'); });
         if (hasPercent)
             BOOST_LOG_TRIVIAL(error) << e.po::error::what() << " (" << e.get_option_name() << ")" << std::endl;
         else
