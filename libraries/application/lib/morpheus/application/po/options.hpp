@@ -18,10 +18,12 @@
     #pragma GCC diagnostic pop
 #endif // (MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER)
 
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <optional>
 #include <span>
+#include <string_view>
 
 namespace morpheus::application::po
 {
@@ -83,7 +85,15 @@ std::optional<int> parseProgramOptions(std::span<char const* const> parameters, 
     }
     catch (po::error_with_option_name& e)
     {
-        BOOST_LOG_TRIVIAL(error) << e.what() << std::endl;
+        // Work around an infinite loop in Boost.Program_options' error_with_option_name::replace_token()
+        // when a CLI argument contains a placeholder such as "%original_token%" (e.what() repeatedly
+        // replaces the placeholder with a string containing the same placeholder).
+        bool const hasPercent =
+            std::any_of(parameters.begin(), parameters.end(), [](char const* const arg) { return arg && std::string_view(arg).contains('%'); });
+        if (hasPercent)
+            BOOST_LOG_TRIVIAL(error) << e.po::error::what() << " (" << e.get_option_name() << ")" << std::endl;
+        else
+            BOOST_LOG_TRIVIAL(error) << e.what() << std::endl;
         return 1;
     }
     catch (po::error& e)
