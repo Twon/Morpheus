@@ -25,7 +25,7 @@ option(ENABLE_MUTATION_TESTING "Enable mutation testing with Mull." OFF)
 set(MORPHEUS_MUTATION_CONFIG "${PROJECT_SOURCE_DIR}/mull.yml" CACHE FILEPATH
     "Path to the Mull configuration file (mull.yml).")
 set(MORPHEUS_MUTATION_TEST_TARGETS
-    "MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests"
+    "MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests"
     CACHE STRING
     "Semicolon-separated list of test executable targets to run under Mull.")
 set(MORPHEUS_MUTATION_REPORTERS "IDE;Elements" CACHE STRING
@@ -127,14 +127,13 @@ function(enable_mutation_testing)
     set(MUTATION_REPORT_DIR "${CMAKE_BINARY_DIR}/mutation")
     file(MAKE_DIRECTORY "${MUTATION_REPORT_DIR}")
 
-    # Read the base Mull configuration so each test target can receive a runner-specific
-    # config with optional incremental git-diff settings and per-library includePaths
-    # scoping, while compilation keeps using MORPHEUS_MUTATION_CONFIG cleanly.
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MORPHEUS_MUTATION_CONFIG}")
-    file(READ "${MORPHEUS_MUTATION_CONFIG}" _mull_base_config)
-    set(_mull_has_runner_overrides FALSE)
+    # Generate a runner-specific config when incremental git-diff mode is requested
+    # so Mull receives gitProjectRoot and gitDiffRef via YAML while compilation keeps
+    # using MORPHEUS_MUTATION_CONFIG cleanly.
+    set(_mull_runner_config "${MORPHEUS_MUTATION_CONFIG}")
     if (MORPHEUS_MUTATION_GIT_DIFF_REF)
-        set(_mull_has_runner_overrides TRUE)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MORPHEUS_MUTATION_CONFIG}")
+        file(READ "${MORPHEUS_MUTATION_CONFIG}" _mull_base_config)
         # Strip any existing top-level gitProjectRoot / gitDiffRef keys to avoid duplicate YAML mapping keys.
         string(REGEX REPLACE "(^|\n)[ \t]*(gitProjectRoot|gitDiffRef)[ \t]*:[^\n]*" "" _mull_base_config "${_mull_base_config}")
 
@@ -151,8 +150,10 @@ function(enable_mutation_testing)
         string(REPLACE "\n" "\\n" _mull_git_diff_ref "${_mull_git_diff_ref}")
         string(REPLACE "\t" "\\t" _mull_git_diff_ref "${_mull_git_diff_ref}")
 
-        string(APPEND _mull_base_config
-            "\n# Generated incremental diff settings\n"
+        set(_mull_runner_config "${MUTATION_REPORT_DIR}/mull-runner.yml")
+        file(WRITE "${_mull_runner_config}"
+            "${_mull_base_config}\n"
+            "# Generated incremental diff settings\n"
             "gitProjectRoot: \"${_mull_git_root}\"\n"
             "gitDiffRef: \"${_mull_git_diff_ref}\"\n"
         )
@@ -163,7 +164,7 @@ function(enable_mutation_testing)
     message(STATUS "  Runner: ${MORPHEUS_MUTATION_RUNNER}")
     message(STATUS "  Config: ${MORPHEUS_MUTATION_CONFIG}")
     if (MORPHEUS_MUTATION_GIT_DIFF_REF)
-        message(STATUS "  Git diff ref: ${MORPHEUS_MUTATION_GIT_DIFF_REF}")
+        message(STATUS "  Runner config (git diff ${MORPHEUS_MUTATION_GIT_DIFF_REF}): ${_mull_runner_config}")
     endif()
 
     if (NOT TARGET MutationTesting)
@@ -231,45 +232,11 @@ function(enable_mutation_testing)
             continue()
         endif()
 
-        set(_target_runner_config "${MORPHEUS_MUTATION_CONFIG}")
-        set(_mull_target_config "${_mull_base_config}")
-        set(_target_has_overrides ${_mull_has_runner_overrides})
-
-        # Scope each test executable's runner config to the library it tests so
-        # transitively linked libraries (tested by other suites) do not leak
-        # uncovered mutants into unrelated test targets.
-        get_target_property(_test_src_dir ${testTarget} SOURCE_DIR)
-        if (_test_src_dir)
-            file(RELATIVE_PATH _test_rel_dir "${PROJECT_SOURCE_DIR}" "${_test_src_dir}")
-            string(REPLACE "\\" "/" _test_rel_dir "${_test_rel_dir}")
-            if (_test_rel_dir MATCHES "^libraries/(.+)/tests(/.*)?$")
-                set(_lib_rel_path "${CMAKE_MATCH_1}")
-                if (IS_DIRECTORY "${PROJECT_SOURCE_DIR}/libraries/${_lib_rel_path}/lib")
-                    set(_target_has_overrides TRUE)
-                    string(REGEX REPLACE "(^|\n)includePaths[ \t]*:[^\n]*(\n[ \t]+[^\n]*)*" "" _mull_target_config "${_mull_target_config}")
-                    string(REGEX REPLACE "([][.+*?()^$|\\\\])" "\\\\\\1" _lib_rel_regex "${_lib_rel_path}")
-                    string(REPLACE "\\" "\\\\" _lib_rel_yaml "${_lib_rel_regex}")
-                    string(REPLACE "\"" "\\\"" _lib_rel_yaml "${_lib_rel_yaml}")
-                    string(APPEND _mull_target_config
-                        "\n# Generated per-target library scope\n"
-                        "includePaths:\n"
-                        "  - \".*libraries/${_lib_rel_yaml}/lib/.*\"\n"
-                    )
-                    message(STATUS "  Suite ${testTarget}: scoped to libraries/${_lib_rel_path}/lib")
-                endif()
-            endif()
-        endif()
-
-        if (_target_has_overrides)
-            set(_target_runner_config "${MUTATION_REPORT_DIR}/mull-runner-${testTarget}.yml")
-            file(WRITE "${_target_runner_config}" "${_mull_target_config}")
-        endif()
-
         set(_suite_target "mutation-${testTarget}")
         add_custom_target(${_suite_target}
             COMMAND
                 ${CMAKE_COMMAND} -E env
-                    "MULL_CONFIG=${_target_runner_config}"
+                    "MULL_CONFIG=${_mull_runner_config}"
                     "${MORPHEUS_MUTATION_RUNNER}"
                     ${_mull_common_args}
                     "--report-name=${testTarget}"

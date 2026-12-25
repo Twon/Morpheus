@@ -273,7 +273,8 @@ bool RenderWindow::visible() const noexcept
     }
 
     XWindowAttributes attrs{};
-    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0)
+    ScopedXErrorHandler errorHandler(mDisplay);
+    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0 || errorHandler.syncAndCheck())
     {
         return false;
     }
@@ -312,7 +313,8 @@ void RenderWindow::resize()
     }
 
     XWindowAttributes attrs{};
-    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0)
+    ScopedXErrorHandler errorHandler(mDisplay);
+    if (XGetWindowAttributes(mDisplay, mWindowHandle, &attrs) == 0 || errorHandler.syncAndCheck())
     {
         return;
     }
@@ -326,7 +328,8 @@ void RenderWindow::resize()
         int rootX = attrs.x;
         int rootY = attrs.y;
         ::Window child = None;
-        if (XTranslateCoordinates(mDisplay, mWindowHandle, rootWindow, -attrs.border_width, -attrs.border_width, &rootX, &rootY, &child) != 0)
+        if (XTranslateCoordinates(mDisplay, mWindowHandle, rootWindow, -attrs.border_width, -attrs.border_width, &rootX, &rootY, &child) != 0 &&
+            !errorHandler.syncAndCheck())
         {
             startX = rootX - static_cast<int>(monitor()->startX());
             startY = rootY - static_cast<int>(monitor()->startY());
