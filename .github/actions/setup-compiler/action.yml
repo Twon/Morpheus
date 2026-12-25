@@ -102,8 +102,15 @@ runs:
       if: inputs.compiler-type == 'INTEL' && runner.os == 'Windows'
       shell: pwsh
       run: |
+        $vswhere = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vsPath) {
+          throw "Could not locate a Visual Studio installation with C++ tools via vswhere"
+        }
+        $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+        $intelVars = "C:\Program Files (x86)\Intel\oneAPI\compiler\${{ inputs.compiler-version }}\env\vars.bat"
         $envFile = [System.IO.Path]::GetTempFileName()
-        cmd.exe /c "call `"C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat`" vs2022 && call `"C:\Program Files (x86)\Intel\oneAPI\compiler\${{ inputs.compiler-version }}\env\vars.bat`" && set > `"$envFile`""
+        cmd.exe /c "call `"$vcvars`" && call `"$intelVars`" && icx --version && set > `"$envFile`""
         if ($LASTEXITCODE -ne 0) {
           throw "Failed to initialize Intel oneAPI environment"
         }
