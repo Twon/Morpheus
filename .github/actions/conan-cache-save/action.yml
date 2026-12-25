@@ -5,7 +5,8 @@ runs:
   using: "composite"
   steps:
     - name: Conan Cache Save
+      if: env.CONAN_CACHE_HIT != 'true'
       shell: bash
       run: |
         conan cache clean
-        conan cache save "*/*:*" --file conan_cache_save.tgz
+        conan cache save "*/*:*" --file conan_cache_save.tgz -cc core:compresslevel=0
