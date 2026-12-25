@@ -94,6 +94,15 @@ TEST_CASE_METHOD(LoggingFixture, "Ensure options parsing of native types works",
                 REQUIRE(result);
             }
         }
+        WHEN("Parsing an unrecognised option containing a Boost placeholder token")
+        {
+            std::array const cliOptions = {"dummyProgram.exe", "-%original_token%"};
+            auto const result = parseProgramOptions(cliOptions, HelpDocumentation{}, person);
+            THEN("Expect an error result without hanging in Boost.Program_options error formatting")
+            {
+                REQUIRE(result == 1);
+            }
+        }
         WHEN("Requesting the help text is displayed")
         {
             std::array const cliOptions = {"dummyProgram.exe", "-h"};
