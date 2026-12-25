@@ -230,8 +230,10 @@ class Morpheus(ConanFile):
 
     def configure(self):
         # Only build the Boost compiled libraries Morpheus links (log, test, program_options,
-        # filesystem) and their transitive dependencies (atomic, chrono, container, date_time,
-        # exception, regex, thread). All Boost headers remain available via Boost::headers.
+        # filesystem), their transitive dependencies (atomic, chrono, container, date_time,
+        # exception, regex, thread), and serialization (built implicitly by Boost 1.91.0 b2
+        # even when --without-serialization is passed, which triggers a Conan package_info()
+        # error if without_serialization=True). All Boost headers remain available via Boost::headers.
         unused_boost_libs = (
             "charconv",
             "cobalt",
@@ -250,7 +252,6 @@ class Morpheus(ConanFile):
             "process",
             "python",
             "random",
-            "serialization",
             "stacktrace",
             "timer",
             "type_erasure",
