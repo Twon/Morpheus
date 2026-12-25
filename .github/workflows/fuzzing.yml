@@ -144,6 +144,7 @@ jobs:
             echo "=== Fuzzing ${name} for ${FUZZ_MAX_TIME}s ==="
             "${BIN_DIR}/${name}" \
               -max_total_time="${FUZZ_MAX_TIME}" \
+              -timeout=10 \
               -artifact_prefix="${artifact_dir}" \
               ${dict_arg} \
               "${work_corpus}" \
