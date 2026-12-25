@@ -242,6 +242,9 @@ class Morpheus(ConanFile):
 
     def configure(self):
         self.options["boost"].without_cobalt = True
+        if self.settings.compiler == "intel-cc":
+            # Boost.Build passes the classic Intel compiler flag -pch-create which icpx does not accept.
+            self.options["boost"].pch = False
 
         if not self.conf.get("tools.build:skip_test", default=False, check_type=bool):
             self.options["sdl"].audio = False
