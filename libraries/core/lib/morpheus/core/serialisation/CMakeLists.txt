@@ -9,6 +9,8 @@ target_sources(MorpheusCore
             fundamentals.hpp
             json_reader.hpp
             json_writer.hpp
+            msgpack_reader.hpp
+            msgpack_writer.hpp
             read_serialiser.hpp
             read_serialiser_decl.hpp
             serialise.hpp
@@ -29,6 +31,8 @@ target_sources(MorpheusCore
         exceptions.cpp
         json_reader.cpp
         json_writer.cpp
+        msgpack_reader.cpp
+        msgpack_writer.cpp
         sexp_reader.cpp
         sexp_writer.cpp
         text_reader.cpp
