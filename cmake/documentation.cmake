@@ -72,6 +72,7 @@ function(add_documentation)
         "*/_deps/*"
         "*/thirdparty/*"
         "*/tests/*"
+        "*/fuzz/*"
     )
     cmake_to_doxyfile_string(DOXYGEN_EXCLUDE_PATTERNS)
 

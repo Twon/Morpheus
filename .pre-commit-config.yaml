@@ -7,14 +7,17 @@ repos:
     -   id: check-yaml
         exclude: ^\.clang-format$
     -   id: end-of-file-fixer
+        exclude: ^libraries/.*/fuzz/corpus/
     -   id: forbid-submodules
     -   id: requirements-txt-fixer
     -   id: trailing-whitespace
+        exclude: ^libraries/.*/fuzz/corpus/
 
 - repo: https://github.com/codespell-project/codespell
   rev: v2.4.1
   hooks:
   - id: codespell
+    exclude: ^libraries/.*/fuzz/corpus/
 
 - repo: https://github.com/pre-commit/mirrors-clang-format
   rev: v20.1.8
