@@ -322,7 +322,9 @@ TEST_CASE("YAML writer reports stream and state errors", "[morpheus.serialisatio
         writer.endValue();
         writer.endComposite();
 
-        REQUIRE(oss.str().find("after: 7") != std::string::npos);
+        REQUIRE(oss.str() == "inner:\n  items:\nafter: 7");
+        // Stack must now be empty (both inner sequence and inner composite were unwound).
+        REQUIRE_THROWS_AS(writer.endComposite(), YamlException);
     }
 
     SECTION("Failing stream writes")

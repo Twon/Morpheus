@@ -113,7 +113,7 @@ public:
             base = 8;
             view.remove_prefix(2);
         }
-        else if (view.starts_with('+') && view.size() > 1 && view[1] != '-')
+        else if (view.starts_with('+') && !view.starts_with("+-"))
         {
             view.remove_prefix(1);
         }

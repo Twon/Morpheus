@@ -2,6 +2,7 @@
 
 #include <cerrno>
 #include <charconv>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -115,44 +116,20 @@ struct YamlLine
     if (isYamlNanToken(token) || isYamlPosInfToken(token) || isYamlNegInfToken(token))
         return true;
 
-    std::string_view view = token;
-    int base = 10;
-    if (view.starts_with("0x"))
+    if (token.starts_with("0x") || token.starts_with("0o"))
     {
-        base = 16;
-        view.remove_prefix(2);
-    }
-    else if (view.starts_with("0o"))
-    {
-        base = 8;
-        view.remove_prefix(2);
-    }
-    else if (view.starts_with('+') && view.size() > 1 && view[1] != '-')
-    {
-        view.remove_prefix(1);
+        int const base = token[1] == 'x' ? 16 : 8;
+        auto const view = token.substr(2);
+        std::uint64_t val = 0;
+        auto const res = std::from_chars(view.data(), view.data() + view.size(), val, base);
+        return res.ec == std::errc{} && res.ptr == view.data() + view.size();
     }
 
-    std::int64_t signedInt = 0;
-    auto const signedRes = std::from_chars(view.data(), view.data() + view.size(), signedInt, base);
-    if (signedRes.ec == std::errc{} && signedRes.ptr == view.data() + view.size())
-        return true;
-
-    std::uint64_t unsignedInt = 0;
-    auto const unsignedRes = std::from_chars(view.data(), view.data() + view.size(), unsignedInt, base);
-    if (unsignedRes.ec == std::errc{} && unsignedRes.ptr == view.data() + view.size())
-        return true;
-
-    if (base == 10 && !token.empty() && !isAsciiWhitespace(token.front()))
-    {
-        std::string const copy(token);
-        errno = 0;
-        char* endPtr = nullptr;
-        (void)std::strtod(copy.c_str(), &endPtr);
-        if (errno != ERANGE && endPtr == copy.c_str() + copy.size())
-            return true;
-    }
-
-    return false;
+    std::string const copy(token);
+    errno = 0;
+    char* endPtr = nullptr;
+    double const val = std::strtod(copy.c_str(), &endPtr);
+    return errno != ERANGE && endPtr == copy.c_str() + copy.size() && std::isfinite(val);
 }
 
 void appendUtf8(std::string& out, std::uint32_t const cp)
@@ -772,7 +749,7 @@ template <std::floating_point Float>
         return -std::numeric_limits<Float>::infinity();
 
     std::string_view view = token;
-    if (view.starts_with('+') && view.size() > 1 && view[1] != '-')
+    if (view.starts_with('+') && !view.starts_with("+-"))
         view.remove_prefix(1);
 
 #if defined(__cpp_lib_to_chars) && (__cpp_lib_to_chars >= 201611L)
@@ -792,7 +769,7 @@ template <std::floating_point Float>
         value = std::strtof(copy.c_str(), &endPtr);
     else
         value = std::strtod(copy.c_str(), &endPtr);
-    if (errno == ERANGE || endPtr != copy.c_str() + copy.size())
+    if (copy.empty() || errno == ERANGE || endPtr != copy.c_str() + copy.size())
         throwYamlException("Unable to convert '{}' to floating point representation.", token);
     return value;
 #endif

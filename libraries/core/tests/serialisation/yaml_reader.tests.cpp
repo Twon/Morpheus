@@ -158,6 +158,12 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         REQUIRE(deserialiseYaml<std::string>(R"("a\" # b" # real comment)") == R"(a" # b)");
         REQUIRE(deserialiseYaml<std::string>("'a'' # b' # real comment") == "a' # b");
         REQUIRE(deserialiseYaml<std::string>("foo#bar # real comment") == "foo#bar");
+        REQUIRE(deserialiseYaml<std::string>("'it''s' # comment") == "it's");
+        REQUIRE(deserialiseYaml<std::string>("'a''' # comment") == "a'");
+        REQUIRE(deserialiseYaml<std::string>("a #b") == "a");
+        REQUIRE(deserialiseYaml<std::string>("inf") == "inf");
+        REQUIRE(deserialiseYaml<std::string>("0xZZ") == "0xZZ");
+        REQUIRE(deserialiseYaml<std::string>("0o88") == "0o88");
     }
 
     SECTION("Block, compact, extra-space, and flow-in-block sequences")
@@ -238,7 +244,17 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         nfmReader.endValue();
         nfmReader.endComposite();
 
-        // Flow mapping with empty (null) value
+        // Flow mapping with empty (null) value before "}" and before ","
+        {
+            std::istringstream flowNullEnd{"{a: }"};
+            YamlReader fneReader{flowNullEnd};
+            fneReader.beginComposite();
+            fneReader.beginValue("a");
+            REQUIRE(fneReader.beginNullable() == true);
+            fneReader.endNullable();
+            fneReader.endValue();
+            fneReader.endComposite();
+        }
         std::istringstream flowNull{"{a: , b: ~}"};
         YamlReader fnReader{flowNull};
         fnReader.beginComposite();
@@ -314,9 +330,9 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         imReader.endSequence();
     }
 
-    SECTION("Quoted keys with optional spaces before colon in block mappings")
+    SECTION("Quoted keys with optional spaces or EOL after colon and comma-containing plain values")
     {
-        std::istringstream iss{"\"a: b\" : 1\n'c''d'\t: 2\n"};
+        std::istringstream iss{"\"a: b\" : 1\n'c''d'\t: 2\n\"nested_d\":\n  x: 3\n'nested_s':\n  y: 4\ncomma_val: a, b\nflow_map: {z: 5}\n"};
         YamlReader reader{iss};
         reader.beginComposite();
         reader.beginValue("a: b");
@@ -325,7 +341,54 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         reader.beginValue("c'd");
         REQUIRE(reader.read<int>() == 2);
         reader.endValue();
+        reader.beginValue("nested_d");
+        reader.beginComposite();
+        reader.beginValue("x");
+        REQUIRE(reader.read<int>() == 3);
+        reader.endValue();
         reader.endComposite();
+        reader.endValue();
+        reader.beginValue("nested_s");
+        reader.beginComposite();
+        reader.beginValue("y");
+        REQUIRE(reader.read<int>() == 4);
+        reader.endValue();
+        reader.endComposite();
+        reader.endValue();
+        reader.beginValue("comma_val");
+        REQUIRE(reader.read<std::string>() == "a, b");
+        reader.endValue();
+        reader.beginValue("flow_map");
+        reader.beginComposite();
+        reader.beginValue("z");
+        REQUIRE(reader.read<int>() == 5);
+        reader.endValue();
+        reader.endComposite();
+        reader.endValue();
+        reader.endComposite();
+
+        std::istringstream seqComma{"- k: a, b\n- m: {p: 6}\n"};
+        YamlReader scReader{seqComma};
+        REQUIRE(scReader.beginSequence() == 2U);
+        scReader.beginComposite();
+        scReader.beginValue("k");
+        REQUIRE(scReader.read<std::string>() == "a, b");
+        scReader.endValue();
+        scReader.endComposite();
+        scReader.beginComposite();
+        scReader.beginValue("m");
+        scReader.beginComposite();
+        scReader.beginValue("p");
+        REQUIRE(scReader.read<int>() == 6);
+        scReader.endValue();
+        scReader.endComposite();
+        scReader.endValue();
+        scReader.endComposite();
+        scReader.endSequence();
+
+        // Quoted scalar followed immediately by ":x" (no space after colon) is NOT a mapping
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>(R"("k":x)"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("'k':x"), YamlException);
     }
 }
 
