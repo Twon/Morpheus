@@ -48,12 +48,14 @@ runs:
 
         if [[ "${{ inputs.compiler-type }}" == "INTEL" ]]; then
           if [[ "${{ runner.os }}" == "Windows" ]]; then
+            DETECTED_MSVC_VER=$(grep '^compiler\.version=' "$PROFILE" | head -n 1 | cut -d= -f2)
+            DETECTED_MSVC_VER="${DETECTED_MSVC_VER:-194}"
             RUNTIME_TYPE="Release"
             if [[ "${{ inputs.build-type }}" == "Debug" ]]; then
               RUNTIME_TYPE="Debug"
             fi
-            printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=msvc\ncompiler.cppstd=%s\ncompiler.runtime=dynamic\ncompiler.runtime_type=%s\ncompiler.version=194\nos=Windows\n&:compiler=intel-cc\n&:compiler.cppstd=%s\n&:compiler.mode=icx\n&:compiler.runtime=dynamic\n&:compiler.runtime_type=%s\n&:compiler.version=%s\n" \
-              "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${RUNTIME_TYPE}" "${{ inputs.cppstd }}" "${RUNTIME_TYPE}" "${{ inputs.compiler-version }}" > "$PROFILE"
+            printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=msvc\ncompiler.cppstd=%s\ncompiler.runtime=dynamic\ncompiler.runtime_type=%s\ncompiler.version=%s\nos=Windows\n&:compiler=intel-cc\n&:compiler.cppstd=%s\n&:compiler.mode=icx\n&:compiler.runtime=dynamic\n&:compiler.runtime_type=%s\n&:compiler.version=%s\n" \
+              "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${RUNTIME_TYPE}" "${DETECTED_MSVC_VER}" "${{ inputs.cppstd }}" "${RUNTIME_TYPE}" "${{ inputs.compiler-version }}" > "$PROFILE"
           else
             printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=intel-cc\ncompiler.cppstd=%s\ncompiler.libcxx=%s\ncompiler.mode=icx\ncompiler.version=%s\nos=Linux\n" \
               "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${{ inputs.stdlib }}" "${{ inputs.compiler-version }}" > "$PROFILE"
