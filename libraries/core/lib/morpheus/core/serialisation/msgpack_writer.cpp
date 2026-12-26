@@ -112,10 +112,14 @@ void MsgPackWriter::writeBigEndian64(std::uint64_t const value)
 void MsgPackWriter::writeUnsigned(std::uint64_t const value)
 {
     if (value <= 0x7FU)
-    {
         emitByte(static_cast<std::uint8_t>(value));
-    }
-    else if (value <= 0xFFU)
+    else
+        writeUnsignedMultiByte(value);
+}
+
+void MsgPackWriter::writeUnsignedMultiByte(std::uint64_t const value)
+{
+    if (value <= 0xFFU)
     {
         std::array<std::byte, 2> const buf{static_cast<std::byte>(kTagUint8), static_cast<std::byte>(value)};
         emitBytes(buf);
@@ -139,9 +143,9 @@ void MsgPackWriter::writeUnsigned(std::uint64_t const value)
 
 void MsgPackWriter::writeSigned(std::int64_t const value)
 {
-    if (value >= 0)
+    if (value > 0x7F)
     {
-        writeUnsigned(static_cast<std::uint64_t>(value));
+        writeUnsignedMultiByte(static_cast<std::uint64_t>(value));
     }
     else if (value >= -32)
     {

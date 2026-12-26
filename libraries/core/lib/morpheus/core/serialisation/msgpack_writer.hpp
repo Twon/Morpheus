@@ -114,6 +114,7 @@ private:
     void writeBigEndian32(std::uint32_t value);
     void writeBigEndian64(std::uint64_t value);
     void writeUnsigned(std::uint64_t value);
+    void writeUnsignedMultiByte(std::uint64_t value);
     void writeSigned(std::int64_t value);
     void writeStringPayload(std::string_view value);
     void writeArrayHeader(std::size_t size);
