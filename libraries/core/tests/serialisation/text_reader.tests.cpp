@@ -30,6 +30,8 @@
 #include <limits>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
+#include <streambuf>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -251,6 +253,9 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
         REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("- 1\n- 2\n- 3", TextFormat::Indented)), TextException);
         REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("- 1", TextFormat::Indented)), TextException);
         REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("- 1\nnot_a_branch", TextFormat::Indented)), TextException);
+        REQUIRE_THROWS_AS((deserialiseText<std::vector<int>>("- 1\n  - 2", TextFormat::Indented)), TextException);
+        REQUIRE_THROWS_AS((deserialiseText<std::vector<int>>("└─ 1\n   └─ 2", TextFormat::Tree)), TextException);
+        REQUIRE_THROWS_AS((deserialiseText<conf::vt::indirect<std::vector<int>>>("value:\n  - nope", TextFormat::Indented)), TextException);
         REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("├─ 1\n├─ 2\n└─ 3", TextFormat::Tree)), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("wrong_key: 1\nsecond: true\ndata: \"AQID\"", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("   first: 1\nsecond: true\ndata: \"AQID\"", TextFormat::Indented), TextException);
@@ -335,6 +340,31 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
             TextReader indentedReader{iss, TextFormat::Indented};
             auto gen2 = indentedReader.readElements<int>([]() { return 0; }, std::nullopt);
             REQUIRE(gen2.begin() == gen2.end());
+        }
+
+        // Stream read error (badbit) must throw TextException rather than silently treating as EOF
+        {
+            struct FailingStreamBuf : std::streambuf
+            {
+                std::string data = "- 1\n";
+                bool delivered = false;
+
+                int_type underflow() override
+                {
+                    if (!delivered)
+                    {
+                        delivered = true;
+                        setg(data.data(), data.data(), data.data() + data.size());
+                        return traits_type::to_int_type(*gptr());
+                    }
+                    throw std::runtime_error("simulated I/O error");
+                }
+            };
+
+            FailingStreamBuf buf;
+            std::istream failingStream{&buf};
+            TextReadSerialiser serialiser{std::in_place, failingStream, TextFormat::Indented};
+            REQUIRE_THROWS_AS(serialiser.deserialise<std::vector<int>>(), TextException);
         }
     }
 }

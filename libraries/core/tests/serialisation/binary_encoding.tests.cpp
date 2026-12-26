@@ -55,6 +55,10 @@ TEST_CASE("Binary encoding encodes and decodes Base64 and Hex", "[morpheus.seria
     {
         REQUIRE_THROWS_AS(decodeBinary("!!!", BinaryEncoding::Base64), std::invalid_argument);
         REQUIRE_THROWS_AS(decodeBinary("A", BinaryEncoding::Base64), std::invalid_argument);
+        REQUIRE_THROWS_AS(decodeBinary("=", BinaryEncoding::Base64), std::invalid_argument);
+        REQUIRE_THROWS_AS(decodeBinary("==", BinaryEncoding::Base64), std::invalid_argument);
+        REQUIRE_THROWS_AS(decodeBinary("QQ=", BinaryEncoding::Base64), std::invalid_argument);
+        REQUIRE_THROWS_AS(decodeBinary("AAAA=", BinaryEncoding::Base64), std::invalid_argument);
         REQUIRE_THROWS_AS(decodeBinary("QQ=A", BinaryEncoding::Base64), std::invalid_argument);
         REQUIRE_THROWS_AS(decodeBinary("QQ===", BinaryEncoding::Base64), std::invalid_argument);
 

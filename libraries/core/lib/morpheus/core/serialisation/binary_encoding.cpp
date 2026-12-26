@@ -73,7 +73,7 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
         stripped.push_back(c);
     }
 
-    if (paddingCount > 2 || (stripped.size() % 4 == 1))
+    if (stripped.empty() || paddingCount > 2 || (stripped.size() % 4 == 1) || (paddingCount > 0 && ((stripped.size() + paddingCount) % 4 != 0)))
         throw std::invalid_argument("Invalid Base64 string length or padding");
 
     using namespace boost::archive::iterators;

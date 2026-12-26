@@ -106,6 +106,42 @@ TEST_CASE("Text writer formats strings and byte buffers across modes and binary 
         std::string const withControl{"\0\x01\x1F\x7F", 4};
         REQUIRE(serialiseText(withControl, TextFormat::Indented) == R"("\0\x01\x1F\x7F")");
         REQUIRE(serialiseText(std::string(""), TextFormat::Tree) == R"("")");
+
+        char const* const cstr = "from_cstr";
+        char const* const nullCstr = nullptr;
+        REQUIRE(serialiseText(cstr, TextFormat::Indented) == R"("from_cstr")");
+        REQUIRE(serialiseText(cstr, TextFormat::Compact) == "9 from_cstr");
+        REQUIRE(serialiseText(nullCstr, TextFormat::Indented) == R"("")");
+        REQUIRE(serialiseText(true, TextFormat::Indented) == "true");
+    }
+
+    SECTION("Nested nullables")
+    {
+        for (auto const format : {TextFormat::Indented, TextFormat::Tree})
+        {
+            std::ostringstream ossNull;
+            TextWriter wNull{ossNull, format};
+            wNull.beginNullable(true);
+            wNull.endNullable();
+            REQUIRE(ossNull.str() == "null");
+
+            std::ostringstream ossSomeNull;
+            TextWriter wSomeNull{ossSomeNull, format};
+            wSomeNull.beginNullable(false);
+            wSomeNull.beginNullable(true);
+            wSomeNull.endNullable();
+            wSomeNull.endNullable();
+            REQUIRE(ossSomeNull.str() == "some(null)");
+
+            std::ostringstream ossSomeVal;
+            TextWriter wSomeVal{ossSomeVal, format};
+            wSomeVal.beginNullable(false);
+            wSomeVal.beginNullable(false);
+            wSomeVal.write(std::int32_t{42});
+            wSomeVal.endNullable();
+            wSomeVal.endNullable();
+            REQUIRE(ossSomeVal.str() == "42");
+        }
     }
 
     SECTION("Byte buffers with Base64 and Hex")

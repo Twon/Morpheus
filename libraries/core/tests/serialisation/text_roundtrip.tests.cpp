@@ -108,6 +108,59 @@ TEST_CASE("Text serialisation can roundtrip standard library types across all mo
             REQUIRE(textRoundtrip(std::monostate{}, format, encoding) == std::monostate{});
             REQUIRE(textRoundtrip(std::optional<int>{100}, format, encoding) == std::optional<int>{100});
             REQUIRE(textRoundtrip(std::optional<int>{}, format, encoding) == std::optional<int>{});
+
+            // Nested nullable roundtrip (outer null, outer present + inner null, both present) at root and inside sequence
+            {
+                std::ostringstream oss;
+                TextWriter writer{oss, format, encoding};
+                writer.beginSequence(3);
+                // 0: outer null
+                writer.beginNullable(true);
+                writer.endNullable();
+                // 1: outer present, inner null
+                writer.beginNullable(false);
+                writer.beginNullable(true);
+                writer.endNullable();
+                writer.endNullable();
+                // 2: outer present, inner present (7)
+                writer.beginNullable(false);
+                writer.beginNullable(false);
+                writer.write(std::int32_t{7});
+                writer.endNullable();
+                writer.endNullable();
+                writer.endSequence();
+
+                std::istringstream iss{oss.str()};
+                TextReader reader{iss, format, encoding};
+                (void)reader.beginSequence();
+                REQUIRE(reader.beginNullable() == true);
+                reader.endNullable();
+                REQUIRE(reader.beginNullable() == false);
+                REQUIRE(reader.beginNullable() == true);
+                reader.endNullable();
+                reader.endNullable();
+                REQUIRE(reader.beginNullable() == false);
+                REQUIRE(reader.beginNullable() == false);
+                REQUIRE(reader.read<std::int32_t>() == 7);
+                reader.endNullable();
+                reader.endNullable();
+                reader.endSequence();
+            }
+            {
+                std::ostringstream oss;
+                TextWriter writer{oss, format, encoding};
+                writer.beginNullable(false);
+                writer.beginNullable(true);
+                writer.endNullable();
+                writer.endNullable();
+
+                std::istringstream iss{oss.str()};
+                TextReader reader{iss, format, encoding};
+                REQUIRE(reader.beginNullable() == false);
+                REQUIRE(reader.beginNullable() == true);
+                reader.endNullable();
+                reader.endNullable();
+            }
             REQUIRE(textRoundtrip(std::pair<int, bool>{50, true}, format, encoding) == std::pair<int, bool>{50, true});
             REQUIRE(textRoundtrip(std::tuple<int, bool, std::string>{75, true, "Example"}, format, encoding) ==
                     std::tuple<int, bool, std::string>{75, true, "Example"});

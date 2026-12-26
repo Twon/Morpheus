@@ -243,6 +243,7 @@ void TextWriter::renderTreeChildren(std::vector<TreeNode> const& children, bool 
 
 void TextWriter::writeScalarToken(std::string_view const token)
 {
+    mConsecutiveNonNullables = 0;
     switch (mFormat)
     {
     case TextFormat::Compact:
@@ -270,6 +271,7 @@ void TextWriter::writeScalarToken(std::string_view const token)
 
 void TextWriter::beginComposite()
 {
+    mConsecutiveNonNullables = 0;
     switch (mFormat)
     {
     case TextFormat::Compact:
@@ -325,6 +327,7 @@ void TextWriter::endComposite()
 
 void TextWriter::beginValue(std::string_view const key)
 {
+    mConsecutiveNonNullables = 0;
     switch (mFormat)
     {
     case TextFormat::Compact:
@@ -365,6 +368,7 @@ void TextWriter::endValue() {}
 
 void TextWriter::beginSequence(std::optional<std::size_t> const size)
 {
+    mConsecutiveNonNullables = 0;
     switch (mFormat)
     {
     case TextFormat::Compact:
@@ -431,12 +435,35 @@ void TextWriter::beginNullable(bool const null)
     case TextFormat::Indented:
     case TextFormat::Tree:
         if (null)
-            writeScalarToken("null");
+        {
+            if (mConsecutiveNonNullables == 0)
+            {
+                writeScalarToken("null");
+            }
+            else
+            {
+                std::string token;
+                token.reserve(mConsecutiveNonNullables * 6 + 4);
+                for (std::size_t i = 0; i < mConsecutiveNonNullables; ++i)
+                    token.append("some(");
+                token.append("null");
+                token.append(mConsecutiveNonNullables, ')');
+                writeScalarToken(token);
+            }
+        }
+        else
+        {
+            ++mConsecutiveNonNullables;
+        }
         break;
     }
 }
 
-void TextWriter::endNullable() {}
+void TextWriter::endNullable()
+{
+    if (mConsecutiveNonNullables > 0)
+        --mConsecutiveNonNullables;
+}
 
 void TextWriter::write(bool const value)
 {

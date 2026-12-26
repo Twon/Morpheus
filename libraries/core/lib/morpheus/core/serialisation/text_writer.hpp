@@ -94,6 +94,9 @@ public:
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::write(std::span<std::byte const> const)
     void write(std::span<std::byte const> value);
 
+    /// Write a null-terminated C-string to the serialisation.
+    void write(char const* const str) { write(str != nullptr ? std::string_view(str) : std::string_view{}); }
+
     /// Write a string literal to the serialisation.
     template <std::size_t N>
     void write(char const (&str)[N])
@@ -153,6 +156,9 @@ private:
     // Tree mode state
     std::vector<TreeNode> mTreeStack;
     std::vector<std::string> mPendingKeys;
+
+    // Nested nullable tracking for Indented / Tree modes
+    std::size_t mConsecutiveNonNullables = 0;
 };
 
 } // namespace morpheus::serialisation

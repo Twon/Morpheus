@@ -208,6 +208,8 @@ std::optional<TextReader::ParsedLine> const& TextReader::peekLine()
         std::string rawLine;
         if (std::getline(mStream.get(), rawLine))
             mBufferedLine = parseLine(rawLine);
+        else if (mStream.get().bad())
+            throwTextException("Error reading from text stream.");
         else
             mEofReached = true;
     }
@@ -277,7 +279,10 @@ bool TextReader::isAtEndSequence()
     if (next->depth < frame.depth)
         return true;
 
-    return !(next->depth == frame.depth && next->isBranch);
+    if (next->depth > frame.depth)
+        throwTextException("Unexpected deeper line '{}' inside sequence at depth {}.", next->content, frame.depth);
+
+    return !next->isBranch;
 }
 
 std::string TextReader::readCompactToken()
@@ -471,6 +476,16 @@ void TextReader::endComposite()
     if (mFormat == TextFormat::Compact)
         return;
 
+    if (std::uncaught_exceptions() > 0)
+    {
+        while (!mFrames.empty() && mFrames.back().kind != Frame::Kind::Composite)
+            mFrames.pop_back();
+        if (!mFrames.empty())
+            mFrames.pop_back();
+        mPreparedValue.reset();
+        return;
+    }
+
     if (mFrames.empty() || mFrames.back().kind != Frame::Kind::Composite)
         throwTextException("endComposite() called without a matching beginComposite().");
     mFrames.pop_back();
@@ -593,23 +608,43 @@ bool TextReader::beginNullable()
     if (mFormat == TextFormat::Compact)
         return read<bool>();
 
+    constexpr std::string_view kSomePrefix = "some(";
+
     ensureItemPrepared();
     if (mPreparedValue.has_value())
     {
-        if (*mPreparedValue && **mPreparedValue == "null")
+        if (*mPreparedValue)
         {
-            mPreparedValue.reset();
-            return true;
+            auto const& token = **mPreparedValue;
+            if (token == "null")
+            {
+                mPreparedValue.reset();
+                return true;
+            }
+            if (token.starts_with(kSomePrefix) && token.ends_with(')'))
+            {
+                *mPreparedValue = token.substr(kSomePrefix.size(), token.size() - kSomePrefix.size() - 1);
+                return false;
+            }
         }
         return false;
     }
 
     // Root nullable
     auto const& next = peekLine();
-    if (next && !next->isBranch && next->depth == 0 && next->content == "null")
+    if (next && !next->isBranch && next->depth == 0)
     {
-        [[maybe_unused]] auto consumed = takeLine();
-        return true;
+        if (next->content == "null")
+        {
+            [[maybe_unused]] auto consumed = takeLine();
+            return true;
+        }
+        if (next->content.starts_with(kSomePrefix) && next->content.ends_with(')'))
+        {
+            auto consumed = takeLine();
+            mPreparedValue = std::optional<std::string>{consumed->content.substr(kSomePrefix.size(), consumed->content.size() - kSomePrefix.size() - 1)};
+            return false;
+        }
     }
     return false;
 }
