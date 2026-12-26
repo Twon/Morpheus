@@ -35,6 +35,14 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+/// \class SexpException
+///     Exception type to be thrown for errors when reading or writing S-expression serialisations.
+class MORPHEUSCORE_EXPORT SexpException : public std::runtime_error
+{
+public:
+    using std::runtime_error::runtime_error;
+};
+
 /// Throws a std::runtime_error derived binary exception with the attached message.
 MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwBinaryException(std::string_view message);
 
@@ -43,6 +51,9 @@ MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwJsonException(
 
 /// Throws a std::runtime_error derived Text exception with the attached message.
 MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwTextException(std::string_view message);
+
+/// Throws a std::runtime_error derived Sexp exception with the attached message.
+MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwSexpException(std::string_view message);
 
 /// Throws a BinaryException with the attached formatted message.
 /// \param[in] fmt
@@ -75,6 +86,17 @@ template <class... Args>
 [[noreturn]] MORPHEUS_FUNCTION_COLD void throwTextException(conf::fmt::format_string<Args...> fmt, Args&&... args)
 {
     throwTextException(conf::fmt::vformat(fmt.get(), conf::fmt::make_format_args(args...)));
+}
+
+/// Throws a SexpException with the attached formatted message.
+/// \param[in] fmt
+///      Format string specifying message output.
+/// \param[in] args
+///     Arguments to be fed into the formatted message output
+template <class... Args>
+[[noreturn]] MORPHEUS_FUNCTION_COLD void throwSexpException(conf::fmt::format_string<Args...> fmt, Args&&... args)
+{
+    throwSexpException(conf::fmt::vformat(fmt.get(), conf::fmt::make_format_args(args...)));
 }
 
 } // namespace morpheus::serialisation
