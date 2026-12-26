@@ -1,7 +1,6 @@
 #pragma once
 
 // IWYU pragma: always_keep
-#include "morpheus/core/conformance/ranges.hpp"
 #include "morpheus/core/serialisation/concepts/read_serialiser.hpp"
 #include "morpheus/core/serialisation/concepts/write_serialiser.hpp"
 #include "morpheus/core/serialisation/exceptions.hpp"
@@ -11,7 +10,7 @@
 #include <boost/uuid/uuid_io.hpp>
 
 #include <cstddef>
-#include <cstdint>
+#include <cstring>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -48,7 +47,7 @@ boost::uuids::uuid deserialise(Serialiser& serialiser, std::type_identity<boost:
     }
 
     boost::uuids::uuid uuid{};
-    conf::ranges::transform(bytes, uuid.begin(), [](std::byte const byte) { return std::to_integer<std::uint8_t>(byte); });
+    std::memcpy(uuid.begin(), bytes.data(), boost::uuids::uuid::static_size());
     return uuid;
 }
 
