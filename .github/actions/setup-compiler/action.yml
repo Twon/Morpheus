@@ -114,12 +114,13 @@ runs:
         if ($LASTEXITCODE -ne 0) {
           throw "Failed to initialize Intel oneAPI environment"
         }
+        $existingPath = ($env:PATH -split ';') | ForEach-Object { $_.TrimEnd('\').ToLowerInvariant() }
         foreach ($line in Get-Content $envFile) {
           if ($line -match '^([^=]+)=(.*)$') {
             $name = $matches[1]
             $value = $matches[2]
             if ($name -ieq 'PATH') {
-              $value -split ';' | Where-Object { $_ -ne '' } | ForEach-Object { $_ | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+              $value -split ';' | Where-Object { $_ -ne '' -and ($existingPath -notcontains $_.TrimEnd('\').ToLowerInvariant()) } | ForEach-Object { $_ | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
             } elseif ($name -notmatch '^(PROMPT|_|SHLVL)$' -and $value -notmatch '[\r\n]') {
               "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             }
