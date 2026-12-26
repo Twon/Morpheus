@@ -56,6 +56,20 @@ jobs:
               lib: "libc++"
             }
           - {
+              name: "Ubuntu Intel oneAPI 2026.1 + libstdc++11",
+              os: ubuntu-24.04,
+              compiler:
+                {
+                  type: INTEL,
+                  version: "2026.1",
+                  conan: "intel-cc",
+                  cc: "icx",
+                  cxx: "icpx",
+                  std: 23
+                },
+              lib: "libstdc++11"
+            }
+          - {
               name: "MacOS Apple Clang 18",
               os: macos-26,
               compiler:
