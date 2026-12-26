@@ -1,5 +1,6 @@
 #pragma once
 
+#include <morpheus/core/conformance/utility.hpp>
 #include <morpheus/core/conformance/version.hpp>
 
 #if (__cpp_explicit_this_parameter >= 202110L)
@@ -29,7 +30,7 @@ constexpr auto curry(F&& f, Args&&... args) -> decltype(auto)
     else
     {
         return [f = std::forward<F>(f), ... args = std::forward<Args>(args)]<typename Self, typename... As>(this Self&& self, As&&... as) -> decltype(auto)
-        { return curry(std::forward_like<Self>(f), std::forward_like<Self>(args)..., std::forward<As>(as)...); };
+        { return curry(conf::forward_like<Self>(f), conf::forward_like<Self>(args)..., std::forward<As>(as)...); };
     }
 }
 
