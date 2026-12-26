@@ -92,8 +92,10 @@ TEMPLATE_TEST_CASE("Text reader can read single native types across all formats"
             REQUIRE(deserialiseText<TestType>("-0", format) == TestType(0));
             REQUIRE(deserialiseText<TestType>("2.75", format) == TestType(2.75));
             REQUIRE(deserialiseText<TestType>("-2.75", format) == TestType(-2.75));
-            REQUIRE(std::isinf(deserialiseText<TestType>("Infinity", format)));
-            REQUIRE(std::isinf(deserialiseText<TestType>("-Infinity", format)));
+            auto const posInf = deserialiseText<TestType>("Infinity", format);
+            auto const negInf = deserialiseText<TestType>("-Infinity", format);
+            REQUIRE((std::isinf(posInf) && posInf > TestType(0)));
+            REQUIRE((std::isinf(negInf) && negInf < TestType(0)));
             REQUIRE(std::isnan(deserialiseText<TestType>("NaN", format)));
         }
     }
@@ -149,6 +151,41 @@ TEST_CASE("Text reader parses Indented, Tree, and Compact composite ranges", "[m
     {
         REQUIRE(deserialiseText<std::vector<testing::SimpleTuple>>("2 1 true 4 AQID 2 false 4 ChQe", TextFormat::Compact) == expected);
     }
+
+    SECTION("String escapes, hex escapes, and quoted keys")
+    {
+        std::string const expectedStr{"\r\0\x09\xAF\xaf\x01\x1F\x7F", 8};
+        REQUIRE(deserialiseText<std::string>(R"("\r\0\x09\xAF\xaf\x01\x1F\x7F")", TextFormat::Indented) == expectedStr);
+        REQUIRE(deserialiseText<std::string>(R"("\r\0\x09\xAF\xaf\x01\x1F\x7F")", TextFormat::Tree) == expectedStr);
+
+        for (auto const format : {TextFormat::Indented, TextFormat::Tree})
+        {
+            std::string const input =
+                (format == TextFormat::Indented) ? "\"my key\": 42\nemptyObj: {}\nemptySeq: []" : "├─ \"my key\": 42\n├─ emptyObj: {}\n└─ emptySeq: []";
+            std::istringstream iss{input};
+            TextReader reader{iss, format};
+            reader.beginComposite();
+            reader.beginValue("my key");
+            REQUIRE(reader.read<std::int32_t>() == 42);
+            reader.endValue();
+            reader.beginValue("emptyObj");
+            reader.beginComposite();
+            reader.endComposite();
+            reader.endValue();
+            reader.beginValue("emptySeq");
+            reader.beginSequence();
+            reader.endSequence();
+            reader.endValue();
+            reader.endComposite();
+        }
+    }
+
+    SECTION("Multi-chunk compact string (> 64 KiB)")
+    {
+        std::string const large(70000, 'x');
+        std::string const input = "70000 " + large;
+        REQUIRE(deserialiseText<std::string>(input, TextFormat::Compact) == large);
+    }
 }
 
 TEST_CASE("Text reader supports Hex adapter", "[morpheus.serialisation.text_reader.hex_adapter]")
@@ -182,9 +219,24 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
     {
         REQUIRE_THROWS_AS(deserialiseText<std::string>("unquoted", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("unterminated)", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>("\"\\", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\q")", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\x")", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\x1")", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\xG0")", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\x0G")", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\xZZ")", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("hello"extra)", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>("10 short", TextFormat::Compact), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>("3abc", TextFormat::Compact), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::string>("3", TextFormat::Compact), TextException);
+
+        // Empty inline token passed to parseQuotedString
+        std::istringstream iss{"k: "};
+        TextReader reader{iss, TextFormat::Indented};
+        reader.beginComposite();
+        reader.beginValue("k");
+        REQUIRE_THROWS_AS(reader.read<std::string>(), TextException);
     }
 
     SECTION("Invalid binary encodings")
@@ -197,12 +249,93 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
     SECTION("Structural errors in Indented and Tree modes")
     {
         REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("- 1\n- 2\n- 3", TextFormat::Indented)), TextException);
+        REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("- 1", TextFormat::Indented)), TextException);
+        REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("- 1\nnot_a_branch", TextFormat::Indented)), TextException);
         REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("├─ 1\n├─ 2\n└─ 3", TextFormat::Tree)), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("wrong_key: 1\nsecond: true\ndata: \"AQID\"", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("   first: 1\nsecond: true\ndata: \"AQID\"", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("first: 1\n  second: true\ndata: \"AQID\"", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("first 1", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("first:1", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("first:\n  a: 1", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("├─ wrong: 1\n├─ second: true\n└─ data: \"AQID\"", TextFormat::Tree), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("├─first: 1", TextFormat::Tree), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("└─first: 1", TextFormat::Tree), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("   first: 1", TextFormat::Tree), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("42", TextFormat::Tree), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::vector<int>>("", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::vector<int>>("{}", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::vector<int>>("{}", TextFormat::Tree), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<int>("- 1", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<int>("├─ 1", TextFormat::Tree), TextException);
+
+        // Quoted key missing colon / bad char after quote
+        for (std::string_view const badKeyLine : {"\"first\"", "\"first\"x"})
+        {
+            std::istringstream iss{std::string{badKeyLine}};
+            TextReader reader{iss, TextFormat::Indented};
+            reader.beginComposite();
+            REQUIRE_THROWS_AS(reader.beginValue("first"), TextException);
+        }
+
+        // Direct API misuse and edge cases
+        {
+            std::istringstream iss{"{}"};
+            TextReader reader{iss, TextFormat::Indented};
+            REQUIRE_THROWS_AS(reader.endComposite(), TextException);
+            REQUIRE_THROWS_AS(reader.endSequence(), TextException);
+            REQUIRE_THROWS_AS(reader.beginValue("orphan"), TextException);
+            reader.beginComposite();
+            REQUIRE_THROWS_AS(reader.beginValue("k"), TextException);
+            reader.endComposite();
+        }
+        {
+            std::istringstream iss{"[]"};
+            TextReader reader{iss, TextFormat::Indented};
+            reader.beginSequence();
+            REQUIRE_THROWS_AS(reader.read<int>(), TextException);
+        }
+        {
+            std::istringstream iss{"first: 1"};
+            TextReader reader{iss, TextFormat::Indented};
+            reader.beginComposite();
+            reader.beginValue("first");
+            REQUIRE_THROWS_AS(reader.beginComposite(), TextException);
+        }
+        {
+            std::istringstream iss{"first: 1"};
+            TextReader reader{iss, TextFormat::Indented};
+            reader.beginComposite();
+            reader.beginValue("first");
+            REQUIRE_THROWS_AS(reader.beginSequence(), TextException);
+        }
+        {
+            std::istringstream iss{"first: 1"};
+            TextReader reader{iss, TextFormat::Indented};
+            reader.beginComposite();
+            reader.beginValue("first");
+            REQUIRE(reader.read<int>() == 1);
+            REQUIRE_THROWS_AS(reader.beginValue("missing"), TextException);
+        }
+        {
+            std::istringstream iss{"├─ first: 1\nnot_a_branch: 2"};
+            TextReader reader{iss, TextFormat::Tree};
+            reader.beginComposite();
+            reader.beginValue("first");
+            REQUIRE(reader.read<int>() == 1);
+            REQUIRE_THROWS_AS(reader.beginValue("not_a_branch"), TextException);
+        }
+        {
+            std::istringstream iss{""};
+            TextReader compactReader{iss, TextFormat::Compact};
+            auto gen = compactReader.readElements<int>([]() { return 0; }, std::nullopt);
+            REQUIRE(gen.begin() == gen.end());
+
+            TextReader indentedReader{iss, TextFormat::Indented};
+            auto gen2 = indentedReader.readElements<int>([]() { return 0; }, std::nullopt);
+            REQUIRE(gen2.begin() == gen2.end());
+        }
     }
 }
 

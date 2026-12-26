@@ -114,6 +114,8 @@ TEST_CASE("Text serialisation can roundtrip standard library types across all mo
             REQUIRE(textRoundtrip(std::string("Hello"), format, encoding) == std::string("Hello"));
             REQUIRE(textRoundtrip(std::string(""), format, encoding) == std::string(""));
             REQUIRE(textRoundtrip(std::string("line1\nline2\t\"quoted\"\\slash"), format, encoding) == std::string("line1\nline2\t\"quoted\"\\slash"));
+            std::string const controlStr{"\r\0\x01\x1F\x7F", 5};
+            REQUIRE(textRoundtrip(controlStr, format, encoding) == controlStr);
             REQUIRE(*textRoundtrip(std::make_unique<int>(123), format, encoding) == 123);
             REQUIRE(textRoundtrip(std::vector<int>{}, format, encoding) == std::vector<int>{});
             REQUIRE(textRoundtrip(std::vector<int>{1, 2, 3, 4, 5}, format, encoding) == std::vector<int>{1, 2, 3, 4, 5});
@@ -147,6 +149,8 @@ TEST_CASE("Text serialisation can roundtrip Boost and nested composite types acr
         testing::SimpleTuple{7, true, {std::byte{1}, std::byte{2}}}
     };
 
+    NestedConfig const emptyConfig{"", {}, 5, std::chrono::seconds{0}, {}, std::nullopt};
+
     for (auto const format : {TextFormat::Compact, TextFormat::Indented, TextFormat::Tree})
     {
         for (auto const encoding : {BinaryEncoding::Base64, BinaryEncoding::Hex})
@@ -157,6 +161,8 @@ TEST_CASE("Text serialisation can roundtrip Boost and nested composite types acr
             REQUIRE(textRoundtrip(uuid, format, encoding) == uuid);
             REQUIRE(textRoundtrip(boost::uuids::uuid{}, format, encoding) == boost::uuids::uuid{});
             REQUIRE(textRoundtrip(config, format, encoding) == config);
+            REQUIRE(textRoundtrip(emptyConfig, format, encoding) == emptyConfig);
+            REQUIRE(config != emptyConfig);
         }
     }
 }

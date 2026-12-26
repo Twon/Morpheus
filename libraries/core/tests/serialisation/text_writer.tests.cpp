@@ -102,7 +102,9 @@ TEST_CASE("Text writer formats strings and byte buffers across modes and binary 
         REQUIRE(serialiseText(std::string("Hello World"), TextFormat::Compact) == "11 Hello World");
         REQUIRE(serialiseText(std::string(""), TextFormat::Compact) == "0");
         REQUIRE(serialiseText(std::string("Hello World"), TextFormat::Indented) == R"("Hello World")");
-        REQUIRE(serialiseText(std::string("a\nb\t\"c\\d"), TextFormat::Indented) == R"("a\nb\t\"c\\d")");
+        REQUIRE(serialiseText(std::string("a\nb\rc\td\"e\\f"), TextFormat::Indented) == R"("a\nb\rc\td\"e\\f")");
+        std::string const withControl{"\0\x01\x1F\x7F", 4};
+        REQUIRE(serialiseText(withControl, TextFormat::Indented) == R"("\0\x01\x1F\x7F")");
         REQUIRE(serialiseText(std::string(""), TextFormat::Tree) == R"("")");
     }
 
@@ -169,6 +171,63 @@ TEST_CASE("Text writer formats composites and sequences in Indented mode", "[mor
                                           "  data: \"ChQe\"";
         REQUIRE(serialiseText(value, TextFormat::Indented) == expected);
     }
+
+    SECTION("Quoted keys, nested empty containers, and deep indentation")
+    {
+        std::ostringstream oss;
+        TextWriter writer{oss, TextFormat::Indented};
+        writer.beginComposite();
+        writer.beginValue("");
+        writer.write(std::int32_t{1});
+        writer.endValue();
+        writer.beginValue("has space");
+        writer.write(std::int32_t{2});
+        writer.endValue();
+        writer.beginValue("has:colon");
+        writer.write(std::int32_t{3});
+        writer.endValue();
+        writer.beginValue("has\"quote");
+        writer.write(std::int32_t{4});
+        writer.endValue();
+        writer.beginValue("has\\slash");
+        writer.write(std::int32_t{5});
+        writer.endValue();
+        writer.beginValue("has\x7F"
+                          "del");
+        writer.write(std::int32_t{6});
+        writer.endValue();
+        writer.beginValue("emptyObj");
+        writer.beginComposite();
+        writer.endComposite();
+        writer.endValue();
+        writer.beginValue("emptySeq");
+        writer.beginSequence(0);
+        writer.endSequence();
+        writer.endValue();
+        writer.beginValue("deep");
+        writer.beginSequence(1);
+        writer.beginComposite();
+        writer.beginValue("leaf");
+        writer.write(std::int32_t{99});
+        writer.endValue();
+        writer.endComposite();
+        writer.endSequence();
+        writer.endValue();
+        writer.endComposite();
+
+        std::string_view const expected = "\"\": 1\n"
+                                          "\"has space\": 2\n"
+                                          "\"has:colon\": 3\n"
+                                          "\"has\\\"quote\": 4\n"
+                                          "\"has\\\\slash\": 5\n"
+                                          "\"has\\x7Fdel\": 6\n"
+                                          "emptyObj: {}\n"
+                                          "emptySeq: []\n"
+                                          "deep:\n"
+                                          "  -\n"
+                                          "    leaf: 99";
+        REQUIRE(oss.str() == expected);
+    }
 }
 
 TEST_CASE("Text writer formats composites and sequences in Tree mode", "[morpheus.serialisation.text_writer.tree]")
@@ -225,6 +284,26 @@ TEST_CASE("Text writer formats composites and sequences in Tree mode", "[morpheu
                                           "   └─ data: \"ChQe\"";
         REQUIRE(serialiseText(value, TextFormat::Tree) == expected);
     }
+
+    SECTION("Nested empty containers and quoted keys in Tree mode")
+    {
+        std::ostringstream oss;
+        TextWriter writer{oss, TextFormat::Tree};
+        writer.beginComposite();
+        writer.beginValue("my key");
+        writer.beginComposite();
+        writer.endComposite();
+        writer.endValue();
+        writer.beginValue("emptySeq");
+        writer.beginSequence(0);
+        writer.endSequence();
+        writer.endValue();
+        writer.endComposite();
+
+        std::string_view const expected = "├─ \"my key\": {}\n"
+                                          "└─ emptySeq: []";
+        REQUIRE(oss.str() == expected);
+    }
 }
 
 TEST_CASE("Text writer formats Compact mode", "[morpheus.serialisation.text_writer.compact]")
@@ -255,6 +334,11 @@ TEST_CASE("Text writer handles error cases", "[morpheus.serialisation.text_write
             REQUIRE_THROWS_AS(writer.endSequence(), TextException);
             REQUIRE_THROWS_AS(writer.beginValue("orphan"), TextException);
         }
+
+        std::ostringstream oss;
+        TextWriter treeWriter{oss, TextFormat::Tree};
+        treeWriter.beginComposite();
+        REQUIRE_THROWS_AS(treeWriter.write(std::int32_t{1}), TextException);
     }
 
 #if (__cpp_lib_spanstream >= 202106L)
@@ -264,6 +348,12 @@ TEST_CASE("Text writer handles error cases", "[morpheus.serialisation.text_write
         std::ospanstream oss{std::span{storage}};
         TextWriter writer{oss, TextFormat::Compact};
         REQUIRE_THROWS_AS(writer.write("String longer than 4 bytes"), TextException);
+
+        std::array<char, 1> tiny{};
+        std::ospanstream tinyStream{std::span{tiny}};
+        TextWriter tinyWriter{tinyStream, TextFormat::Compact};
+        tinyWriter.write(std::int32_t{1});
+        REQUIRE_THROWS_AS(tinyWriter.write(std::int32_t{2}), TextException);
     }
 #endif
 }

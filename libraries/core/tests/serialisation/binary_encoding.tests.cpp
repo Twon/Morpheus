@@ -44,10 +44,11 @@ TEST_CASE("Binary encoding encodes and decodes Base64 and Hex", "[morpheus.seria
 
     SECTION("Hex roundtrip and case-insensitive decoding")
     {
-        std::vector<std::byte> const data{std::byte{0x00}, std::byte{0x0A}, std::byte{0x14}, std::byte{0xFE}, std::byte{0xFF}};
-        REQUIRE(encodeBinary(data, BinaryEncoding::Hex) == "000A14FEFF");
-        REQUIRE(decodeBinary("000A14FEFF", BinaryEncoding::Hex) == data);
-        REQUIRE(decodeBinary("000a14feff", BinaryEncoding::Hex) == data);
+        std::vector<std::byte> const data{
+            std::byte{0x00}, std::byte{0x09}, std::byte{0x0A}, std::byte{0x14}, std::byte{0x9F}, std::byte{0xFE}, std::byte{0xFF}};
+        REQUIRE(encodeBinary(data, BinaryEncoding::Hex) == "00090A149FFEFF");
+        REQUIRE(decodeBinary("00090A149FFEFF", BinaryEncoding::Hex) == data);
+        REQUIRE(decodeBinary("00090a149ffeff", BinaryEncoding::Hex) == data);
     }
 
     SECTION("Invalid inputs throw std::invalid_argument")
@@ -60,6 +61,11 @@ TEST_CASE("Binary encoding encodes and decodes Base64 and Hex", "[morpheus.seria
         REQUIRE_THROWS_AS(decodeBinary("0", BinaryEncoding::Hex), std::invalid_argument);
         REQUIRE_THROWS_AS(decodeBinary("0G", BinaryEncoding::Hex), std::invalid_argument);
         REQUIRE_THROWS_AS(decodeBinary("ZZ", BinaryEncoding::Hex), std::invalid_argument);
+
+        auto const invalidEncoding = static_cast<BinaryEncoding>(255);
+        std::vector<std::byte> const sample{std::byte{0x01}};
+        REQUIRE_THROWS_AS(encodeBinary(sample, invalidEncoding), std::invalid_argument);
+        REQUIRE_THROWS_AS(decodeBinary("01", invalidEncoding), std::invalid_argument);
     }
 }
 
