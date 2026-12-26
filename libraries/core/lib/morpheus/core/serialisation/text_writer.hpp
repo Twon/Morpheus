@@ -5,6 +5,7 @@
 #include "morpheus/core/serialisation/concepts/writer_archetype.hpp"
 #include "morpheus/core/serialisation/text_format.hpp"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -12,6 +13,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace morpheus::serialisation
@@ -94,8 +96,14 @@ public:
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::write(std::span<std::byte const> const)
     void write(std::span<std::byte const> value);
 
-    /// Write a null-terminated C-string to the serialisation.
-    void write(char const* const str) { write(str != nullptr ? std::string_view(str) : std::string_view{}); }
+    /// Write a null-terminated C-string pointer to the serialisation.
+    /// Constrained to pointer arguments so string literals still select the length-preserving array overload.
+    template <typename T>
+    requires std::same_as<std::remove_cvref_t<T>, char const*> || std::same_as<std::remove_cvref_t<T>, char*>
+    void write(T str)
+    {
+        write(str != nullptr ? std::string_view(str) : std::string_view{});
+    }
 
     /// Write a string literal to the serialisation.
     template <std::size_t N>

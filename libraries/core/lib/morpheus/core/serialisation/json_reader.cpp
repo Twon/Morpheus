@@ -203,6 +203,9 @@ void JsonReader::beginComposite()
 
 void JsonReader::endComposite()
 {
+    if (std::uncaught_exceptions() > 0)
+        return;
+
     auto const [event, next] = getNext();
     checkExpectedEvent(event, Event::EndComposite);
 }

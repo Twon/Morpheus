@@ -114,6 +114,33 @@ constexpr std::string_view kTreeSpace = "   ";
     return value;
 }
 
+[[nodiscard]] bool hasValidCompositeKey(std::string_view const content)
+{
+    std::size_t colonPos = 0;
+    if (content.starts_with('"'))
+    {
+        try
+        {
+            [[maybe_unused]] auto ignored = parseQuotedString(content, colonPos);
+        }
+        catch (TextException const&)
+        {
+            return false;
+        }
+        if (colonPos == content.size() || content[colonPos] != ':')
+            return false;
+    }
+    else
+    {
+        colonPos = content.find(':');
+        if (colonPos == std::string_view::npos || colonPos == 0)
+            return false;
+    }
+
+    auto const remainder = content.substr(colonPos + 1);
+    return remainder.empty() || remainder.front() == ' ';
+}
+
 } // namespace
 
 TextReader::TextReader(std::istream& stream, TextFormat const format, BinaryEncoding const binaryEncoding) noexcept
@@ -468,8 +495,15 @@ void TextReader::beginComposite()
         return;
     }
 
-    if (mFormat == TextFormat::Tree && !next->isBranch)
-        throwTextException("Expected tree composite, but encountered '{}'.", next->content);
+    if (mFormat == TextFormat::Tree)
+    {
+        if (!next->isBranch)
+            throwTextException("Expected tree composite, but encountered '{}'.", next->content);
+    }
+    else if (next->depth != 0 || next->isBranch || !hasValidCompositeKey(next->content))
+    {
+        throwTextException("Expected indented composite, but encountered '{}'.", next->content);
+    }
 
     mFrames.push_back(Frame{Frame::Kind::Composite, 0, false});
 }

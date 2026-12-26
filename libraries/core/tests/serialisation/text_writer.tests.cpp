@@ -113,6 +113,12 @@ TEST_CASE("Text writer formats strings and byte buffers across modes and binary 
         REQUIRE(serialiseText(cstr, TextFormat::Compact) == "9 from_cstr");
         REQUIRE(serialiseText(nullCstr, TextFormat::Indented) == R"("")");
         REQUIRE(serialiseText(true, TextFormat::Indented) == "true");
+
+        // String literals with embedded NUL must select the length-preserving array overload
+        std::ostringstream ossNul;
+        TextWriter nulWriter{ossNul, TextFormat::Indented};
+        nulWriter.write("a\0b");
+        REQUIRE(ossNul.str() == R"("a\0b")");
     }
 
     SECTION("Nested nullables")

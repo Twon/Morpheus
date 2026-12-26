@@ -280,6 +280,11 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("└─first: 1", TextFormat::Tree), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("   first: 1", TextFormat::Tree), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("42", TextFormat::Tree), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::monostate>("42", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::monostate>(R"("hello")", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::monostate>(R"("unterminated)", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::monostate>(": 1", TextFormat::Indented), TextException);
+        REQUIRE_THROWS_AS(deserialiseText<std::monostate>("a:1", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::vector<int>>("", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::vector<int>>("{}", TextFormat::Indented), TextException);
@@ -287,12 +292,15 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
         REQUIRE_THROWS_AS(deserialiseText<int>("- 1", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<int>("├─ 1", TextFormat::Tree), TextException);
 
-        // Quoted key missing colon / bad char after quote
-        for (std::string_view const badKeyLine : {"\"first\"", "\"first\"x"})
+        // Quoted key missing colon / bad char after quote (tested as second field so beginComposite accepts the valid first field)
+        for (std::string_view const badKeyLine : {"a: 1\n\"first\"", "a: 1\n\"first\"x"})
         {
             std::istringstream iss{std::string{badKeyLine}};
             TextReader reader{iss, TextFormat::Indented};
             reader.beginComposite();
+            reader.beginValue("a");
+            REQUIRE(reader.read<int>() == 1);
+            reader.endValue();
             REQUIRE_THROWS_AS(reader.beginValue("first"), TextException);
         }
 
