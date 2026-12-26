@@ -57,8 +57,10 @@ runs:
             printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=msvc\ncompiler.cppstd=%s\ncompiler.runtime=dynamic\ncompiler.runtime_type=%s\ncompiler.version=%s\nos=Windows\n&:compiler=intel-cc\n&:compiler.cppstd=%s\n&:compiler.mode=icx\n&:compiler.runtime=dynamic\n&:compiler.runtime_type=%s\n&:compiler.version=%s\n" \
               "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${RUNTIME_TYPE}" "${DETECTED_MSVC_VER}" "${{ inputs.cppstd }}" "${RUNTIME_TYPE}" "${{ inputs.compiler-version }}" > "$PROFILE"
           else
-            printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=intel-cc\ncompiler.cppstd=%s\ncompiler.libcxx=%s\ncompiler.mode=icx\ncompiler.version=%s\nos=Linux\n" \
-              "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${{ inputs.stdlib }}" "${{ inputs.compiler-version }}" > "$PROFILE"
+            DETECTED_GCC_VER=$(grep '^compiler\.version=' "$PROFILE" | head -n 1 | cut -d= -f2)
+            DETECTED_GCC_VER="${DETECTED_GCC_VER:-13}"
+            printf "[settings]\narch=x86_64\nbuild_type=%s\ncompiler=gcc\ncompiler.cppstd=%s\ncompiler.libcxx=%s\ncompiler.version=%s\nos=Linux\n&:compiler=intel-cc\n&:compiler.cppstd=%s\n&:compiler.libcxx=%s\n&:compiler.mode=icx\n&:compiler.version=%s\n" \
+              "${{ inputs.build-type }}" "${{ inputs.cppstd }}" "${{ inputs.stdlib }}" "${DETECTED_GCC_VER}" "${{ inputs.cppstd }}" "${{ inputs.stdlib }}" "${{ inputs.compiler-version }}" > "$PROFILE"
           fi
         fi
 
@@ -83,7 +85,7 @@ runs:
             echo '&:tools.build:compiler_executables = {"c": "icx", "cpp": "icx"}' >> .conan2/global.conf
           else
             echo 'tools.intel:installation_path = /opt/intel/oneapi' >> .conan2/global.conf
-            echo 'tools.build:compiler_executables = {"c": "icx", "cpp": "icpx"}' >> .conan2/global.conf
+            echo '&:tools.build:compiler_executables = {"c": "icx", "cpp": "icpx"}' >> .conan2/global.conf
           fi
         fi
 
