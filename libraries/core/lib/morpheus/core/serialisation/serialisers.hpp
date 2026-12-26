@@ -14,6 +14,8 @@
 #include "morpheus/core/serialisation/write_serialiser.hpp"
 #include "morpheus/core/serialisation/xml_reader.hpp"
 #include "morpheus/core/serialisation/xml_writer.hpp"
+#include "morpheus/core/serialisation/yaml_reader.hpp"
+#include "morpheus/core/serialisation/yaml_writer.hpp"
 
 namespace morpheus::serialisation
 {
@@ -32,5 +34,8 @@ using SexpReadSerialiser = ReadSerialiser<SexpReader>;
 
 using XmlWriteSerialiser = WriteSerialiser<XmlWriter>;
 using XmlReadSerialiser = ReadSerialiser<XmlReader>;
+
+using YamlWriteSerialiser = WriteSerialiser<YamlWriter>;
+using YamlReadSerialiser = ReadSerialiser<YamlReader>;
 
 } // namespace morpheus::serialisation
