@@ -320,19 +320,19 @@ TEST_CASE("Sexp writer error handling and exception unwinding", "[morpheus.seria
             REQUIRE_THROWS_AS(writer.write("hello"), SexpException);
         }
 
+        struct WriterCompositeGuard
+        {
+            SexpWriter& w;
+            ~WriterCompositeGuard() { w.endComposite(); }
+        };
+        struct WriterValueGuard
+        {
+            SexpWriter& w;
+            ~WriterValueGuard() { w.endValue(); }
+        };
+
         // Unwind scoped composite + value cleanly when inner write throws
         {
-            struct WriterCompositeGuard
-            {
-                SexpWriter& w;
-                ~WriterCompositeGuard() { w.endComposite(); }
-            };
-            struct WriterValueGuard
-            {
-                SexpWriter& w;
-                ~WriterValueGuard() { w.endValue(); }
-            };
-
             FailingOutStreamBuf buf;
             buf.allowedChars = 5; // enough for "(" + "(k " + partial
             std::ostream failingStream{&buf};
@@ -351,12 +351,6 @@ TEST_CASE("Sexp writer error handling and exception unwinding", "[morpheus.seria
 
         // Unwinding inner composite with an unfinished inner sequence pops both Sequence and inner Composite, leaving outer Value intact
         {
-            struct WriterCompositeGuard
-            {
-                SexpWriter& w;
-                ~WriterCompositeGuard() { w.endComposite(); }
-            };
-
             std::ostringstream oss;
             SexpWriter writer{oss};
             writer.beginComposite();
@@ -379,12 +373,6 @@ TEST_CASE("Sexp writer error handling and exception unwinding", "[morpheus.seria
 
         // Unwinding endValue() pops only a Value frame and leaves a Composite frame intact
         {
-            struct WriterValueGuard
-            {
-                SexpWriter& w;
-                ~WriterValueGuard() { w.endValue(); }
-            };
-
             std::ostringstream oss;
             SexpWriter writer{oss};
             writer.beginComposite();
