@@ -33,6 +33,7 @@ within the build stage.
 
   virtualenv_create(
       [QUIET]
+      [IMMEDIATE]
       [DESTINATION <folder>]
       [REQUIREMENTS <requirements>]
       [OUTPUT <out files>]
@@ -40,8 +41,11 @@ within the build stage.
       [EXTRA_ARGS <args>]
   )
 
-When using the virtialemv as a dependency in a custom target then make sure to depend
-on the python executable ${envdir}/bin/python to ensure that the setup command is run first.
+When ``IMMEDIATE`` is passed, the virtual environment is created and populated
+at CMake configure time (skipped on reconfigure when the requirements file hash
+has not changed). Otherwise, an ``add_custom_command`` is registered for the
+build stage: when using it as a dependency in a custom target, depend on the
+python executable ``${envdir}/bin/python`` to ensure the setup command runs first.
 
 Example
 ^^^^^^^
@@ -63,7 +67,7 @@ Example
 
 #]=======================================================================]
 function(virtualenv_create)
-    set(options)
+    set(options QUIET IMMEDIATE)
     set(oneValueArgs DESTINATION REQUIREMENTS WORKING_DIRECTORY)
     set(multiValueArgs OUTPUT EXTRA_ARGS)
 
@@ -85,16 +89,54 @@ function(virtualenv_create)
         message(FATAL_ERROR "REQUIREMENTS must exist, invalid path: ${PYTHON_VENV_REQUIREMENTS}")
     endif()
 
-    set(PYTHON_VENV_INTERPRETER ${PYTHON_VENV_DESTINATION}/bin/python)
+    if (WIN32)
+        set(PYTHON_VENV_INTERPRETER ${PYTHON_VENV_DESTINATION}/Scripts/python.exe)
+    else()
+        set(PYTHON_VENV_INTERPRETER ${PYTHON_VENV_DESTINATION}/bin/python)
+    endif()
 
-    add_custom_command(
-        OUTPUT ${PYTHON_VENV_INTERPRETER}
-        COMMAND ${Python3_EXECUTABLE} -m venv ${PYTHON_VENV_DESTINATION}
-        COMMAND ${PYTHON_VENV_INTERPRETER} -m pip install --upgrade pip
-        COMMAND  ${PYTHON_VENV_INTERPRETER} -m pip install -r ${PYTHON_VENV_REQUIREMENTS}
-        WORKING_DIRECTORY ${PYTHON_VENV_WORKING_DIRECTORY}
-        OUTPUT ${PYTHON_VENV_OUTPUT}
-        ${PYTHON_VENV_EXTRA_ARGS}
-    )
+    if (PYTHON_VENV_IMMEDIATE)
+        file(SHA256 "${PYTHON_VENV_REQUIREMENTS}" _venv_req_hash)
+        set(_venv_stamp "${PYTHON_VENV_DESTINATION}/.requirements.sha256")
+        set(_venv_existing_hash "")
+        if (EXISTS "${_venv_stamp}")
+            file(READ "${_venv_stamp}" _venv_existing_hash)
+            string(STRIP "${_venv_existing_hash}" _venv_existing_hash)
+        endif()
+
+        if (NOT EXISTS "${PYTHON_VENV_INTERPRETER}" OR NOT "${_venv_existing_hash}" STREQUAL "${_venv_req_hash}")
+            if (NOT PYTHON_VENV_QUIET)
+                message(STATUS "Morpheus: Setting up Python virtual environment at ${PYTHON_VENV_DESTINATION}")
+            endif()
+            if (NOT EXISTS "${PYTHON_VENV_INTERPRETER}")
+                execute_process(
+                    COMMAND ${Python3_EXECUTABLE} -m venv "${PYTHON_VENV_DESTINATION}"
+                    WORKING_DIRECTORY "${PYTHON_VENV_WORKING_DIRECTORY}"
+                    COMMAND_ERROR_IS_FATAL ANY
+                )
+            endif()
+            execute_process(
+                COMMAND "${PYTHON_VENV_INTERPRETER}" -m pip install --upgrade pip
+                WORKING_DIRECTORY "${PYTHON_VENV_WORKING_DIRECTORY}"
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+            execute_process(
+                COMMAND "${PYTHON_VENV_INTERPRETER}" -m pip install -r "${PYTHON_VENV_REQUIREMENTS}"
+                WORKING_DIRECTORY "${PYTHON_VENV_WORKING_DIRECTORY}"
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+            file(WRITE "${_venv_stamp}" "${_venv_req_hash}\n")
+        endif()
+    else()
+        add_custom_command(
+            OUTPUT ${PYTHON_VENV_INTERPRETER}
+            COMMAND ${Python3_EXECUTABLE} -m venv ${PYTHON_VENV_DESTINATION}
+            COMMAND ${PYTHON_VENV_INTERPRETER} -m pip install --upgrade pip
+            COMMAND ${PYTHON_VENV_INTERPRETER} -m pip install -r ${PYTHON_VENV_REQUIREMENTS}
+            WORKING_DIRECTORY ${PYTHON_VENV_WORKING_DIRECTORY}
+            OUTPUT ${PYTHON_VENV_OUTPUT}
+            ${PYTHON_VENV_EXTRA_ARGS}
+        )
+    endif()
 
 endfunction()
