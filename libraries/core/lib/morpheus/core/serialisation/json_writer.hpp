@@ -2,6 +2,7 @@
 
 #include "morpheus/core/base/export.hpp"
 #include "morpheus/core/base/platform.hpp"
+#include "morpheus/core/serialisation/binary_encoding.hpp"
 #include "morpheus/core/serialisation/concepts/writer_archetype.hpp"
 
 #include <rapidjson/allocators.h>
@@ -35,7 +36,11 @@ public:
 
     /// Construct a JSON writer from an output stream.
     /// \param[in] stream The output stream to write to. This must outlive the writer as it is held by reference.
-    explicit JsonWriter(std::ostream& stream);
+    /// \param[in] binaryEncoding The textual encoding to use for raw byte sequences.
+    explicit JsonWriter(std::ostream& stream, BinaryEncoding binaryEncoding = BinaryEncoding::Base64);
+
+    /// Query the configured binary encoding for raw byte sequences.
+    [[nodiscard]] BinaryEncoding binaryEncoding() const noexcept { return mBinaryEncoding; }
 
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::beginComposite()
     void beginComposite();
@@ -119,6 +124,7 @@ private:
 
     rapidjson::OStreamWrapper mStream;
     RapidJsonWriter<rapidjson::OStreamWrapper> mJsonWriter;
+    BinaryEncoding mBinaryEncoding = BinaryEncoding::Base64;
 };
 
 } // namespace morpheus::serialisation

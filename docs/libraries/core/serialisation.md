@@ -4,6 +4,7 @@ The Morpheus serialisation framework provides a unified, extensible interface fo
 
 Currently, the framework supports:
 *   **JSON**: A human-readable text format, implemented via RapidJSON.
+*   **Text**: A lightweight native text format supporting `Compact`, `Indented`, and box-drawing `Tree` layouts.
 *   **Binary**: A high-performance, compact format for storage and transmission.
 
 In the future, support is planned for additional formats including XML, YAML, BSON, S-Expressions (SEXP), TOML, FlatBuffers, MessagePack, and Protobuf.
@@ -46,6 +47,21 @@ The binary format is designed for maximum performance and minimum storage overhe
 ### JSON
 
 The JSON format provides a human-readable representation of data. It is implemented using the RapidJSON library and supports all standard JSON data types.
+
+### Text
+
+The Text format (`TextWriter` / `TextReader`, aliased as `TextWriteSerialiser` / `TextReadSerialiser`) supports three layout modes via `TextFormat`:
+
+*   **`TextFormat::Compact`**: Whitespace-delimited stream with length-prefixed strings and size-prefixed sequences for minimal overhead.
+*   **`TextFormat::Indented`** (default): Streaming human-readable indented outline (`key: value` and `- item` lines).
+*   **`TextFormat::Tree`**: Hierarchical box-drawing tree using UTF-8 connectors (`├─`, `└─`, `│`).
+
+### Configurable Binary Encoding
+
+All textual readers and writers (including `JsonWriter`/`JsonReader`, `TextWriter`/`TextReader`, and future text formats) accept a `BinaryEncoding` parameter to control how raw byte blobs (`std::span<std::byte const>` / `std::vector<std::byte>`) are represented:
+
+*   **`BinaryEncoding::Base64`** (default): RFC 4648 Base64 encoding.
+*   **`BinaryEncoding::Hex`**: Uppercase hexadecimal encoding (two hex digits per byte, case-insensitive on read).
 
 ## Usage Guide
 
@@ -143,7 +159,7 @@ Morpheus provides out-of-the-box support for the majority of the C++ Standard Li
 *   **Vocabulary Types**: `std::optional`, `std::variant` (including `std::monostate`), `std::pair`, and `std::tuple`.
 *   **Smart Pointers**: `std::unique_ptr` and `std::shared_ptr`.
 *   **Time**: `std::chrono::duration` and `std::chrono::time_point`. In textual formats (JSON), these produce human-readable strings like `"100ms"`.
-*   **Bytes**: `std::byte` is supported as a primitive. Arrays of bytes (such as `std::vector<std::byte>` or `std::span<std::byte const>`) are automatically encoded as **Base64 strings** in JSON to ensure compact and efficient storage of binary blobs.
+*   **Bytes**: `std::byte` is supported as a primitive. Arrays of bytes (such as `std::vector<std::byte>` or `std::span<std::byte const>`) are automatically encoded as **Base64 or hexidimal strings** in JSON to ensure compact and efficient storage of binary blobs.
 
 ### Formatting Adapters: Hex
 

@@ -7,10 +7,6 @@
 #include <rapidjson/error/error.h>
 #include <rapidjson/rapidjson.h>
 
-#include <boost/archive/iterators/binary_from_base64.hpp>
-#include <boost/archive/iterators/transform_width.hpp>
-
-#include <algorithm>
 #include <exception>
 #include <istream>
 #include <utility>
@@ -179,12 +175,13 @@ bool JsonReader::isAtEndSequence()
     return event == Event::EndSequence;
 }
 
-JsonReader::JsonReader(std::istream& stream, bool validate)
+JsonReader::JsonReader(std::istream& stream, bool validate, BinaryEncoding const binaryEncoding)
     : mSourceStream(stream)
     , mStream(std::make_unique<rapidjson::IStreamWrapper>(mSourceStream.get()))
     , mJsonReader(std::make_unique<rapidjson::Reader>())
     , mExtractor(std::make_unique<JsonExtracter>())
     , mValidate(validate)
+    , mBinaryEncoding(binaryEncoding)
 {
     mJsonReader->IterativeParseInit();
 }
@@ -256,26 +253,15 @@ void JsonReader::endNullable() {}
 
 std::vector<std::byte> JsonReader::readBytes()
 {
-    auto encoded = read<std::string>();
-
-    // Base64 padding characters '=' must be removed before decoding with boost iterators
-    encoded.erase(std::remove(encoded.begin(), encoded.end(), '='), encoded.end());
-
-    using namespace boost::archive::iterators;
-    using base64_dec = transform_width<binary_from_base64<std::string::const_iterator>, 8, 6>;
-
-    std::vector<std::byte> decoded;
+    auto const encoded = read<std::string>();
     try
     {
-        decoded.reserve((encoded.size() * 3) / 4);
-        std::transform(base64_dec(encoded.begin()), base64_dec(encoded.end()), std::back_inserter(decoded), [](auto c) { return static_cast<std::byte>(c); });
+        return decodeBinary(encoded, mBinaryEncoding);
     }
     catch (std::exception const& e)
     {
-        fail("Failed to decode Base64 string: {}", e.what());
+        fail("Failed to decode binary string: {}", e.what());
     }
-
-    return decoded;
 }
 
 } // namespace morpheus::serialisation
