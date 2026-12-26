@@ -117,7 +117,13 @@ TEST_CASE("Text serialisation can roundtrip standard library types across all mo
             REQUIRE(*textRoundtrip(std::make_unique<int>(123), format, encoding) == 123);
             REQUIRE(textRoundtrip(std::vector<int>{}, format, encoding) == std::vector<int>{});
             REQUIRE(textRoundtrip(std::vector<int>{1, 2, 3, 4, 5}, format, encoding) == std::vector<int>{1, 2, 3, 4, 5});
-            REQUIRE(textRoundtrip(std::map<int, std::string>{{1, "a"}, {2, "b"}}, format, encoding) == std::map<int, std::string>{{1, "a"}, {2, "b"}});
+            REQUIRE(textRoundtrip(
+                        std::map<int, std::string>{
+                            {1, "a"},
+                            {2, "b"}
+            },
+                        format,
+                        encoding) == std::map<int, std::string>{{1, "a"}, {2, "b"}});
             REQUIRE(textRoundtrip(std::variant<int, bool, std::string>{true}, format, encoding) == std::variant<int, bool, std::string>{true});
             REQUIRE(textRoundtrip(std::vector<std::byte>{}, format, encoding) == std::vector<std::byte>{});
             REQUIRE(textRoundtrip(std::vector<std::byte>{std::byte{0x0A}, std::byte{0x14}, std::byte{0xFF}}, format, encoding) ==

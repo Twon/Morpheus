@@ -156,18 +156,17 @@ TEST_CASE("Text writer formats composites and sequences in Indented mode", "[mor
     SECTION("Range of composites")
     {
         auto const value = std::vector<testing::SimpleTuple>{
-            {1, true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
+            {1,  true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
             {2, false, {std::byte{10}, std::byte{20}, std::byte{30}}}
         };
-        std::string_view const expected =
-            "-\n"
-            "  first: 1\n"
-            "  second: true\n"
-            "  data: \"AQID\"\n"
-            "-\n"
-            "  first: 2\n"
-            "  second: false\n"
-            "  data: \"ChQe\"";
+        std::string_view const expected = "-\n"
+                                          "  first: 1\n"
+                                          "  second: true\n"
+                                          "  data: \"AQID\"\n"
+                                          "-\n"
+                                          "  first: 2\n"
+                                          "  second: false\n"
+                                          "  data: \"ChQe\"";
         REQUIRE(serialiseText(value, TextFormat::Indented) == expected);
     }
 }
@@ -201,31 +200,29 @@ TEST_CASE("Text writer formats composites and sequences in Tree mode", "[morpheu
         writer.endValue();
         writer.endComposite();
 
-        std::string_view const expected =
-            "├─ name: \"Morpheus Engine\"\n"
-            "├─ ids:\n"
-            "│  ├─ 1\n"
-            "│  ├─ 2\n"
-            "│  └─ 3\n"
-            "└─ retries: null";
+        std::string_view const expected = "├─ name: \"Morpheus Engine\"\n"
+                                          "├─ ids:\n"
+                                          "│  ├─ 1\n"
+                                          "│  ├─ 2\n"
+                                          "│  └─ 3\n"
+                                          "└─ retries: null";
         REQUIRE(oss.str() == expected);
     }
 
     SECTION("Range of composites")
     {
         auto const value = std::vector<testing::SimpleTuple>{
-            {1, true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
+            {1,  true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
             {2, false, {std::byte{10}, std::byte{20}, std::byte{30}}}
         };
-        std::string_view const expected =
-            "├─\n"
-            "│  ├─ first: 1\n"
-            "│  ├─ second: true\n"
-            "│  └─ data: \"AQID\"\n"
-            "└─\n"
-            "   ├─ first: 2\n"
-            "   ├─ second: false\n"
-            "   └─ data: \"ChQe\"";
+        std::string_view const expected = "├─\n"
+                                          "│  ├─ first: 1\n"
+                                          "│  ├─ second: true\n"
+                                          "│  └─ data: \"AQID\"\n"
+                                          "└─\n"
+                                          "   ├─ first: 2\n"
+                                          "   ├─ second: false\n"
+                                          "   └─ data: \"ChQe\"";
         REQUIRE(serialiseText(value, TextFormat::Tree) == expected);
     }
 }
@@ -233,7 +230,7 @@ TEST_CASE("Text writer formats composites and sequences in Tree mode", "[morpheu
 TEST_CASE("Text writer formats Compact mode", "[morpheus.serialisation.text_writer.compact]")
 {
     auto const value = std::vector<testing::SimpleTuple>{
-        {1, true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
+        {1,  true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
         {2, false, {std::byte{10}, std::byte{20}, std::byte{30}}}
     };
     REQUIRE(serialiseText(value, TextFormat::Compact) == "2 1 true 4 AQID 2 false 4 ChQe");

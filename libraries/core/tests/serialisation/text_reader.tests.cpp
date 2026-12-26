@@ -102,49 +102,46 @@ TEMPLATE_TEST_CASE("Text reader can read single native types across all formats"
 TEST_CASE("Text reader parses Indented, Tree, and Compact composite ranges", "[morpheus.serialisation.text_reader.composites]")
 {
     std::vector<testing::SimpleTuple> const expected{
-        {1, true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
+        {1,  true,    {std::byte{1}, std::byte{2}, std::byte{3}}},
         {2, false, {std::byte{10}, std::byte{20}, std::byte{30}}}
     };
 
     SECTION("Indented")
     {
-        std::string_view const input =
-            "-\n"
-            "  first: 1\n"
-            "  second: true\n"
-            "  data: \"AQID\"\n"
-            "-\n"
-            "  first: 2\n"
-            "  second: false\n"
-            "  data: \"ChQe\"";
+        std::string_view const input = "-\n"
+                                       "  first: 1\n"
+                                       "  second: true\n"
+                                       "  data: \"AQID\"\n"
+                                       "-\n"
+                                       "  first: 2\n"
+                                       "  second: false\n"
+                                       "  data: \"ChQe\"";
         REQUIRE(deserialiseText<std::vector<testing::SimpleTuple>>(input, TextFormat::Indented) == expected);
     }
 
     SECTION("Indented with CRLF line endings")
     {
-        std::string_view const input =
-            "-\r\n"
-            "  first: 1\r\n"
-            "  second: true\r\n"
-            "  data: \"AQID\"\r\n"
-            "-\r\n"
-            "  first: 2\r\n"
-            "  second: false\r\n"
-            "  data: \"ChQe\"\r\n";
+        std::string_view const input = "-\r\n"
+                                       "  first: 1\r\n"
+                                       "  second: true\r\n"
+                                       "  data: \"AQID\"\r\n"
+                                       "-\r\n"
+                                       "  first: 2\r\n"
+                                       "  second: false\r\n"
+                                       "  data: \"ChQe\"\r\n";
         REQUIRE(deserialiseText<std::vector<testing::SimpleTuple>>(input, TextFormat::Indented) == expected);
     }
 
     SECTION("Tree")
     {
-        std::string_view const input =
-            "├─\n"
-            "│  ├─ first: 1\n"
-            "│  ├─ second: true\n"
-            "│  └─ data: \"AQID\"\n"
-            "└─\n"
-            "   ├─ first: 2\n"
-            "   ├─ second: false\n"
-            "   └─ data: \"ChQe\"";
+        std::string_view const input = "├─\n"
+                                       "│  ├─ first: 1\n"
+                                       "│  ├─ second: true\n"
+                                       "│  └─ data: \"AQID\"\n"
+                                       "└─\n"
+                                       "   ├─ first: 2\n"
+                                       "   ├─ second: false\n"
+                                       "   └─ data: \"ChQe\"";
         REQUIRE(deserialiseText<std::vector<testing::SimpleTuple>>(input, TextFormat::Tree) == expected);
     }
 

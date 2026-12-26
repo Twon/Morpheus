@@ -83,7 +83,8 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
     decoded.reserve((stripped.size() * 3) / 4);
     try
     {
-        std::transform(Base64Dec(stripped.begin()), Base64Dec(stripped.end()), std::back_inserter(decoded), [](auto const c) { return static_cast<std::byte>(c); });
+        std::transform(
+            Base64Dec(stripped.begin()), Base64Dec(stripped.end()), std::back_inserter(decoded), [](auto const c) { return static_cast<std::byte>(c); });
     }
     catch (std::exception const& e)
     {
