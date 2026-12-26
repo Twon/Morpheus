@@ -23,6 +23,7 @@
 #include <boost/uuid/uuid.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cmath>
 #include <cstddef>
@@ -156,9 +157,9 @@ TEST_CASE("Text reader parses Indented, Tree, and Compact composite ranges", "[m
 
     SECTION("String escapes, hex escapes, and quoted keys")
     {
-        std::string const expectedStr{"\r\0\x09\xAF\xaf\x01\x1F\x7F", 8};
-        REQUIRE(deserialiseText<std::string>(R"("\r\0\x09\xAF\xaf\x01\x1F\x7F")", TextFormat::Indented) == expectedStr);
-        REQUIRE(deserialiseText<std::string>(R"("\r\0\x09\xAF\xaf\x01\x1F\x7F")", TextFormat::Tree) == expectedStr);
+        std::string const expectedStr{"\r\0\x09\x10\xAF\xaf\x01\x1F\x7F", 9};
+        REQUIRE(deserialiseText<std::string>(R"("\r\0\x09\x10\xAF\xaf\x01\x1F\x7F")", TextFormat::Indented) == expectedStr);
+        REQUIRE(deserialiseText<std::string>(R"("\r\0\x09\x10\xAF\xaf\x01\x1F\x7F")", TextFormat::Tree) == expectedStr);
 
         for (auto const format : {TextFormat::Indented, TextFormat::Tree})
         {
@@ -223,8 +224,11 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("unterminated)", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>("\"\\", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\q")", TextFormat::Indented), TextException);
-        REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\x")", TextFormat::Indented), TextException);
-        REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\x1")", TextFormat::Indented), TextException);
+        using Catch::Matchers::ContainsSubstring;
+        REQUIRE_THROWS_WITH(deserialiseText<std::string>(R"("\x")", TextFormat::Indented), ContainsSubstring("Truncated hex escape"));
+        REQUIRE_THROWS_WITH(deserialiseText<std::string>("\"\\x1", TextFormat::Indented), ContainsSubstring("Truncated hex escape"));
+        REQUIRE_THROWS_WITH(deserialiseText<std::string>(R"("\x1")", TextFormat::Indented), ContainsSubstring("Invalid hex escape"));
+        REQUIRE_THROWS_WITH(deserialiseText<std::string>("\"\\x01", TextFormat::Indented), ContainsSubstring("Unterminated quoted string"));
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\xG0")", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\x0G")", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<std::string>(R"("\xZZ")", TextFormat::Indented), TextException);
@@ -256,6 +260,14 @@ TEST_CASE("Text reader rejects malformed inputs with TextException", "[morpheus.
         REQUIRE_THROWS_AS((deserialiseText<std::vector<int>>("- 1\n  - 2", TextFormat::Indented)), TextException);
         REQUIRE_THROWS_AS((deserialiseText<std::vector<int>>("└─ 1\n   └─ 2", TextFormat::Tree)), TextException);
         REQUIRE_THROWS_AS((deserialiseText<conf::vt::indirect<std::vector<int>>>("value:\n  - nope", TextFormat::Indented)), TextException);
+        {
+            // Verify composite unwinding pops unfinished inner Sequence frame cleanly so outer composite remains intact
+            std::istringstream iss{"inner:\n  value:\n    - nope\nnext: 42"};
+            TextReadSerialiser serialiser{std::in_place, iss, TextFormat::Indented};
+            auto outerScope = makeScopedComposite(serialiser.reader());
+            REQUIRE_THROWS_AS(serialiser.deserialise<conf::vt::indirect<std::vector<int>>>("inner"), TextException);
+            REQUIRE(serialiser.deserialise<int>("next") == 42);
+        }
         REQUIRE_THROWS_AS((deserialiseText<std::pair<int, int>>("├─ 1\n├─ 2\n└─ 3", TextFormat::Tree)), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("wrong_key: 1\nsecond: true\ndata: \"AQID\"", TextFormat::Indented), TextException);
         REQUIRE_THROWS_AS(deserialiseText<testing::SimpleTuple>("   first: 1\nsecond: true\ndata: \"AQID\"", TextFormat::Indented), TextException);

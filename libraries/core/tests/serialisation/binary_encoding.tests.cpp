@@ -34,6 +34,7 @@ TEST_CASE("Binary encoding encodes and decodes Base64 and Hex", "[morpheus.seria
 
         REQUIRE(encodeBinary(one, BinaryEncoding::Base64) == "QQ==");
         REQUIRE(decodeBinary("QQ==", BinaryEncoding::Base64) == one);
+        REQUIRE(decodeBinary("QQ", BinaryEncoding::Base64) == one);
 
         REQUIRE(encodeBinary(two, BinaryEncoding::Base64) == "QUI=");
         REQUIRE(decodeBinary("QUI=", BinaryEncoding::Base64) == two);

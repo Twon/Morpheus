@@ -80,7 +80,6 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
     using Base64Dec = transform_width<binary_from_base64<std::string::const_iterator>, 8, 6>;
 
     std::vector<std::byte> decoded;
-    decoded.reserve((stripped.size() * 3) / 4);
     try
     {
         std::transform(
@@ -95,13 +94,12 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
 
 [[nodiscard]] std::string encodeHex(std::span<std::byte const> const data)
 {
-    std::string encoded;
-    encoded.reserve(data.size() * 2);
-    for (std::byte const b : data)
+    std::string encoded(data.size() * 2, '\0');
+    for (std::size_t i = 0; i < data.size(); ++i)
     {
-        auto const value = static_cast<std::uint8_t>(b);
-        encoded.push_back(hexDigits[(value >> 4U) & 0x0FU]);
-        encoded.push_back(hexDigits[value & 0x0FU]);
+        auto const value = static_cast<std::uint8_t>(data[i]);
+        encoded[i * 2] = hexDigits[(value >> 4U) & 0x0FU];
+        encoded[(i * 2) + 1] = hexDigits[value & 0x0FU];
     }
     return encoded;
 }
@@ -111,15 +109,14 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
     if ((encoded.size() % 2) != 0)
         throw std::invalid_argument("Invalid hex string: odd number of characters");
 
-    std::vector<std::byte> decoded;
-    decoded.reserve(encoded.size() / 2);
+    std::vector<std::byte> decoded(encoded.size() / 2);
     for (std::size_t i = 0; i < encoded.size(); i += 2)
     {
         int const high = hexNibble(encoded[i]);
         int const low = hexNibble(encoded[i + 1]);
         if (high < 0 || low < 0)
             throw std::invalid_argument("Invalid hex string: non-hexadecimal character encountered");
-        decoded.push_back(static_cast<std::byte>((static_cast<unsigned>(high) << 4U) | static_cast<unsigned>(low)));
+        decoded[i / 2] = static_cast<std::byte>((static_cast<unsigned>(high) << 4U) | static_cast<unsigned>(low));
     }
     return decoded;
 }

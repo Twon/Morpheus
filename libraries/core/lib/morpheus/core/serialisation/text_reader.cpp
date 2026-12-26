@@ -42,12 +42,12 @@ constexpr std::string_view kTreeSpace = "   ";
 /// Parse a double-quoted string starting at index 0, advancing pos past the closing quote.
 [[nodiscard]] std::string parseQuotedString(std::string_view const input, std::size_t& pos)
 {
-    if (pos >= input.size() || input[pos] != '"')
+    if (pos == input.size() || input[pos] != '"')
         throwTextException("Expected opening '\"' for quoted string in '{}'.", input);
 
     ++pos;
     std::string out;
-    while (pos < input.size())
+    while (pos != input.size())
     {
         char const ch = input[pos++];
         if (ch == '"')
@@ -55,7 +55,7 @@ constexpr std::string_view kTreeSpace = "   ";
 
         if (ch == '\\')
         {
-            if (pos >= input.size())
+            if (pos == input.size())
                 throwTextException("Unterminated escape sequence in quoted string.");
             char const esc = input[pos++];
             switch (esc)
@@ -134,7 +134,7 @@ TextReader::ParsedLine TextReader::parseLine(std::string_view rawLine) const
     if (mFormat == TextFormat::Indented)
     {
         std::size_t spaces = 0;
-        while (spaces < rawLine.size() && rawLine[spaces] == ' ')
+        while (spaces != rawLine.size() && rawLine[spaces] == ' ')
             ++spaces;
         if ((spaces % 2) != 0)
             throwTextException("Invalid indentation ({} spaces); expected a multiple of 2.", spaces);
@@ -516,7 +516,7 @@ void TextReader::beginValue(std::string_view const key)
     if (!line->content.empty() && line->content.front() == '"')
     {
         parsedKey = parseQuotedString(line->content, colonPos);
-        if (colonPos >= line->content.size() || line->content[colonPos] != ':')
+        if (colonPos == line->content.size() || line->content[colonPos] != ':')
             throwTextException("Expected ':' after quoted key in '{}'.", line->content);
     }
     else

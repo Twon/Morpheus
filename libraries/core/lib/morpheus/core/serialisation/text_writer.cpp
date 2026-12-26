@@ -89,7 +89,7 @@ template <std::floating_point Float>
     if (std::isnan(value))
         return "NaN";
     if (std::isinf(value))
-        return value > 0 ? "Infinity" : "-Infinity";
+        return std::signbit(value) ? "-Infinity" : "Infinity";
     if (value == Float{0})
         return "0";
     return conf::fmt::format("{}", value);
@@ -443,7 +443,6 @@ void TextWriter::beginNullable(bool const null)
             else
             {
                 std::string token;
-                token.reserve(mConsecutiveNonNullables * 6 + 4);
                 for (std::size_t i = 0; i < mConsecutiveNonNullables; ++i)
                     token.append("some(");
                 token.append("null");
@@ -461,8 +460,7 @@ void TextWriter::beginNullable(bool const null)
 
 void TextWriter::endNullable()
 {
-    if (mConsecutiveNonNullables > 0)
-        --mConsecutiveNonNullables;
+    mConsecutiveNonNullables = 0;
 }
 
 void TextWriter::write(bool const value)

@@ -133,6 +133,16 @@ TEST_CASE("Text writer formats strings and byte buffers across modes and binary 
             wSomeNull.endNullable();
             REQUIRE(ossSomeNull.str() == "some(null)");
 
+            std::ostringstream ossSomeSomeNull;
+            TextWriter wSomeSomeNull{ossSomeSomeNull, format};
+            wSomeSomeNull.beginNullable(false);
+            wSomeSomeNull.beginNullable(false);
+            wSomeSomeNull.beginNullable(true);
+            wSomeSomeNull.endNullable();
+            wSomeSomeNull.endNullable();
+            wSomeSomeNull.endNullable();
+            REQUIRE(ossSomeSomeNull.str() == "some(some(null))");
+
             std::ostringstream ossSomeVal;
             TextWriter wSomeVal{ossSomeVal, format};
             wSomeVal.beginNullable(false);
