@@ -17,6 +17,7 @@
 #include <ostream>
 #include <span>
 #include <sstream>
+#include <stdexcept>
 #include <streambuf>
 #include <string>
 #include <string_view>
@@ -346,6 +347,65 @@ TEST_CASE("Sexp writer error handling and exception unwinding", "[morpheus.seria
                     writer.write("this will fail");
                 }(),
                 SexpException);
+        }
+
+        // Unwinding inner composite with an unfinished inner sequence pops both Sequence and inner Composite, leaving outer Value intact
+        {
+            struct WriterCompositeGuard
+            {
+                SexpWriter& w;
+                ~WriterCompositeGuard() { w.endComposite(); }
+            };
+
+            std::ostringstream oss;
+            SexpWriter writer{oss};
+            writer.beginComposite();
+            writer.beginValue("inner");
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    writer.beginComposite();
+                    WriterCompositeGuard innerCompGuard{writer};
+                    writer.beginSequence();
+                    throw std::runtime_error("inner failure");
+                }(),
+                std::runtime_error);
+            writer.endValue();
+            writer.beginValue("next");
+            writer.write(std::int32_t{42});
+            writer.endValue();
+            writer.endComposite();
+        }
+
+        // Unwinding endValue() pops only a Value frame and leaves a Composite frame intact
+        {
+            struct WriterValueGuard
+            {
+                SexpWriter& w;
+                ~WriterValueGuard() { w.endValue(); }
+            };
+
+            std::ostringstream oss;
+            SexpWriter writer{oss};
+            writer.beginComposite();
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    writer.beginValue("k");
+                    WriterValueGuard valGuard{writer};
+                    throw std::runtime_error("value failure");
+                }(),
+                std::runtime_error);
+            // Value was popped, Composite remains intact
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    // Guard runs endValue() when top frame is Composite (not Value): must not pop Composite
+                    WriterValueGuard orphanValGuard{writer};
+                    throw std::runtime_error("composite failure");
+                }(),
+                std::runtime_error);
+            writer.endComposite();
         }
     }
 }
