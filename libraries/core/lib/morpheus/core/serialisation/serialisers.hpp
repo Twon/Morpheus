@@ -12,6 +12,8 @@
 #include "morpheus/core/serialisation/text_reader.hpp"
 #include "morpheus/core/serialisation/text_writer.hpp"
 #include "morpheus/core/serialisation/write_serialiser.hpp"
+#include "morpheus/core/serialisation/xml_reader.hpp"
+#include "morpheus/core/serialisation/xml_writer.hpp"
 
 namespace morpheus::serialisation
 {
@@ -27,5 +29,8 @@ using TextReadSerialiser = ReadSerialiser<TextReader>;
 
 using SexpWriteSerialiser = WriteSerialiser<SexpWriter>;
 using SexpReadSerialiser = ReadSerialiser<SexpReader>;
+
+using XmlWriteSerialiser = WriteSerialiser<XmlWriter>;
+using XmlReadSerialiser = ReadSerialiser<XmlReader>;
 
 } // namespace morpheus::serialisation
