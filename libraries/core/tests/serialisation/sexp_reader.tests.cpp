@@ -129,8 +129,8 @@ TEST_CASE("Sexp reader parses composites, sequences, whitespace, escapes, and nu
 
     SECTION("String escapes, hex boundaries, and quoted keys")
     {
-        std::string const expectedStr{"\"\\\n\r\t\0\x09\xAF\xaf\x01\x1F\x7F", 12};
-        REQUIRE(deserialiseSexp<std::string>(R"("\"\\\n\r\t\0\x09\xAF\xaf\x01\x1F\x7F")") == expectedStr);
+        std::string const expectedStr{"\"\\\n\r\t\0\x09\x10\xAF\xaf\x01\x1F\x7F", 13};
+        REQUIRE(deserialiseSexp<std::string>(R"("\"\\\n\r\t\0\x09\x10\xAF\xaf\x01\x1F\x7F")") == expectedStr);
 
         std::istringstream iss{R"((("my key" 42) (emptyObj ()) (emptySeq ())))"};
         SexpReader reader{iss};
