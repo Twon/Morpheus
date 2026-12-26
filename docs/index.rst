@@ -30,6 +30,7 @@ Morpheus is a modern C++23 based game engine.
     :caption: Testing:
     :name: testingtoc
 
+    testing/clang_tidy
     testing/mutation_testing
 
 .. toctree::
