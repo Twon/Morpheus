@@ -12,11 +12,13 @@
 #include <cstdint>
 #include <functional>
 #include <istream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <vector>
 
 namespace morpheus::serialisation
@@ -101,13 +103,27 @@ public:
     Integer read()
     {
         auto const token = readAtomToken();
-        Integer value{};
         auto const* const begin = token.data();
         auto const* const end = token.data() + token.size();
-        auto const result = std::from_chars(begin, end, value);
-        if (result.ec != std::errc{} || result.ptr != end)
-            throwSexpException("Unable to convert '{}' to integral representation.", token);
-        return value;
+        if constexpr (std::same_as<Integer, char8_t> || std::same_as<Integer, char16_t> || std::same_as<Integer, char32_t> ||
+                      std::same_as<Integer, wchar_t>)
+        {
+            using Wide = std::conditional_t<std::is_signed_v<Integer>, std::int64_t, std::uint64_t>;
+            Wide parsed{};
+            auto const result = std::from_chars(begin, end, parsed);
+            if (result.ec != std::errc{} || result.ptr != end || parsed < static_cast<Wide>(std::numeric_limits<Integer>::min()) ||
+                parsed > static_cast<Wide>(std::numeric_limits<Integer>::max()))
+                throwSexpException("Unable to convert '{}' to integral representation.", token);
+            return static_cast<Integer>(parsed);
+        }
+        else
+        {
+            Integer value{};
+            auto const result = std::from_chars(begin, end, value);
+            if (result.ec != std::errc{} || result.ptr != end)
+                throwSexpException("Unable to convert '{}' to integral representation.", token);
+            return value;
+        }
     }
 
     /// Read a floating point type from the serialisation.
@@ -116,8 +132,10 @@ public:
     {
         if constexpr (std::same_as<Float, float>)
             return readFloat();
+        else if constexpr (std::same_as<Float, double>)
+            return readDouble();
         else
-            return static_cast<Float>(readDouble());
+            return readLongDouble();
     }
 
     /// Read a string from the serialisation.
@@ -179,7 +197,7 @@ private:
     void skipWhitespace();
     [[nodiscard]] std::string parseAtom();
     [[nodiscard]] std::string parseQuotedString();
-    [[nodiscard]] Node parseNode();
+    [[nodiscard]] Node parseNode(std::size_t depth = 0);
 
     [[nodiscard]] Node const& acquireCurrentNode();
     [[nodiscard]] Node const& consumeCurrentNode();
@@ -187,6 +205,7 @@ private:
     [[nodiscard]] std::string readAtomToken();
     [[nodiscard]] float readFloat();
     [[nodiscard]] double readDouble();
+    [[nodiscard]] long double readLongDouble();
     [[nodiscard]] std::string readString();
     [[nodiscard]] std::vector<std::byte> readBytes();
     [[nodiscard]] bool isAtEndSequence() const noexcept;

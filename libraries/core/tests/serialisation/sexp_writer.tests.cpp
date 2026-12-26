@@ -113,6 +113,30 @@ TEST_CASE("Sexp writer writes bytes, strings, escapes, and binary spans", "[morp
         {
             std::ostringstream oss;
             SexpWriter writer{oss};
+            writer.write("A\0B");
+            REQUIRE(oss.str() == R"("A\0B")");
+        }
+        {
+            std::ostringstream oss;
+            SexpWriter writer{oss};
+            writer.write(42LL);
+            REQUIRE(oss.str() == "42");
+        }
+        {
+            std::ostringstream oss;
+            SexpWriter writer{oss};
+            writer.write(42ULL);
+            REQUIRE(oss.str() == "42");
+        }
+        {
+            std::ostringstream oss;
+            SexpWriter writer{oss};
+            writer.write(char16_t{65});
+            REQUIRE(oss.str() == "65");
+        }
+        {
+            std::ostringstream oss;
+            SexpWriter writer{oss};
             char const* const cstr = "cstr";
             writer.write(cstr);
             REQUIRE(oss.str() == R"("cstr")");

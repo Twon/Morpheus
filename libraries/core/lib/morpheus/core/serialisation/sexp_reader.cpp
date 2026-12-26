@@ -32,6 +32,8 @@ struct SexpReader::Node
 namespace
 {
 
+constexpr std::size_t kMaxNestingDepth = 256;
+
 [[nodiscard]] constexpr bool isAsciiWhitespace(char const ch) noexcept
 {
     return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r';
@@ -77,8 +79,10 @@ template <std::floating_point Float>
     Float value{};
     if constexpr (std::same_as<Float, float>)
         value = std::strtof(token.c_str(), &endPtr);
-    else
+    else if constexpr (std::same_as<Float, double>)
         value = std::strtod(token.c_str(), &endPtr);
+    else
+        value = std::strtold(token.c_str(), &endPtr);
     if (errno == ERANGE || endPtr != token.c_str() + token.size())
         throwSexpException("Unable to convert '{}' to floating point representation.", token);
     return value;
@@ -202,7 +206,7 @@ std::string SexpReader::parseQuotedString()
     }
 }
 
-SexpReader::Node SexpReader::parseNode()
+SexpReader::Node SexpReader::parseNode(std::size_t const depth)
 {
     using Traits = std::istream::traits_type;
     skipWhitespace();
@@ -219,6 +223,8 @@ SexpReader::Node SexpReader::parseNode()
 
     if (c == '(')
     {
+        if (depth == kMaxNestingDepth)
+            throwSexpException("Maximum sexp nesting depth ({}) exceeded.", kMaxNestingDepth);
         (void)getChar();
         Node list{Node::Kind::List, {}, {}};
         while (true)
@@ -232,7 +238,7 @@ SexpReader::Node SexpReader::parseNode()
                 (void)getChar();
                 return list;
             }
-            list.elements.push_back(parseNode());
+            list.elements.push_back(parseNode(depth + 1));
         }
     }
 
@@ -285,6 +291,11 @@ float SexpReader::readFloat()
 double SexpReader::readDouble()
 {
     return parseFloatingPointToken<double>(readAtomToken());
+}
+
+long double SexpReader::readLongDouble()
+{
+    return parseFloatingPointToken<long double>(readAtomToken());
 }
 
 std::string SexpReader::readString()
@@ -381,6 +392,14 @@ std::optional<std::size_t> SexpReader::beginSequence()
 
 void SexpReader::endSequence()
 {
+    if (std::uncaught_exceptions() > 0)
+    {
+        if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Sequence)
+            mFrames.pop_back();
+        mCurrent = nullptr;
+        return;
+    }
+
     if (mFrames.empty() || mFrames.back().kind != Frame::Kind::Sequence)
         throwSexpException("endSequence() called without a matching beginSequence().");
 

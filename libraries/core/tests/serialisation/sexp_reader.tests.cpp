@@ -200,6 +200,35 @@ TEST_CASE("Sexp reader parses composites, sequences, whitespace, escapes, and nu
         deserialise(serialiser, Hex{value});
         REQUIRE(value == std::byte{0xB4});
     }
+
+    SECTION("Character integer types and long double")
+    {
+        {
+            std::istringstream iss{"65"};
+            SexpReader reader{iss};
+            REQUIRE(reader.read<char16_t>() == char16_t{65});
+        }
+        {
+            std::istringstream iss{"66"};
+            SexpReader reader{iss};
+            REQUIRE(reader.read<char32_t>() == char32_t{66});
+        }
+        {
+            std::istringstream iss{"67"};
+            SexpReader reader{iss};
+            REQUIRE(reader.read<wchar_t>() == wchar_t{67});
+        }
+        {
+            std::istringstream iss{"999999"};
+            SexpReader reader{iss};
+            REQUIRE_THROWS_AS(reader.read<char16_t>(), SexpException);
+        }
+        {
+            std::istringstream iss{"3.25"};
+            SexpReader reader{iss};
+            REQUIRE(reader.read<long double>() == 3.25L);
+        }
+    }
 }
 
 TEST_CASE("Sexp reader rejects malformed inputs with SexpException", "[morpheus.serialisation.sexp_reader.error_handling]")
@@ -302,6 +331,23 @@ TEST_CASE("Sexp reader rejects malformed inputs with SexpException", "[morpheus.
         // Composite & nullable unwinding when inner deserialisation throws
         REQUIRE_THROWS_AS((deserialiseSexp<conf::vt::indirect<std::vector<int>>>("((value (nope)))")), SexpException);
         REQUIRE_THROWS_AS((deserialiseSexp<std::optional<std::optional<int>>>("(some nope)")), SexpException);
+
+        // Sequence unwinding with remaining unread elements must not terminate
+        REQUIRE_THROWS_AS(deserialiseSexp<std::vector<int>>("(nope 2)"), SexpException);
+
+        // Nesting depth boundary: 256 nested lists succeed, 257 throws SexpException
+        {
+            std::string okNested(256, '(');
+            okNested.append(256, ')');
+            std::istringstream okIss{okNested};
+            SexpReader okReader{okIss};
+            (void)okReader.beginSequence();
+        }
+        {
+            std::string tooDeep(257, '(');
+            tooDeep.append(257, ')');
+            REQUIRE_THROWS_AS(deserialiseSexp<std::vector<int>>(tooDeep), SexpException);
+        }
     }
 
     SECTION("Stream read error (badbit) throws SexpException")

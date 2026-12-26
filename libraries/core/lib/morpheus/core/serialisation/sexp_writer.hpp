@@ -4,12 +4,14 @@
 #include "morpheus/core/serialisation/binary_encoding.hpp"
 #include "morpheus/core/serialisation/concepts/writer_archetype.hpp"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <ostream>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace morpheus::serialisation
@@ -78,6 +80,23 @@ public:
     void write(std::uint64_t value);
     /// Write a 64-bit signed integer to the serialisation.
     void write(std::int64_t value);
+
+    // clang-format off
+    /// Write any other integral type (e.g., platform integer aliases or character integer types) to the serialisation.
+    template <std::integral Integer>
+    requires(not std::same_as<Integer, bool> && not std::same_as<Integer, std::uint8_t> && not std::same_as<Integer, std::int8_t> &&
+             not std::same_as<Integer, std::uint16_t> && not std::same_as<Integer, std::int16_t> &&
+             not std::same_as<Integer, std::uint32_t> && not std::same_as<Integer, std::int32_t> &&
+             not std::same_as<Integer, std::uint64_t> && not std::same_as<Integer, std::int64_t>)
+    void write(Integer const value)
+    {
+        if constexpr (std::is_signed_v<Integer>)
+            write(static_cast<std::int64_t>(value));
+        else
+            write(static_cast<std::uint64_t>(value));
+    }
+    // clang-format on
+
     /// Write a single precision floating point value to the serialisation.
     void write(float value);
     /// Write a double precision floating point value to the serialisation.
@@ -88,8 +107,15 @@ public:
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::write(std::span<std::byte const> const)
     void write(std::span<std::byte const> value);
 
+    // clang-format off
     /// Write a null-terminated C-string to the serialisation.
-    void write(char const* const str) { write(str != nullptr ? std::string_view(str) : std::string_view{}); }
+    template <typename T>
+    requires(std::same_as<std::remove_cvref_t<T>, char const*> || std::same_as<std::remove_cvref_t<T>, char*>)
+    void write(T const str)
+    {
+        write(str != nullptr ? std::string_view(str) : std::string_view{});
+    }
+    // clang-format on
 
     /// Write a string literal to the serialisation.
     template <std::size_t N>
