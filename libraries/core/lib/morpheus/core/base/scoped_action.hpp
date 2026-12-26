@@ -1,6 +1,7 @@
 #pragma once
 
 #include <concepts>
+#include <type_traits>
 #include <utility>
 
 namespace morpheus
@@ -90,7 +91,7 @@ public:
     constexpr ScopedAction operator=(ScopedAction const&) = delete;
     constexpr ScopedAction operator=(ScopedAction&&) = delete;
 
-    constexpr ~ScopedAction() { mAction(); }
+    constexpr ~ScopedAction() noexcept(std::is_nothrow_invocable_v<ExitAction>) { mAction(); }
 
 private:
     ExitAction mAction;
