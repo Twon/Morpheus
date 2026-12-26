@@ -112,9 +112,6 @@ YamlWriter::YamlWriter(std::ostream& stream, BinaryEncoding const binaryEncoding
 
 void YamlWriter::writeRaw(std::string_view const text)
 {
-    if (text.empty())
-        return;
-
     auto const written = static_cast<std::size_t>(mStream.rdbuf()->sputn(text.data(), static_cast<std::streamsize>(text.size())));
     if (written != text.size())
         throwYamlException("Error writing data to YAML stream. Attempted to write {} bytes, but only {} bytes were written.", text.size(), written);

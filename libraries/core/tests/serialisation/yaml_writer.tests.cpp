@@ -44,13 +44,7 @@ public:
     {}
 
 protected:
-    int_type overflow(int_type const ch) override
-    {
-        if (ch == traits_type::eof() || mRemaining == 0)
-            return traits_type::eof();
-        --mRemaining;
-        return ch;
-    }
+    int_type overflow(int_type const /*ch*/) override { return traits_type::eof(); }
 
     std::streamsize xsputn(char const* /*s*/, std::streamsize const count) override
     {
@@ -104,8 +98,8 @@ TEST_CASE("YAML writer formats strings, bytes, keys, and nullables", "[morpheus.
         REQUIRE(serialiseYaml(std::string("Hello World")) == R"("Hello World")");
         REQUIRE(serialiseYaml(std::string("")) == R"("")");
         REQUIRE(serialiseYaml(std::string("a\nb\rc\td\"e\\f")) == R"("a\nb\rc\td\"e\\f")");
-        std::string const withControl{"\0\x01\x1F\x7F", 4};
-        REQUIRE(serialiseYaml(withControl) == R"("\0\x01\x1F\x7F")");
+        std::string const withControl{"\0\x01\x1F \x7E\x7F\x80", 7};
+        REQUIRE(serialiseYaml(withControl) == "\"\\0\\x01\\x1F ~\\x7F\x80\"");
 
         char const* const cstr = "from_cstr";
         char const* const nullCstr = nullptr;
@@ -130,37 +124,55 @@ TEST_CASE("YAML writer formats strings, bytes, keys, and nullables", "[morpheus.
         REQUIRE(YamlWriter::isTextual());
     }
 
-    SECTION("Key quoting rules")
+    SECTION("Key quoting rules and character boundaries")
     {
-        std::ostringstream oss;
-        YamlWriter writer{oss};
-        writer.beginComposite();
-        writer.beginValue("plain_key-1.0");
-        writer.write(std::int32_t{1});
-        writer.endValue();
-        writer.beginValue("");
-        writer.write(std::int32_t{2});
-        writer.endValue();
-        writer.beginValue("null");
-        writer.write(std::int32_t{3});
-        writer.endValue();
-        writer.beginValue("true");
-        writer.write(std::int32_t{4});
-        writer.endValue();
-        writer.beginValue("123start");
-        writer.write(std::int32_t{5});
-        writer.endValue();
-        writer.beginValue("has space:colon");
-        writer.write(std::int32_t{6});
-        writer.endValue();
-        writer.endComposite();
+        auto writeSingleKey = [](std::string_view const key)
+        {
+            std::ostringstream oss;
+            YamlWriter writer{oss};
+            writer.beginComposite();
+            writer.beginValue(key);
+            writer.write(std::int32_t{1});
+            writer.endValue();
+            writer.endComposite();
+            return oss.str();
+        };
 
-        REQUIRE(oss.str() == "plain_key-1.0: 1\n"
-                             "\"\": 2\n"
-                             "\"null\": 3\n"
-                             "\"true\": 4\n"
-                             "\"123start\": 5\n"
-                             "\"has space:colon\": 6");
+        // Valid unquoted first & subsequent char boundaries
+        REQUIRE(writeSingleKey("A") == "A: 1");
+        REQUIRE(writeSingleKey("Z") == "Z: 1");
+        REQUIRE(writeSingleKey("a") == "a: 1");
+        REQUIRE(writeSingleKey("z") == "z: 1");
+        REQUIRE(writeSingleKey("_") == "_: 1");
+        REQUIRE(writeSingleKey("aA") == "aA: 1");
+        REQUIRE(writeSingleKey("aZ") == "aZ: 1");
+        REQUIRE(writeSingleKey("aa") == "aa: 1");
+        REQUIRE(writeSingleKey("az") == "az: 1");
+        REQUIRE(writeSingleKey("a0") == "a0: 1");
+        REQUIRE(writeSingleKey("a9") == "a9: 1");
+        REQUIRE(writeSingleKey("a_") == "a_: 1");
+        REQUIRE(writeSingleKey("a-") == "a-: 1");
+        REQUIRE(writeSingleKey("a.") == "a.: 1");
+        REQUIRE(writeSingleKey("plain_key-1.0") == "plain_key-1.0: 1");
+
+        // Invalid first & subsequent char boundaries -> must be quoted
+        REQUIRE(writeSingleKey("") == "\"\": 1");
+        REQUIRE(writeSingleKey("@") == "\"@\": 1");
+        REQUIRE(writeSingleKey("[") == "\"[\": 1");
+        REQUIRE(writeSingleKey("`") == "\"`\": 1");
+        REQUIRE(writeSingleKey("{") == "\"{\": 1");
+        REQUIRE(writeSingleKey("123start") == "\"123start\": 1");
+        REQUIRE(writeSingleKey("a/") == "\"a/\": 1");
+        REQUIRE(writeSingleKey("a:") == "\"a:\": 1");
+        REQUIRE(writeSingleKey("a@") == "\"a@\": 1");
+        REQUIRE(writeSingleKey("a[") == "\"a[\": 1");
+        REQUIRE(writeSingleKey("a`") == "\"a`\": 1");
+        REQUIRE(writeSingleKey("a{") == "\"a{\": 1");
+        REQUIRE(writeSingleKey("has space:colon") == "\"has space:colon\": 1");
+
+        // YAML 1.2 Core Schema keywords -> must be quoted
+        for (auto const* const kw : {"null", "Null", "NULL", "~", "true", "True", "TRUE", "false", "False", "FALSE"})
+            REQUIRE(writeSingleKey(kw) == conf::fmt::format("\"{}\": 1", kw));
     }
 
     SECTION("Nested nullables")
@@ -221,6 +233,29 @@ TEST_CASE("YAML writer formats composites and sequences", "[morpheus.serialisati
         REQUIRE(rootSeq.str() == "[]");
     }
 
+    SECTION("Deeply nested composite indentation (depth >= 2)")
+    {
+        std::ostringstream oss;
+        YamlWriter writer{oss};
+        writer.beginComposite();
+        writer.beginValue("a");
+        writer.beginComposite();
+        writer.beginValue("b");
+        writer.beginComposite();
+        writer.beginValue("c");
+        writer.write(std::int32_t{42});
+        writer.endValue();
+        writer.endComposite();
+        writer.endValue();
+        writer.endComposite();
+        writer.endValue();
+        writer.endComposite();
+
+        REQUIRE(oss.str() == "a:\n"
+                             "  b:\n"
+                             "    c: 42");
+    }
+
     SECTION("Composite sequence layout")
     {
         std::vector<testing::SimpleTuple> const items{
@@ -258,7 +293,7 @@ TEST_CASE("YAML writer reports stream and state errors", "[morpheus.serialisatio
         writer.endComposite();
     }
 
-    SECTION("Safe exception unwinding in endComposite")
+    SECTION("Safe exception unwinding in endComposite preserves outer composite")
     {
         std::ostringstream oss;
         YamlWriter writer{oss};
@@ -268,6 +303,8 @@ TEST_CASE("YAML writer reports stream and state errors", "[morpheus.serialisatio
             ~UnwindGuard() { w.endComposite(); }
         };
 
+        writer.beginComposite();
+        writer.beginValue("inner");
         REQUIRE_THROWS_AS(
             [&]()
             {
@@ -278,6 +315,14 @@ TEST_CASE("YAML writer reports stream and state errors", "[morpheus.serialisatio
                 throw std::runtime_error("boom");
             }(),
             std::runtime_error);
+        writer.endValue();
+        // Outer composite must remain intact and usable after inner composite + sequence unwound.
+        writer.beginValue("after");
+        writer.write(std::int32_t{7});
+        writer.endValue();
+        writer.endComposite();
+
+        REQUIRE(oss.str().find("after: 7") != std::string::npos);
     }
 
     SECTION("Failing stream writes")

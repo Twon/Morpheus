@@ -176,9 +176,6 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
 
 [[nodiscard]] std::string parseDoubleQuoted(std::string_view const input, std::size_t& pos)
 {
-    if (pos == input.size() || input[pos] != '"')
-        throwYamlException("Expected opening '\"' for double-quoted YAML string.");
-
     ++pos;
     std::string out;
     while (pos != input.size())
@@ -264,9 +261,6 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
 
 [[nodiscard]] std::string parseSingleQuoted(std::string_view const input, std::size_t& pos)
 {
-    if (pos == input.size() || input[pos] != '\'')
-        throwYamlException("Expected opening '\\'' for single-quoted YAML string.");
-
     ++pos;
     std::string out;
     while (pos != input.size())
@@ -344,9 +338,6 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
 /// Find the mapping key-value ':' separator in a block line, or npos if not a mapping entry.
 [[nodiscard]] std::size_t findMappingColon(std::string_view const text)
 {
-    if (text.empty())
-        return std::string_view::npos;
-
     if (text.front() == '"')
     {
         std::size_t pos = 0;
@@ -386,19 +377,13 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
     if (trimmed.front() == '"')
     {
         std::size_t pos = 0;
-        auto key = parseDoubleQuoted(trimmed, pos);
-        if (pos != trimmed.size())
-            throwYamlException("Unexpected trailing characters after double-quoted YAML key '{}'.", trimmed);
-        return key;
+        return parseDoubleQuoted(trimmed, pos);
     }
 
     if (trimmed.front() == '\'')
     {
         std::size_t pos = 0;
-        auto key = parseSingleQuoted(trimmed, pos);
-        if (pos != trimmed.size())
-            throwYamlException("Unexpected trailing characters after single-quoted YAML key '{}'.", trimmed);
-        return key;
+        return parseSingleQuoted(trimmed, pos);
     }
 
     return std::string(trimmed);
@@ -799,8 +784,6 @@ template <std::floating_point Float>
         throwYamlException("Unable to convert '{}' to floating point representation.", token);
     return value;
 #else
-    if (view.empty() || isAsciiWhitespace(view.front()))
-        throwYamlException("Unable to convert '{}' to floating point representation.", token);
     std::string const copy(view);
     errno = 0;
     char* endPtr = nullptr;
