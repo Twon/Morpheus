@@ -5,7 +5,7 @@
 
 namespace morpheus::gfx::nvidia::nvapi
 {
-using NvAPI_QueryInterface_Signature = void*(__cdecl)(NvU32 offset);
+using NvAPI_QueryInterface_Signature = void* __cdecl(NvU32 offset);
 using NvAPI_QueryInterface_t = void*(__cdecl*)(NvU32 offset);
 using NvAPI_Initialize_t = NvAPI_Status(__cdecl*)();
 using NvAPI_Unload_t = NvAPI_Status(__cdecl*)();

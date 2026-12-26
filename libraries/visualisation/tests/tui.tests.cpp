@@ -1,3 +1,4 @@
+#include <morpheus/gfx/platform/adapter.hpp>
 #include <morpheus/vis/render_system_factory.hpp>
 #include <morpheus/vis/tui.hpp>
 #include <morpheus/vis/visualisation.hpp>
