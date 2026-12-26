@@ -6,7 +6,6 @@
 [![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub Issues](https://img.shields.io/github/issues/twon/morpheus.svg)](https://github.com/Twon/Morpheus/issues)
 
-
 [![CI](https://github.com/Twon/Morpheus/actions/workflows/ci.yml/badge.svg)](https://github.com/Twon/Morpheus/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/Docs-Doxygen-blue)](https://github.com/Twon/Morpheus/actions/workflows/documentation.yml)
 [![codecov](https://codecov.io/gh/Twon/Morpheus/branch/main/graph/badge.svg?token=1JmtZA8soP)](https://codecov.io/gh/Twon/Morpheus)
