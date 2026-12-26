@@ -1,0 +1,355 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Continuous Integration and Caching &mdash; Morpheus 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Index" href="../genindex.html" />
+    <link rel="prev" title="Mutation Testing" href="../testing/mutation_testing.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            Morpheus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Library:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../libraries/core/serialisation.html">Serialisation</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Testing:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../testing/mutation_testing.html">Mutation Testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development:</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Continuous Integration and Caching</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#pipeline-structure">Pipeline Structure</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#workflow-overview">Workflow Overview</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#shared-composite-actions">Shared Composite Actions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#how-conan-ci-caching-works">How Conan CI Caching Works</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#cache-key-format-and-fallback">1. Cache Key Format and Fallback</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#sharing-release-dependencies-for-debug-builds-on-linux-and-macos">2. Sharing Release Dependencies for Debug Builds on Linux and macOS</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#read-only-pull-requests-and-main-only-writes">3. Read-Only Pull Requests and <code class="docutils literal notranslate"><span class="pre">main</span></code>-Only Writes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dynamic-built-from-source-filtering">4. Dynamic Built-From-Source Filtering</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#trimmed-boost-components">5. Trimmed Boost Components</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#testing-the-cache-filter-script-locally">Testing the Cache Filter Script Locally</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Appendix:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../genindex.html">Index</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../CHANGELOG.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">Morpheus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Continuous Integration and Caching</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/development/ci.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="continuous-integration-and-caching">
+<h1>Continuous Integration and Caching<a class="headerlink" href="#continuous-integration-and-caching" title="Link to this heading"></a></h1>
+<p>Morpheus uses GitHub Actions to run formatting checks, static analysis, sanitizers, coverage, mutation testing, documentation builds, multi-compiler CMake builds, and Conan packaging. Because the full matrix compiles C++23/C++26 dependencies across Linux, macOS, and Windows, CI relies on a tailored Conan 2 caching strategy designed to stay within GitHub Actions’ <strong>10 GB per-repository cache limit</strong>.</p>
+<section id="pipeline-structure">
+<h2>Pipeline Structure<a class="headerlink" href="#pipeline-structure" title="Link to this heading"></a></h2>
+<p>The top-level orchestrator <a class="reference external" href="https://github.com/Twon/Morpheus/blob/main/.github/workflows/ci.yml"><code class="docutils literal notranslate"><span class="pre">.github/workflows/ci.yml</span></code></a> triggers on:</p>
+<ul class="simple">
+<li><p>Pushes to <code class="docutils literal notranslate"><span class="pre">main</span></code></p></li>
+<li><p>Pull requests (with <code class="docutils literal notranslate"><span class="pre">cancel-in-progress:</span> <span class="pre">true</span></code> per branch)</p></li>
+<li><p>Daily scheduled runs (<code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">2</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">*</span></code> UTC)</p></li>
+<li><p>Manual <code class="docutils literal notranslate"><span class="pre">workflow_dispatch</span></code></p></li>
+</ul>
+<p>Jobs are organised into four sequential gates so fast checks fail early before the full compiler matrix starts:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Gate 1: Pre-commit  |  Integrity Checks
+                         |
+                         v
+Gate 2: Sanitizers  |  Code Coverage  |  Mutation Testing  |  Documentation
+        IWYU        |  Clang-Tidy     |  Verify Headers
+                         |
+                         v
+Gate 3: CMake (32-job multi-compiler matrix: Release &amp; Debug)
+                         |
+                         v
+Gate 4: Conan Package (conan create + test_package)
+</pre></div>
+</div>
+<section id="workflow-overview">
+<h3>Workflow Overview<a class="headerlink" href="#workflow-overview" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Gate</p></th>
+<th class="head"><p>Workflow</p></th>
+<th class="head"><p>Purpose</p></th>
+<th class="head"><p>Runner / Compilers</p></th>
+<th class="head"><p>Conan Cache Usage</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pre-commit.yml</span></code></p></td>
+<td><p>Runs <code class="docutils literal notranslate"><span class="pre">.pre-commit-config.yaml</span></code> hooks (formatting, lint)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code></p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">integrity_checks.yml</span></code></p></td>
+<td><p>Repository integrity checks</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code></p></td>
+<td><p>None</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sanitizers.yml</span></code></p></td>
+<td><p>ASan + UBSan and TSan test runs (<code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p>Ubuntu GCC-16, Ubuntu Clang-22 (<code class="docutils literal notranslate"><span class="pre">libc++</span></code>), macOS Apple Clang 18, Windows MSVC 2019 (ASan)</p></td>
+<td><p>Shares base cache keys with <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">code_coverage.yml</span></code></p></td>
+<td><p>Lcov/Cobertura coverage upload to Codecov (<code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code> GCC-15</p></td>
+<td><p>Shares base cache key with <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mutation_testing.yml</span></code></p></td>
+<td><p>Incremental Mull LLVM-IR mutation testing (<code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-24.04</span></code> Clang-20 (<code class="docutils literal notranslate"><span class="pre">libc++</span></code>)</p></td>
+<td><p>Shares base cache key with <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">documentation.yml</span></code></p></td>
+<td><p>Doxygen + Breathe + Sphinx build &amp; GitHub Pages deploy (<code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-latest</span></code> GCC-15</p></td>
+<td><p>Uses <code class="docutils literal notranslate"><span class="pre">-documentation</span></code> suffix with base-key fallback</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">iwyu.yml</span></code></p></td>
+<td><p>Include What You Use analysis (<code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-24.04</span></code> Clang-19 (<code class="docutils literal notranslate"><span class="pre">libc++</span></code>, C++23)</p></td>
+<td><p>Shares cache key with <code class="docutils literal notranslate"><span class="pre">clang-tidy.yml</span></code> (separate from <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code>, which uses C++26)</p></td>
+</tr>
+<tr class="row-odd"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">clang-tidy.yml</span></code></p></td>
+<td><p>Static analysis via <code class="docutils literal notranslate"><span class="pre">clang-tidy</span></code> (<code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ubuntu-24.04</span></code> Clang-19 (<code class="docutils literal notranslate"><span class="pre">libc++</span></code>, C++23)</p></td>
+<td><p>Shares cache key with <code class="docutils literal notranslate"><span class="pre">iwyu.yml</span></code> (separate from <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code>, which uses C++26)</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">verify_headers.yml</span></code></p></td>
+<td><p>Standalone header self-containment checks (<code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p>Ubuntu GCC-16, Ubuntu Clang-22 (<code class="docutils literal notranslate"><span class="pre">libc++</span></code>), macOS Apple Clang 17, Windows MSVC 2019</p></td>
+<td><p>Shares base cache keys with <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code></p></td>
+<td><p>Full CMake configure, build, and CTest matrix (<code class="docutils literal notranslate"><span class="pre">Release</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p>Ubuntu GCC 12–16, Ubuntu Clang 16–22 (<code class="docutils literal notranslate"><span class="pre">libc++</span></code>), Windows MSVC 2019, macOS Apple Clang 16–18</p></td>
+<td><p>Populates and reuses all base compiler cache keys</p></td>
+</tr>
+<tr class="row-even"><td><p>4</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">conan.yml</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">create</span></code> and <code class="docutils literal notranslate"><span class="pre">test_package</span></code> verification (<code class="docutils literal notranslate"><span class="pre">Release</span></code> &amp; <code class="docutils literal notranslate"><span class="pre">Debug</span></code>)</p></td>
+<td><p>Ubuntu GCC-15, Ubuntu Clang-20 (<code class="docutils literal notranslate"><span class="pre">libc++</span></code>), Windows MSVC 2019, macOS Apple Clang 17</p></td>
+<td><p>Shares base cache keys with <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="shared-composite-actions">
+<h2>Shared Composite Actions<a class="headerlink" href="#shared-composite-actions" title="Link to this heading"></a></h2>
+<p>Common CI setup lives under <code class="docutils literal notranslate"><span class="pre">.github/actions/</span></code> so all workflows behave consistently:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">setup-compiler</span></code></strong>: Installs the requested GCC, Clang (+ <code class="docutils literal notranslate"><span class="pre">libc++</span></code>), MSVC MSBuild, or selects the Xcode version on macOS.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">setup-python</span></code></strong>: Installs Python 3.13 and <code class="docutils literal notranslate"><span class="pre">requirements.txt</span></code> (including Conan).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">setup-conan</span></code></strong>: Detects and configures <code class="docutils literal notranslate"><span class="pre">.conan2/profiles/default</span></code>, <code class="docutils literal notranslate"><span class="pre">.conan2/global.conf</span></code>, and exports <code class="docutils literal notranslate"><span class="pre">CONAN_CONFIGURE_PRESET</span></code> / <code class="docutils literal notranslate"><span class="pre">CONAN_BUILD_PRESET</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">conan-cache-restore</span></code></strong>: Computes the cache key, restores <code class="docutils literal notranslate"><span class="pre">conan_cache_save.tgz</span></code> via <code class="docutils literal notranslate"><span class="pre">actions/cache/restore</span></code>, unpacks it with <code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">cache</span> <span class="pre">restore</span></code>, and snapshots restored package references.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">conan-cache-save</span></code></strong>: On eligible <code class="docutils literal notranslate"><span class="pre">main</span></code> cache misses, filters and archives built-from-source packages via <code class="docutils literal notranslate"><span class="pre">.github/scripts/conan_cache_save.py</span></code> and uploads the archive via <code class="docutils literal notranslate"><span class="pre">actions/cache/save</span></code>.</p></li>
+</ul>
+</section>
+<section id="how-conan-ci-caching-works">
+<h2>How Conan CI Caching Works<a class="headerlink" href="#how-conan-ci-caching-works" title="Link to this heading"></a></h2>
+<p>GitHub Actions enforces a <strong>10 GB total cache quota per repository</strong> with LRU eviction. With 16 compiler/OS configurations, naively caching every Debug and Release Conan directory from every branch quickly overflows 10 GB and forces repeated full rebuilds of Boost and other dependencies. Morpheus uses five layered optimisations to keep cache size small and hit rates high.</p>
+<section id="cache-key-format-and-fallback">
+<h3>1. Cache Key Format and Fallback<a class="headerlink" href="#cache-key-format-and-fallback" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">conan-cache-restore</span></code> builds the cache key from the <code class="docutils literal notranslate"><span class="pre">conanfile.py</span></code> hash and the normalised target profile:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>&lt;hash(**/conanfile.py)&gt;-build-&lt;os&gt;-&lt;arch&gt;-&lt;deps_build_type&gt;-&lt;compiler&gt;-&lt;version&gt;[-cpp&lt;std&gt;][-&lt;stdlib&gt;][-&lt;suffix&gt;]
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">base-key</span></code></strong> omits <code class="docutils literal notranslate"><span class="pre">[-&lt;suffix&gt;]</span></code> and is passed as <code class="docutils literal notranslate"><span class="pre">restore-keys</span></code>. Workflows that need extra build tools (such as <code class="docutils literal notranslate"><span class="pre">documentation.yml</span></code>, which passes <code class="docutils literal notranslate"><span class="pre">cache-suffix:</span> <span class="pre">&quot;documentation&quot;</span></code> for <code class="docutils literal notranslate"><span class="pre">doxygen</span></code>) can therefore seed their cache from the matching compiler’s base cache instead of rebuilding Boost and all runtime dependencies from scratch.</p></li>
+<li><p>Workflows reuse the same cached binaries whenever <strong>all</strong> key inputs match (OS, architecture, dependency build type, compiler, version, C++ standard, and stdlib). In practice, <code class="docutils literal notranslate"><span class="pre">sanitizers.yml</span></code>, <code class="docutils literal notranslate"><span class="pre">code_coverage.yml</span></code>, <code class="docutils literal notranslate"><span class="pre">mutation_testing.yml</span></code>, <code class="docutils literal notranslate"><span class="pre">verify_headers.yml</span></code>, and <code class="docutils literal notranslate"><span class="pre">conan.yml</span></code> share base cache keys directly with <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code>, while <code class="docutils literal notranslate"><span class="pre">iwyu.yml</span></code> and <code class="docutils literal notranslate"><span class="pre">clang-tidy.yml</span></code> share a Clang-19 / C++23 cache with each other (distinct from <code class="docutils literal notranslate"><span class="pre">cmake.yml</span></code>’s Clang-19 / C++26 entry).</p></li>
+</ul>
+</section>
+<section id="sharing-release-dependencies-for-debug-builds-on-linux-and-macos">
+<h3>2. Sharing Release Dependencies for Debug Builds on Linux and macOS<a class="headerlink" href="#sharing-release-dependencies-for-debug-builds-on-linux-and-macos" title="Link to this heading"></a></h3>
+<p>Debug builds of third-party libraries (especially Boost, Catch2, GTest, and SDL) are significantly larger than Release builds due to debug symbols.</p>
+<ul>
+<li><p>On <strong>Linux and macOS</strong>, <code class="docutils literal notranslate"><span class="pre">setup-conan</span></code> configures <code class="docutils literal notranslate"><span class="pre">Debug</span></code> jobs with <code class="docutils literal notranslate"><span class="pre">build_type=Release</span></code> globally for dependencies and overrides only Morpheus itself:</p>
+<div class="highlight-ini notranslate"><div class="highlight"><pre><span></span><span class="k">[settings]</span>
+<span class="na">build_type</span><span class="o">=</span><span class="s">Release</span>
+<span class="na">&amp;</span><span class="o">:</span><span class="s">build_type=Debug</span>
+<span class="na">morpheus/*</span><span class="o">:</span><span class="s">build_type=Debug</span>
+</pre></div>
+</div>
+<p>Morpheus (and <code class="docutils literal notranslate"><span class="pre">test_package</span></code> during <code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">create</span></code>) still compiles in <code class="docutils literal notranslate"><span class="pre">Debug</span></code> with full debug symbols, sanitizers, coverage, or Mull instrumentation, while <code class="docutils literal notranslate"><span class="pre">conan-cache-restore</span></code> maps <code class="docutils literal notranslate"><span class="pre">deps_build_type</span></code> to <code class="docutils literal notranslate"><span class="pre">Release</span></code>. This cuts the number of Linux/macOS cache entries in <strong>half</strong>.</p>
+</li>
+<li><p>On <strong>Windows</strong>, <code class="docutils literal notranslate"><span class="pre">Debug</span></code> and <code class="docutils literal notranslate"><span class="pre">Release</span></code> keep separate dependency builds and cache keys to maintain MSVC C runtime (CRT) compatibility.</p></li>
+</ul>
+</section>
+<section id="read-only-pull-requests-and-main-only-writes">
+<h3>3. Read-Only Pull Requests and <code class="docutils literal notranslate"><span class="pre">main</span></code>-Only Writes<a class="headerlink" href="#read-only-pull-requests-and-main-only-writes" title="Link to this heading"></a></h3>
+<p>GitHub Actions caches are branch-scoped, so writing caches on every PR branch duplicates entries and evicts <code class="docutils literal notranslate"><span class="pre">main</span></code>’s baseline caches.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">conan-cache-restore</span></code> uses <strong><code class="docutils literal notranslate"><span class="pre">actions/cache/restore</span></code></strong> on all events (PRs automatically read from <code class="docutils literal notranslate"><span class="pre">main</span></code>’s cache via GitHub’s default-branch fallback).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">conan-cache-save</span></code> runs and invokes <strong><code class="docutils literal notranslate"><span class="pre">actions/cache/save</span></code></strong> only when <strong>all</strong> of the following hold:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">env.CONAN_CACHE_HIT</span> <span class="pre">!=</span> <span class="pre">'true'</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">github.event_name</span> <span class="pre">!=</span> <span class="pre">'pull_request'</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">github.ref</span> <span class="pre">==</span> <span class="pre">'refs/heads/main'</span></code></p></li>
+</ul>
+</li>
+</ul>
+<p>After a <code class="docutils literal notranslate"><span class="pre">conanfile.py</span></code> change is merged to <code class="docutils literal notranslate"><span class="pre">main</span></code>, the first <code class="docutils literal notranslate"><span class="pre">main</span></code> run (or nightly scheduled run) populates the new cache entries once, and all subsequent PRs and <code class="docutils literal notranslate"><span class="pre">main</span></code> builds reuse them.</p>
+</section>
+<section id="dynamic-built-from-source-filtering">
+<h3>4. Dynamic Built-From-Source Filtering<a class="headerlink" href="#dynamic-built-from-source-filtering" title="Link to this heading"></a></h3>
+<p>Rather than maintaining a hardcoded list of packages to exclude, <code class="docutils literal notranslate"><span class="pre">.github/scripts/conan_cache_save.py</span></code> inspects the Conan 2 cache dynamically before archiving:</p>
+<ol class="arabic simple">
+<li><p><strong>Built vs. prebuilt detection</strong>: Conan 2 stores locally built packages under <code class="docutils literal notranslate"><span class="pre">&lt;conan_home&gt;/p/b/&lt;hash&gt;/p</span></code>, whereas prebuilt binaries and header-only packages downloaded from ConanCenter live under <code class="docutils literal notranslate"><span class="pre">&lt;conan_home&gt;/p/&lt;hash&gt;/p</span></code>. Only built-from-source packages (such as Boost, Catch2, GTest, SDL, FTXUI, <code class="docutils literal notranslate"><span class="pre">mold</span></code>, <code class="docutils literal notranslate"><span class="pre">ninja</span></code>, <code class="docutils literal notranslate"><span class="pre">doxygen</span></code>) are archived; prebuilt tools like <code class="docutils literal notranslate"><span class="pre">cmake</span></code>/<code class="docutils literal notranslate"><span class="pre">b2</span></code> and header-only libraries (<code class="docutils literal notranslate"><span class="pre">vulkan-headers</span></code>, <code class="docutils literal notranslate"><span class="pre">rapidjson</span></code>, <code class="docutils literal notranslate"><span class="pre">ctre</span></code>, <code class="docutils literal notranslate"><span class="pre">magic_enum</span></code>, <code class="docutils literal notranslate"><span class="pre">unordered_dense</span></code>, etc.) are skipped and re-downloaded from ConanCenter in seconds.</p></li>
+<li><p><strong>Retaining inherited packages across restores</strong>: Newer Conan 2 releases (2.32+) restore archived packages into the canonical <code class="docutils literal notranslate"><span class="pre">p/&lt;hash&gt;/p</span></code> layout rather than <code class="docutils literal notranslate"><span class="pre">p/b/&lt;hash&gt;/p</span></code>. To ensure derived caches (such as <code class="docutils literal notranslate"><span class="pre">documentation</span></code> after a base-key fallback restore) do not drop inherited binaries, <code class="docutils literal notranslate"><span class="pre">conan-cache-restore</span></code> snapshots the restored package references into <code class="docutils literal notranslate"><span class="pre">conan_restored_pkglist.json</span></code> immediately after <code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">cache</span> <span class="pre">restore</span></code> (before <code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">install</span></code> downloads anything). <code class="docutils literal notranslate"><span class="pre">conan-cache-save</span></code> passes <code class="docutils literal notranslate"><span class="pre">--restored-list</span></code> to <code class="docutils literal notranslate"><span class="pre">conan_cache_save.py</span></code> so both inherited packages and newly built <code class="docutils literal notranslate"><span class="pre">p/b/</span></code> packages are retained, while <code class="docutils literal notranslate"><span class="pre">morpheus/*</span></code> and newly downloaded prebuilt/header-only packages remain excluded.</p></li>
+<li><p><strong>Single-pass compression</strong>: <code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">cache</span> <span class="pre">save</span></code> is invoked with <code class="docutils literal notranslate"><span class="pre">-cc</span> <span class="pre">core:compresslevel=0</span></code> (uncompressed tar) so <code class="docutils literal notranslate"><span class="pre">actions/cache</span></code> performs a single compression pass (zstd/gzip) without double-compressing.</p></li>
+<li><p><strong>Empty-archive guard</strong>: If every dependency on a platform was satisfied by prebuilt ConanCenter binaries, <code class="docutils literal notranslate"><span class="pre">conan_cache_save.py</span></code> exits with code <code class="docutils literal notranslate"><span class="pre">2</span></code> and the upload step is skipped.</p></li>
+</ol>
+</section>
+<section id="trimmed-boost-components">
+<h3>5. Trimmed Boost Components<a class="headerlink" href="#trimmed-boost-components" title="Link to this heading"></a></h3>
+<p>In <code class="docutils literal notranslate"><span class="pre">conanfile.py</span></code>, <code class="docutils literal notranslate"><span class="pre">Morpheus.configure()</span></code> disables unused Boost compiled libraries via <code class="docutils literal notranslate"><span class="pre">without_*</span> <span class="pre">=</span> <span class="pre">True</span></code>, building only the compiled libraries Morpheus links (<code class="docutils literal notranslate"><span class="pre">log</span></code>, <code class="docutils literal notranslate"><span class="pre">test</span></code>, <code class="docutils literal notranslate"><span class="pre">program_options</span></code>, <code class="docutils literal notranslate"><span class="pre">filesystem</span></code>), their transitive dependencies (<code class="docutils literal notranslate"><span class="pre">atomic</span></code>, <code class="docutils literal notranslate"><span class="pre">chrono</span></code>, <code class="docutils literal notranslate"><span class="pre">container</span></code>, <code class="docutils literal notranslate"><span class="pre">date_time</span></code>, <code class="docutils literal notranslate"><span class="pre">exception</span></code>, <code class="docutils literal notranslate"><span class="pre">regex</span></code>, <code class="docutils literal notranslate"><span class="pre">thread</span></code>), and <code class="docutils literal notranslate"><span class="pre">serialization</span></code> (which Boost 1.91.0’s <code class="docutils literal notranslate"><span class="pre">b2</span></code> builds implicitly). All Boost headers remain packaged in <code class="docutils literal notranslate"><span class="pre">Boost::headers</span></code>, so header-only usages such as <code class="docutils literal notranslate"><span class="pre">boost::stacktrace</span></code> and <code class="docutils literal notranslate"><span class="pre">boost::iostreams</span></code> continue to work without compiling or caching their <code class="docutils literal notranslate"><span class="pre">.a</span></code>/<code class="docutils literal notranslate"><span class="pre">.lib</span></code> archives or transitive compression libraries (<code class="docutils literal notranslate"><span class="pre">bzip2</span></code>, <code class="docutils literal notranslate"><span class="pre">zlib</span></code>, <code class="docutils literal notranslate"><span class="pre">zstd</span></code>, <code class="docutils literal notranslate"><span class="pre">libbacktrace</span></code>, <code class="docutils literal notranslate"><span class="pre">libiconv</span></code>).</p>
+</section>
+</section>
+<section id="testing-the-cache-filter-script-locally">
+<h2>Testing the Cache Filter Script Locally<a class="headerlink" href="#testing-the-cache-filter-script-locally" title="Link to this heading"></a></h2>
+<p>You can inspect what <code class="docutils literal notranslate"><span class="pre">.github/scripts/conan_cache_save.py</span></code> would archive from your local Conan 2 cache without cleaning or writing an archive:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python3<span class="w"> </span>.github/scripts/conan_cache_save.py<span class="w"> </span>--dry-run
+</pre></div>
+</div>
+<p>Useful options:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Option</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">-o</span></code>, <code class="docutils literal notranslate"><span class="pre">--output</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">conan_cache_save.tgz</span></code></p></td>
+<td><p>Output tarball path.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--compress-level</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>Conan <code class="docutils literal notranslate"><span class="pre">core:compresslevel</span></code> setting.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--exclude</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus/</span></code></p></td>
+<td><p>Package reference prefix to exclude (repeatable).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--restored-list</span></code></p></td>
+<td><p><em>(none)</em></p></td>
+<td><p>Optional <code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">list</span> <span class="pre">--format=json</span></code> snapshot of restored packages to retain.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--dry-run</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Print kept and skipped packages without running <code class="docutils literal notranslate"><span class="pre">conan</span> <span class="pre">cache</span> <span class="pre">clean</span></code> or writing an archive.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../testing/mutation_testing.html" class="btn btn-neutral float-left" title="Mutation Testing" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../genindex.html" class="btn btn-neutral float-right" title="Index" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, Antony Peacock.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
