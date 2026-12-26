@@ -140,12 +140,16 @@ TEST_CASE("XML reader parses prolog, comments, attributes, entities, and self-cl
         REQUIRE(result[0] == testing::SimpleTuple{
                                  1, true, {std::byte{1}, std::byte{2}, std::byte{3}}
         });
+
+        // Processing instruction containing '>' not preceded by '?'
+        REQUIRE(deserialiseXml<int>(R"(<?xml version="1.0" attr=">"?> <root>42</root>)") == 42);
     }
 
     SECTION("Named and numeric character references")
     {
         REQUIRE(deserialiseXml<std::string>("<root>&amp;&lt;&gt;&quot;&apos;</root>") == "&<>\"'");
         REQUIRE(deserialiseXml<std::string>("<root>&#65;&#x42;&#X43;</root>") == "ABC");
+        REQUIRE(deserialiseXml<std::string>("<root>&#xFF;</root>") == std::string(1, '\xFF'));
         REQUIRE(deserialiseXml<std::string>("<root/>") == "");
         REQUIRE(deserialiseXml<std::string>("<root>  preserve spaces  </root>") == "  preserve spaces  ");
         REQUIRE(deserialiseXml<std::byte>("<root>42</root>") == std::byte{42});
@@ -212,6 +216,7 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
         REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#;</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x;</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#xyz;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x100;</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x1FF;</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::optional<int>>(R"(<root nil="maybe"/>)"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::optional<int>>(R"(<root nil="true" some="0"/>)"), XmlException);
@@ -270,8 +275,8 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
             SUCCEED();
         }
 
-        // Also test unwinding when a sequence frame is nested inside a composite frame during composite unwind
-        std::istringstream iss2{"<root><seq><item>1</item></seq></root>"};
+        // Unwinding when a sequence frame is nested inside a composite frame: endComposite() must pop both
+        std::istringstream iss2{"<root><seq/></root>"};
         XmlReader reader2{iss2};
         try
         {
@@ -284,6 +289,22 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
         {
             SUCCEED();
         }
+        REQUIRE_THROWS_AS(reader2.endComposite(), XmlException);
+
+        // Unwinding when a composite frame is nested inside a sequence frame: endSequence() must pop both
+        std::istringstream iss3{"<root><item/></root>"};
+        XmlReader reader3{iss3};
+        try
+        {
+            auto const seqScope = makeScopedSequence(reader3);
+            reader3.beginComposite();
+            throw std::runtime_error("simulated error");
+        }
+        catch (std::runtime_error const&)
+        {
+            SUCCEED();
+        }
+        REQUIRE_THROWS_AS(reader3.endSequence(), XmlException);
     }
 
     SECTION("Putback failure on unbuffered stream throws XmlException")

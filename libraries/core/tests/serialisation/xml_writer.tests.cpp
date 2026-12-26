@@ -161,6 +161,38 @@ TEST_CASE("XML writer formats composites, sequences, keys, and nullables", "[mor
         REQUIRE(
             oss.str() ==
             R"(<root><valid_key-1.2>1</valid_key-1.2><entry key="123invalid">2</entry><entry key="a &lt;b&amp;c&gt;">3</entry><entry key="">4</entry></root>)");
+
+        // Boundary characters for isXmlNameStartChar ('A', 'Z', 'a', 'z', '_', '[') and isXmlNameChar ('0', '9')
+        std::ostringstream ossBounds;
+        XmlWriter boundsWriter{ossBounds};
+        boundsWriter.beginComposite();
+        boundsWriter.beginValue("A");
+        boundsWriter.write(std::int32_t{1});
+        boundsWriter.endValue();
+        boundsWriter.beginValue("Z");
+        boundsWriter.write(std::int32_t{2});
+        boundsWriter.endValue();
+        boundsWriter.beginValue("a");
+        boundsWriter.write(std::int32_t{3});
+        boundsWriter.endValue();
+        boundsWriter.beginValue("z");
+        boundsWriter.write(std::int32_t{4});
+        boundsWriter.endValue();
+        boundsWriter.beginValue("_");
+        boundsWriter.write(std::int32_t{5});
+        boundsWriter.endValue();
+        boundsWriter.beginValue("[");
+        boundsWriter.write(std::int32_t{6});
+        boundsWriter.endValue();
+        boundsWriter.beginValue("a0");
+        boundsWriter.write(std::int32_t{7});
+        boundsWriter.endValue();
+        boundsWriter.beginValue("a9");
+        boundsWriter.write(std::int32_t{8});
+        boundsWriter.endValue();
+        boundsWriter.endComposite();
+
+        REQUIRE(ossBounds.str() == R"(<root><A>1</A><Z>2</Z><a>3</a><z>4</z><_>5</_><entry key="[">6</entry><a0>7</a0><a9>8</a9></root>)");
     }
 
     SECTION("Empty composite and empty sequence")
