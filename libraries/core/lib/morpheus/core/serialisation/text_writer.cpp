@@ -88,6 +88,7 @@ template <std::floating_point Float>
 {
     if (std::isnan(value))
         return "NaN";
+    // Use std::signbit rather than value > 0: infinities are never zero, so > vs >= is an equivalent Mull mutant.
     if (std::isinf(value))
         return std::signbit(value) ? "-Infinity" : "Infinity";
     if (value == Float{0})
@@ -442,6 +443,7 @@ void TextWriter::beginNullable(bool const null)
             }
             else
             {
+                // Omit reserve() size arithmetic so capacity-only hints do not create equivalent Mull mutants.
                 std::string token;
                 for (std::size_t i = 0; i < mConsecutiveNonNullables; ++i)
                     token.append("some(");

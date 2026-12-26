@@ -79,6 +79,8 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
     using namespace boost::archive::iterators;
     using Base64Dec = transform_width<binary_from_base64<std::string::const_iterator>, 8, 6>;
 
+    // Omit capacity reserve arithmetic (e.g. (size * 3) / 4): arithmetic inside reserve() only affects
+    // capacity hints and produces equivalent surviving mutants under Mull.
     std::vector<std::byte> decoded;
     try
     {
@@ -94,6 +96,7 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
 
 [[nodiscard]] std::string encodeHex(std::span<std::byte const> const data)
 {
+    // Pre-size rather than reserve() + push_back() so size arithmetic is observable and kills Mull mutants.
     std::string encoded(data.size() * 2, '\0');
     for (std::size_t i = 0; i < data.size(); ++i)
     {
@@ -109,6 +112,7 @@ constexpr std::array<char, 16> hexDigits = {'0', '1', '2', '3', '4', '5', '6', '
     if ((encoded.size() % 2) != 0)
         throw std::invalid_argument("Invalid hex string: odd number of characters");
 
+    // Pre-size rather than reserve() + push_back() so size arithmetic is observable and kills Mull mutants.
     std::vector<std::byte> decoded(encoded.size() / 2);
     for (std::size_t i = 0; i < encoded.size(); i += 2)
     {

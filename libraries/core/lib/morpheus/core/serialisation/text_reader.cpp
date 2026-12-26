@@ -42,6 +42,8 @@ constexpr std::string_view kTreeSpace = "   ";
 /// Parse a double-quoted string starting at index 0, advancing pos past the closing quote.
 [[nodiscard]] std::string parseQuotedString(std::string_view const input, std::size_t& pos)
 {
+    // Use exact == / != end checks (invariant: pos <= input.size()) rather than >= / < to avoid
+    // equivalent Mull boundary mutants on NUL-terminated string_view buffers.
     if (pos == input.size() || input[pos] != '"')
         throwTextException("Expected opening '\"' for quoted string in '{}'.", input);
 
@@ -134,6 +136,7 @@ TextReader::ParsedLine TextReader::parseLine(std::string_view rawLine) const
     if (mFormat == TextFormat::Indented)
     {
         std::size_t spaces = 0;
+        // Exact != check (invariant: spaces <= rawLine.size()) avoids equivalent Mull <= boundary mutants.
         while (spaces != rawLine.size() && rawLine[spaces] == ' ')
             ++spaces;
         if ((spaces % 2) != 0)
@@ -516,6 +519,7 @@ void TextReader::beginValue(std::string_view const key)
     if (!line->content.empty() && line->content.front() == '"')
     {
         parsedKey = parseQuotedString(line->content, colonPos);
+        // Exact == check (invariant: colonPos <= line->content.size()) avoids equivalent Mull > boundary mutants.
         if (colonPos == line->content.size() || line->content[colonPos] != ':')
             throwTextException("Expected ':' after quoted key in '{}'.", line->content);
     }
