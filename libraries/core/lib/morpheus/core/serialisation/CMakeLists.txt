@@ -13,7 +13,9 @@ target_sources(MorpheusCore
             read_serialiser_decl.hpp
             serialise.hpp
             serialisers.hpp
-            text_format.hpp
+            sexp_reader.hpp
+        sexp_writer.hpp
+        text_format.hpp
             text_reader.hpp
             text_writer.hpp
             write_serialiser.hpp
@@ -23,6 +25,8 @@ target_sources(MorpheusCore
         exceptions.cpp
         json_reader.cpp
         json_writer.cpp
+        sexp_reader.cpp
+        sexp_writer.cpp
         text_reader.cpp
         text_writer.cpp
 )
