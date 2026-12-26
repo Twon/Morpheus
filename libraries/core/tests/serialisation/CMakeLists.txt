@@ -9,6 +9,9 @@ target_sources(MorpheusCoreTests
         json_reader.tests.cpp
         json_roundtrip.tests.cpp
         json_writer.tests.cpp
+        msgpack_reader.tests.cpp
+        msgpack_roundtrip.tests.cpp
+        msgpack_writer.tests.cpp
         read_serialiser.tests.cpp
         sexp_reader.tests.cpp
         sexp_roundtrip.tests.cpp
