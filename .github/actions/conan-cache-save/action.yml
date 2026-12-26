@@ -1,12 +1,36 @@
 name: 'Conan Cache Save'
-description: 'Cleans and saves Conan data to a tarball for caching'
+description: 'Cleans and saves built-from-source Conan packages to GitHub cache on main'
 
 runs:
   using: "composite"
   steps:
-    - name: Conan Cache Save
-      if: env.CONAN_CACHE_HIT != 'true'
+    - name: Prepare Conan Cache Archive
+      id: prepare
+      if: env.CONAN_CACHE_HIT != 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       shell: bash
       run: |
-        conan cache clean
-        conan cache save "*/*:*" --file conan_cache_save.tgz -cc core:compresslevel=0
+        PYTHON=$(command -v python3 || command -v python)
+        EXTRA_ARGS=()
+        if [ -n "${CONAN_RESTORED_PKGLIST:-}" ] && [ -f "$CONAN_RESTORED_PKGLIST" ]; then
+          EXTRA_ARGS+=(--restored-list "$CONAN_RESTORED_PKGLIST")
+        fi
+        SAVE_RC=0
+        "$PYTHON" "${{ github.action_path }}/../../scripts/conan_cache_save.py" --output conan_cache_save.tgz "${EXTRA_ARGS[@]}" || SAVE_RC=$?
+        if [ -n "${CONAN_RESTORED_PKGLIST:-}" ]; then
+          rm -f "$CONAN_RESTORED_PKGLIST"
+        fi
+
+        if [ "$SAVE_RC" -eq 0 ]; then
+          echo "has-archive=true" >> "$GITHUB_OUTPUT"
+        elif [ "$SAVE_RC" -eq 2 ]; then
+          echo "has-archive=false" >> "$GITHUB_OUTPUT"
+        else
+          exit "$SAVE_RC"
+        fi
+
+    - name: Save Conan data
+      if: env.CONAN_CACHE_HIT != 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.prepare.outputs.has-archive == 'true'
+      uses: actions/cache/save@v5.0.5
+      with:
+        path: conan_cache_save.tgz
+        key: ${{ env.CONAN_CACHE_KEY }}
