@@ -1,0 +1,368 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fuzz Testing &mdash; Morpheus 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+      <link rel="stylesheet" type="text/css" href="../_static/graphviz.css?v=4ae1632d" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Mutation Testing" href="mutation_testing.html" />
+    <link rel="prev" title="Serialisation" href="../libraries/core/serialisation.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            Morpheus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Library:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../libraries/core/serialisation.html">Serialisation</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Testing:</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Fuzz Testing</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#how-fuzzing-works-in-morpheus">How Fuzzing Works in Morpheus</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#live-fuzzing-mode-enable-fuzzing-on">Live Fuzzing Mode (<code class="docutils literal notranslate"><span class="pre">ENABLE_FUZZING=ON</span></code>)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#corpus-replay-mode-enable-fuzzing-off-default">Corpus-Replay Mode (<code class="docutils literal notranslate"><span class="pre">ENABLE_FUZZING=OFF</span></code>, default)</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#library-layout-and-current-fuzz-targets">Library Layout and Current Fuzz Targets</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#active-targets">Active Targets</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#cmake-helper-reference">CMake Helper Reference</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#writing-a-new-fuzz-target">Writing a New Fuzz Target</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#running-fuzz-targets-locally">Running Fuzz Targets Locally</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#corpus-replay-all-compilers">Corpus Replay (All Compilers)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#live-fuzzing-with-llvm-clang">Live Fuzzing with LLVM Clang</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#reproducing-and-minimizing-crashes">Reproducing and Minimizing Crashes</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#continuous-integration">Continuous Integration</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="mutation_testing.html">Mutation Testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../development/ci.html">Continuous Integration and Caching</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Appendix:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../genindex.html">Index</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../CHANGELOG.html">Release notes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../references.html">References</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">Morpheus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Fuzz Testing</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/testing/fuzzing.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="fuzz-testing">
+<h1>Fuzz Testing<a class="headerlink" href="#fuzz-testing" title="Link to this heading"></a></h1>
+<p>Morpheus integrates coverage-guided fuzz testing using <strong>LLVM libFuzzer</strong> alongside <strong>AddressSanitizer (ASan)</strong> and <strong>UndefinedBehaviorSanitizer (UBSan)</strong>, paired with a deterministic <strong>corpus-replay</strong> mode that runs on every supported compiler and operating system.</p>
+<section id="how-fuzzing-works-in-morpheus">
+<h2>How Fuzzing Works in Morpheus<a class="headerlink" href="#how-fuzzing-works-in-morpheus" title="Link to this heading"></a></h2>
+<p>Coverage-guided fuzzing automatically generates and mutates inputs to explore new execution paths in a library. Each fuzz target exposes a standard libFuzzer entry point:</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">LLVMFuzzerTestOneInput</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="w"> </span><span class="k">const</span><span class="o">*</span><span class="w"> </span><span class="n">data</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>Morpheus builds every fuzz target in one of two modes depending on the <code class="docutils literal notranslate"><span class="pre">ENABLE_FUZZING</span></code> CMake option:</p>
+<section id="live-fuzzing-mode-enable-fuzzing-on">
+<h3>Live Fuzzing Mode (<code class="docutils literal notranslate"><span class="pre">ENABLE_FUZZING=ON</span></code>)<a class="headerlink" href="#live-fuzzing-mode-enable-fuzzing-on" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Requires <strong>LLVM Clang</strong> with the libFuzzer runtime (<code class="docutils literal notranslate"><span class="pre">libclang_rt.fuzzer</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cmake/fuzzing.cmake</span></code> verifies compiler and linker support at configure time via <code class="docutils literal notranslate"><span class="pre">try_compile</span></code> and instruments all non-fuzz Morpheus targets with <code class="docutils literal notranslate"><span class="pre">-fsanitize=fuzzer-no-link</span></code>.</p></li>
+<li><p>On Debian/Ubuntu (<code class="docutils literal notranslate"><span class="pre">apt.llvm.org</span></code>), <code class="docutils literal notranslate"><span class="pre">libclang_rt.fuzzer</span></code> is built against <code class="docutils literal notranslate"><span class="pre">libstdc++</span></code> (<code class="docutils literal notranslate"><span class="pre">std::__cxx11::*</span></code>) while Morpheus links Clang builds with <code class="docutils literal notranslate"><span class="pre">-stdlib=libc++</span></code>. <code class="docutils literal notranslate"><span class="pre">cmake/fuzzing.cmake</span></code> handles this automatically by using <code class="docutils literal notranslate"><span class="pre">mold</span></code> (or <code class="docutils literal notranslate"><span class="pre">lld</span></code>) and linking <code class="docutils literal notranslate"><span class="pre">libstdc++.so.6</span></code> by full path (bypassing Clang’s <code class="docutils literal notranslate"><span class="pre">-lstdc++</span></code> interception under <code class="docutils literal notranslate"><span class="pre">-stdlib=libc++</span></code>).</p></li>
+<li><p>Each fuzz executable is compiled and linked with <code class="docutils literal notranslate"><span class="pre">-fsanitize=fuzzer</span></code>, which provides <code class="docutils literal notranslate"><span class="pre">main()</span></code> and the coverage-guided mutation engine.</p></li>
+<li><p>Sanitizer default options and suppressions (<code class="docutils literal notranslate"><span class="pre">cmake/sanitizers/lsan.supp</span></code>, <code class="docutils literal notranslate"><span class="pre">cmake/sanitizers/tsan.supp</span></code>, and UBSan <code class="docutils literal notranslate"><span class="pre">print_stacktrace=1:halt_on_error=1</span></code>) are embedded via <code class="docutils literal notranslate"><span class="pre">libraries/core/testing/morpheus/fuzzing/sanitizer_options.cpp.in</span></code>.</p></li>
+<li><p>CTest registers a short, time-bounded smoke test (default <code class="docutils literal notranslate"><span class="pre">5s</span></code>, configurable via <code class="docutils literal notranslate"><span class="pre">MAX_TOTAL_TIME</span></code>) labelled <code class="docutils literal notranslate"><span class="pre">FUZZ</span></code>. To keep the source tree clean, libFuzzer writes newly discovered inputs into a scratch directory under <code class="docutils literal notranslate"><span class="pre">${CMAKE_CURRENT_BINARY_DIR}/fuzz_corpus/&lt;target&gt;</span></code> while reading the checked-in <code class="docutils literal notranslate"><span class="pre">CORPUS_DIR</span></code> as a read-only seed directory.</p></li>
+</ul>
+</section>
+<section id="corpus-replay-mode-enable-fuzzing-off-default">
+<h3>Corpus-Replay Mode (<code class="docutils literal notranslate"><span class="pre">ENABLE_FUZZING=OFF</span></code>, default)<a class="headerlink" href="#corpus-replay-mode-enable-fuzzing-off-default" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Works on <strong>every</strong> supported toolchain (GCC, MSVC, Apple Clang, and LLVM Clang) whenever <code class="docutils literal notranslate"><span class="pre">BUILD_TESTING=ON</span></code>.</p></li>
+<li><p>Instead of linking libFuzzer, <code class="docutils literal notranslate"><span class="pre">morpheus_add_fuzz_test</span></code> links a lightweight standalone runner generated from <code class="docutils literal notranslate"><span class="pre">libraries/core/testing/morpheus/fuzzing/replay_main.cpp.in</span></code>.</p></li>
+<li><p>The runner recursively loads every file in the target’s <code class="docutils literal notranslate"><span class="pre">CORPUS_DIR</span></code> (in deterministic sorted order) and passes each buffer to <code class="docutils literal notranslate"><span class="pre">LLVMFuzzerTestOneInput</span></code>.</p></li>
+<li><p>CTest registers the target with both <code class="docutils literal notranslate"><span class="pre">FUZZ</span></code> and <code class="docutils literal notranslate"><span class="pre">FUZZ_REPLAY</span></code> labels.</p></li>
+</ul>
+<p>Corpus-replay serves three purposes:</p>
+<ol class="arabic simple">
+<li><p><strong>Permanent regression testing</strong>: When fuzzing discovers a crash, fixing the bug and committing the minimized reproducer into <code class="docutils literal notranslate"><span class="pre">corpus/&lt;target&gt;/</span></code> ensures that exact input is tested on every build.</p></li>
+<li><p><strong>Cross-platform coverage</strong>: GCC, MSVC, and Apple Clang do not ship <code class="docutils literal notranslate"><span class="pre">libclang_rt.fuzzer</span></code>, but corpus-replay still executes all fuzz harnesses and regression inputs on Windows, macOS, and Linux.</p></li>
+<li><p><strong>Preventing harness bit-rot</strong>: Refactoring library APIs immediately flags broken fuzz harnesses during regular local builds instead of only in the dedicated Clang fuzzing CI job.</p></li>
+</ol>
+</section>
+</section>
+<section id="library-layout-and-current-fuzz-targets">
+<h2>Library Layout and Current Fuzz Targets<a class="headerlink" href="#library-layout-and-current-fuzz-targets" title="Link to this heading"></a></h2>
+<p>Each library places its fuzz targets, seed corpora, and optional dictionaries in a <code class="docutils literal notranslate"><span class="pre">fuzz/</span></code> subdirectory alongside <code class="docutils literal notranslate"><span class="pre">lib/</span></code> and <code class="docutils literal notranslate"><span class="pre">tests/</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>libraries/
+  core/
+    fuzz/
+      CMakeLists.txt
+      serialisation_json_reader.fuzz.cpp
+      serialisation_binary_reader.fuzz.cpp
+      conversion_chrono.fuzz.cpp
+      corpus/
+        serialisation_json_reader/
+        serialisation_binary_reader/
+        conversion_chrono/
+      dicts/
+        json.dict
+  application/
+    fuzz/
+      CMakeLists.txt
+      version_scan.fuzz.cpp
+      po_options.fuzz.cpp
+      corpus/
+        version_scan/
+        po_options/
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">libraries/core/CMakeLists.txt</span></code> and <code class="docutils literal notranslate"><span class="pre">libraries/application/CMakeLists.txt</span></code> include <code class="docutils literal notranslate"><span class="pre">fuzz/</span></code> whenever <code class="docutils literal notranslate"><span class="pre">BUILD_TESTING</span> <span class="pre">OR</span> <span class="pre">ENABLE_FUZZING</span></code> is enabled.</p>
+<section id="active-targets">
+<h3>Active Targets<a class="headerlink" href="#active-targets" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Target</p></th>
+<th class="head"><p>Library</p></th>
+<th class="head"><p>Surface Exercised</p></th>
+<th class="head"><p>Seed Corpus / Dictionary</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MorpheusCoreSerialisationJsonFuzz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus::core</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">JsonReader</span></code> + <code class="docutils literal notranslate"><span class="pre">JsonReadSerialiser</span></code> (<code class="docutils literal notranslate"><span class="pre">validate=true/false</span></code>, structured records, vectors, base64 byte blobs, primitives)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">corpus/serialisation_json_reader/</span></code>, <code class="docutils literal notranslate"><span class="pre">dicts/json.dict</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MorpheusCoreSerialisationBinaryFuzz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus::core</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BinaryReader</span></code> + <code class="docutils literal notranslate"><span class="pre">BinaryReadSerialiser</span></code> (primitives, <code class="docutils literal notranslate"><span class="pre">std::optional</span></code>, <code class="docutils literal notranslate"><span class="pre">std::string</span></code>, <code class="docutils literal notranslate"><span class="pre">std::vector&lt;std::byte&gt;</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">corpus/serialisation_binary_reader/</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MorpheusCoreConversionChronoFuzz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus::core</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus::conversion::fromString</span></code> across <code class="docutils literal notranslate"><span class="pre">std::chrono::duration</span></code> units (<code class="docutils literal notranslate"><span class="pre">ns</span></code> through <code class="docutils literal notranslate"><span class="pre">y</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">corpus/conversion_chrono/</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MorpheusApplicationVersionFuzz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus::application</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">conf::scan::scan&lt;Version&gt;</span></code> and round-trip <code class="docutils literal notranslate"><span class="pre">conf::fmt::format</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">corpus/version_scan/</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MorpheusApplicationPoFuzz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus::application</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">morpheus::application::po::parseProgramOptions</span></code> with null-delimited synthetic <code class="docutils literal notranslate"><span class="pre">argv</span></code> tokens</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">corpus/po_options/</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="cmake-helper-reference">
+<h2>CMake Helper Reference<a class="headerlink" href="#cmake-helper-reference" title="Link to this heading"></a></h2>
+<p>Fuzz targets are declared using <code class="docutils literal notranslate"><span class="pre">morpheus_add_fuzz_test</span></code> (defined in <code class="docutils literal notranslate"><span class="pre">cmake/morpheus_add_fuzz_test.cmake</span></code>):</p>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nf">morpheus_add_fuzz_test(</span>
+<span class="w">    </span><span class="no">NAME</span><span class="w"> </span><span class="nb">MorpheusCoreExampleFuzz</span>
+<span class="w">    </span><span class="no">FOLDER</span><span class="w"> </span><span class="s">"Libraries/Core/Fuzz"</span>
+<span class="w">    </span><span class="no">CORPUS_DIR</span><span class="w"> </span><span class="s">"${CMAKE_CURRENT_SOURCE_DIR}/corpus/example"</span>
+<span class="w">    </span><span class="no">DICT</span><span class="w"> </span><span class="s">"${CMAKE_CURRENT_SOURCE_DIR}/dicts/example.dict"</span>
+<span class="w">    </span><span class="no">MAX_TOTAL_TIME</span><span class="w"> </span><span class="m">10</span>
+<span class="w">    </span><span class="no">LABELS</span><span class="w"> </span><span class="no">CORE</span>
+<span class="nf">)</span>
+
+<span class="nf">target_sources(</span><span class="nb">MorpheusCoreExampleFuzz</span>
+<span class="w">    </span><span class="no">PRIVATE</span>
+<span class="w">        </span><span class="nb">example.fuzz.cpp</span>
+<span class="nf">)</span>
+
+<span class="nf">target_link_libraries(</span><span class="nb">MorpheusCoreExampleFuzz</span>
+<span class="w">    </span><span class="no">PRIVATE</span>
+<span class="w">        </span><span class="nb">morpheus</span><span class="o">::</span><span class="nb">core</span>
+<span class="nf">)</span>
+</pre></div>
+</div>
+<p>Parameters:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">NAME</span></code> <em>(required)</em>: Executable target and CTest name.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ALIAS</span></code> <em>(optional)</em>: Alias target name.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">FOLDER</span></code> <em>(optional)</em>: IDE folder grouping (e.g., <code class="docutils literal notranslate"><span class="pre">&quot;Libraries/Core/Fuzz&quot;</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CORPUS_DIR</span></code> <em>(optional)</em>: Directory containing seed and regression inputs. Passed as a read-only seed directory in live mode and replayed deterministically in replay mode.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">DICT</span></code> <em>(optional)</em>: Path to a libFuzzer token dictionary file (used in live mode).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">MAX_TOTAL_TIME</span></code> <em>(optional, default <code class="docutils literal notranslate"><span class="pre">5</span></code>)</em>: Smoke-run duration in seconds when invoked through CTest with <code class="docutils literal notranslate"><span class="pre">ENABLE_FUZZING=ON</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">LABELS</span></code> <em>(optional)</em>: Additional CTest labels appended alongside <code class="docutils literal notranslate"><span class="pre">FUZZ</span></code> (and <code class="docutils literal notranslate"><span class="pre">FUZZ_REPLAY</span></code> when <code class="docutils literal notranslate"><span class="pre">ENABLE_FUZZING=OFF</span></code>).</p></li>
+</ul>
+</section>
+<section id="writing-a-new-fuzz-target">
+<h2>Writing a New Fuzz Target<a class="headerlink" href="#writing-a-new-fuzz-target" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><p><strong>Create the harness</strong> under <code class="docutils literal notranslate"><span class="pre">libraries/&lt;lib&gt;/fuzz/&lt;name&gt;.fuzz.cpp</span></code>:</p>
+<ul class="simple">
+<li><p>Keep <code class="docutils literal notranslate"><span class="pre">LLVMFuzzerTestOneInput</span></code> fast, stateless, and deterministic.</p></li>
+<li><p>Catch <em>expected</em> parse or validation exceptions (for example, <code class="docutils literal notranslate"><span class="pre">JsonException</span></code>, <code class="docutils literal notranslate"><span class="pre">BinaryException</span></code>, or <code class="docutils literal notranslate"><span class="pre">boost::program_options::error</span></code>) so libFuzzer focuses on real bugs: memory corruption, undefined behaviour, assertion failures, uncaught exceptions, OOMs, and infinite loops.</p></li>
+<li><p>Avoid modifying global state or writing to the filesystem.</p></li>
+<li><p>For structured multi-field inputs (such as round-trip serialisation checks), use <code class="docutils literal notranslate"><span class="pre">&lt;fuzzer/FuzzedDataProvider.h&gt;</span></code> when <code class="docutils literal notranslate"><span class="pre">MORPHEUS_FUZZING_ENABLED</span></code> is defined, or split the raw byte buffer directly.</p></li>
+</ul>
+</li>
+<li><p><strong>Add seed inputs</strong> under <code class="docutils literal notranslate"><span class="pre">libraries/&lt;lib&gt;/fuzz/corpus/&lt;name&gt;/</span></code>:</p>
+<ul class="simple">
+<li><p>Include a few small representative valid and edge-case files (typically a few bytes to a few hundred bytes each).</p></li>
+<li><p>Optionally add a libFuzzer <code class="docutils literal notranslate"><span class="pre">.dict</span></code> file with format keywords/tokens to help the fuzzer reach deeper parser states quickly.</p></li>
+</ul>
+</li>
+<li><p><strong>Register the target</strong> in <code class="docutils literal notranslate"><span class="pre">libraries/&lt;lib&gt;/fuzz/CMakeLists.txt</span></code> using <code class="docutils literal notranslate"><span class="pre">morpheus_add_fuzz_test(...)</span></code>.</p></li>
+<li><p><strong>Add the target to CI</strong> in <code class="docutils literal notranslate"><span class="pre">.github/workflows/fuzzing.yml</span></code> so it is built and fuzzed automatically on PRs and nightly runs.</p></li>
+</ol>
+</section>
+<section id="running-fuzz-targets-locally">
+<h2>Running Fuzz Targets Locally<a class="headerlink" href="#running-fuzz-targets-locally" title="Link to this heading"></a></h2>
+<section id="corpus-replay-all-compilers">
+<h3>Corpus Replay (All Compilers)<a class="headerlink" href="#corpus-replay-all-compilers" title="Link to this heading"></a></h3>
+<p>With any standard preset where <code class="docutils literal notranslate"><span class="pre">BUILD_TESTING=ON</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>--preset<span class="w"> </span>conan-debug
+cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>conan-debug
+ctest<span class="w"> </span>--preset<span class="w"> </span>conan-debug<span class="w"> </span>-L<span class="w"> </span>FUZZ_REPLAY<span class="w"> </span>--output-on-failure
+</pre></div>
+</div>
+</section>
+<section id="live-fuzzing-with-llvm-clang">
+<h3>Live Fuzzing with LLVM Clang<a class="headerlink" href="#live-fuzzing-with-llvm-clang" title="Link to this heading"></a></h3>
+<p>Configure with LLVM Clang and enable fuzzing together with ASan and UBSan:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>cmake<span class="w"> </span>--preset<span class="w"> </span>&lt;clang-preset&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-DENABLE_FUZZING<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-DENABLE_ADDRESS_SANITIZER<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-DENABLE_UNDEFINED_BEHAVIOUR_SANITIZER<span class="o">=</span>ON
+
+cmake<span class="w"> </span>--build<span class="w"> </span>--preset<span class="w"> </span>&lt;clang-preset&gt;<span class="w"> </span>--target<span class="w"> </span>MorpheusCoreSerialisationJsonFuzz
+</pre></div>
+</div>
+<blockquote>
+<div><p><strong>macOS note:</strong> Apple Clang does not include <code class="docutils literal notranslate"><span class="pre">libclang_rt.fuzzer</span></code>. To run live libFuzzer locally on macOS, configure with Homebrew LLVM (<code class="docutils literal notranslate"><span class="pre">-DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang</span> <span class="pre">-DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++</span></code>). Corpus-replay works out of the box with Apple Clang.</p>
+</div></blockquote>
+<p>Run a fuzzer directly from the selected preset’s build directory with a writable working corpus directory followed by the checked-in seed directory (single-config presets in <code class="docutils literal notranslate"><span class="pre">CMakePresets.json</span></code> emit binaries under <code class="docutils literal notranslate"><span class="pre">build/&lt;clang-preset&gt;/build/bin/</span></code>, whereas multi-config Conan presets emit them under <code class="docutils literal notranslate"><span class="pre">build/bin/&lt;Config&gt;/</span></code>):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">FUZZ_BIN</span><span class="o">=</span><span class="s2">"build/&lt;clang-preset&gt;/build/bin/MorpheusCoreSerialisationJsonFuzz"</span>
+mkdir<span class="w"> </span>-p<span class="w"> </span>/tmp/morpheus_json_corpus
+<span class="s2">"</span><span class="si">${</span><span class="nv">FUZZ_BIN</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-max_total_time<span class="o">=</span><span class="m">60</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-dict<span class="o">=</span>libraries/core/fuzz/dicts/json.dict<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>/tmp/morpheus_json_corpus<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>libraries/core/fuzz/corpus/serialisation_json_reader
+</pre></div>
+</div>
+</section>
+<section id="reproducing-and-minimizing-crashes">
+<h3>Reproducing and Minimizing Crashes<a class="headerlink" href="#reproducing-and-minimizing-crashes" title="Link to this heading"></a></h3>
+<p>When libFuzzer finds a failure, it writes an artifact file such as <code class="docutils literal notranslate"><span class="pre">crash-&lt;hash&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">oom-&lt;hash&gt;</span></code>, or <code class="docutils literal notranslate"><span class="pre">timeout-&lt;hash&gt;</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Reproduce a crash deterministically</span>
+<span class="s2">"</span><span class="si">${</span><span class="nv">FUZZ_BIN</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span>crash-&lt;hash&gt;
+
+<span class="c1"># Shrink the reproducer to the smallest input that still triggers the bug</span>
+<span class="s2">"</span><span class="si">${</span><span class="nv">FUZZ_BIN</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-minimize_crash<span class="o">=</span><span class="m">1</span><span class="w"> </span>-max_total_time<span class="o">=</span><span class="m">30</span><span class="w"> </span>crash-&lt;hash&gt;
+
+<span class="c1"># Merge and minimize a working corpus back into the checked-in seed directory</span>
+<span class="s2">"</span><span class="si">${</span><span class="nv">FUZZ_BIN</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-merge<span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>libraries/core/fuzz/corpus/serialisation_json_reader<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>/tmp/morpheus_json_corpus
+</pre></div>
+</div>
+<p>Once the bug is fixed, copy the minimized crash file into <code class="docutils literal notranslate"><span class="pre">libraries/&lt;lib&gt;/fuzz/corpus/&lt;target&gt;/</span></code> so corpus-replay guards against regressions permanently.</p>
+</section>
+</section>
+<section id="continuous-integration">
+<h2>Continuous Integration<a class="headerlink" href="#continuous-integration" title="Link to this heading"></a></h2>
+<p>Fuzzing is automated via <code class="docutils literal notranslate"><span class="pre">.github/workflows/fuzzing.yml</span></code> and invoked from <code class="docutils literal notranslate"><span class="pre">.github/workflows/ci.yml</span></code>:</p>
+<ul class="simple">
+<li><p><strong>Toolchain</strong>: <code class="docutils literal notranslate"><span class="pre">Ubuntu</span> <span class="pre">Clang-22</span> <span class="pre">+</span> <span class="pre">libc++</span></code> with <code class="docutils literal notranslate"><span class="pre">-DENABLE_FUZZING=ON</span> <span class="pre">-DENABLE_ADDRESS_SANITIZER=ON</span> <span class="pre">-DENABLE_UNDEFINED_BEHAVIOUR_SANITIZER=ON</span></code>.</p></li>
+<li><p><strong>Pull requests &amp; pushes</strong>: Runs each target for <strong>30 seconds</strong> as a fast smoke test.</p></li>
+<li><p><strong>Nightly schedule</strong> (<code class="docutils literal notranslate"><span class="pre">02:00</span> <span class="pre">UTC</span></code>): Runs each target for <strong>300 seconds</strong> (5 minutes) and persists discovered corpora across runs via <code class="docutils literal notranslate"><span class="pre">actions/cache</span></code> (using a unique per-run primary key with a shared <code class="docutils literal notranslate"><span class="pre">restore-keys</span></code> prefix so consecutive runs accumulate new corpus entries).</p></li>
+<li><p><strong>Failure artifacts</strong>: If any target crashes, times out, or hits an OOM, the reproducer files are uploaded under the <code class="docutils literal notranslate"><span class="pre">fuzz-crash-artifacts</span></code> workflow artifact for local debugging.</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../libraries/core/serialisation.html" class="btn btn-neutral float-left" title="Serialisation" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="mutation_testing.html" class="btn btn-neutral float-right" title="Mutation Testing" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, Antony Peacock.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
