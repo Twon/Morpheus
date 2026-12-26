@@ -115,6 +115,9 @@ TEST_CASE("MsgPackWriter encodes all unsigned and signed integer ranges canonica
 
     // Signed non-negative
     REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(std::int8_t{0}); }) == std::vector<std::uint8_t>{0x00U});
+    REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(std::int64_t{0}); }) == std::vector<std::uint8_t>{0x00U});
+    REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(std::int8_t{127}); }) == std::vector<std::uint8_t>{0x7FU});
+    REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(std::int16_t{128}); }) == std::vector<std::uint8_t>{0xCCU, 0x80U});
     REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(std::int16_t{300}); }) == std::vector<std::uint8_t>{0xCDU, 0x01U, 0x2CU});
     REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(std::int32_t{70000}); }) == std::vector<std::uint8_t>{0xCEU, 0x00U, 0x01U, 0x11U, 0x70U});
     REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(std::numeric_limits<std::int64_t>::max()); }) ==
@@ -427,8 +430,18 @@ TEST_CASE("MsgPackWriter reports structural, overflow, and stream errors", "[mor
         REQUIRE_THROWS_AS(writer.beginSequence(tooLarge), MsgPackException);
     }
 
-    SECTION("Nested nullable depth exceeding 255 throws MsgPackException")
+    SECTION("Nested nullable depth 255 succeeds and 256 throws MsgPackException")
     {
+        REQUIRE(encodeBytes(
+                    [](MsgPackWriter& w)
+                    {
+                        for (std::size_t i = 0; i < 255; ++i)
+                            w.beginNullable(false);
+                        w.beginNullable(true);
+                        for (std::size_t i = 0; i < 256; ++i)
+                            w.endNullable();
+                    }) == std::vector<std::uint8_t>{0xD4U, 0x01U, 0xFFU});
+
         std::ostringstream oss;
         MsgPackWriter writer{oss};
         for (std::size_t i = 0; i < 256; ++i)
@@ -461,6 +474,7 @@ TEST_CASE("MsgPackWriter reports structural, overflow, and stream errors", "[mor
 
         std::ostringstream oss;
         MsgPackWriter writer{oss};
+        // Unwinding endComposite() pops matching Composite frame
         REQUIRE_THROWS_AS((
                               [&]
                               {
@@ -469,6 +483,20 @@ TEST_CASE("MsgPackWriter reports structural, overflow, and stream errors", "[mor
                                   throw MsgPackException("boom");
                               }()),
                           MsgPackException);
+        REQUIRE_THROWS_AS(writer.endComposite(), MsgPackException);
+
+        // Unwinding endComposite() does NOT pop a Sequence frame
+        REQUIRE_THROWS_AS((
+                              [&]
+                              {
+                                  writer.beginSequence();
+                                  UnwindGuard guard{writer, true};
+                                  throw MsgPackException("boom");
+                              }()),
+                          MsgPackException);
+        REQUIRE_NOTHROW(writer.endSequence());
+
+        // Unwinding endSequence() pops matching Sequence frame
         REQUIRE_THROWS_AS((
                               [&]
                               {
@@ -477,6 +505,18 @@ TEST_CASE("MsgPackWriter reports structural, overflow, and stream errors", "[mor
                                   throw MsgPackException("boom");
                               }()),
                           MsgPackException);
+        REQUIRE_THROWS_AS(writer.endSequence(), MsgPackException);
+
+        // Unwinding endSequence() does NOT pop a Composite frame
+        REQUIRE_THROWS_AS((
+                              [&]
+                              {
+                                  writer.beginComposite();
+                                  UnwindGuard guard{writer, false};
+                                  throw MsgPackException("boom");
+                              }()),
+                          MsgPackException);
+        REQUIRE_NOTHROW(writer.endComposite());
     }
 }
 

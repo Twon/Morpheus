@@ -74,6 +74,14 @@ TEST_CASE("MsgPackReader reads all integer encodings and validates ranges", "[mo
     REQUIRE(reader.read<std::int32_t>() == -100000);
     REQUIRE(reader.read<std::int64_t>() == -4294967296LL);
 
+    // Exact fixint boundaries (0x7F = 127, 0xE0 = -32) for integer reads
+    {
+        std::istringstream boundaryIss{fromBytes({0x7FU, 0xE0U})};
+        MsgPackReader r{boundaryIss};
+        REQUIRE(r.read<std::uint64_t>() == 127ULL);
+        REQUIRE(r.read<std::int64_t>() == -32LL);
+    }
+
     // Out-of-range checks
     {
         std::istringstream negForUnsigned{fromBytes({0xFFU})};
@@ -130,6 +138,29 @@ TEST_CASE("MsgPackReader reads floats, doubles, and cross-numeric conversions", 
     REQUIRE(reader.read<double>() == 78.0);
     REQUIRE(reader.read<double>() == 3.5);
     REQUIRE_THROWS_AS(reader.read<float>(), MsgPackException);
+
+    // Exact isIntegerTag boundaries (0x7F, 0xE0, 0xCC uint8, 0xD3 int64) via float and double reads
+    {
+        std::istringstream issBounds{fromBytes({
+            0x7FU,                                                         // pos fixint max (127)
+            0xE0U,                                                         // neg fixint min (-32)
+            0xCCU, 0xC8U,                                                  // kTagUint8 (200)
+            0xD3U, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0x00U, 0x00U, 0x00U, 0x00U, // kTagInt64 (-4294967296)
+            0x7FU,                                                         // pos fixint max (127)
+            0xE0U,                                                         // neg fixint min (-32)
+            0xCCU, 0xC8U,                                                  // kTagUint8 (200)
+            0xD3U, 0xFFU, 0xFFU, 0xFFU, 0xFFU, 0x00U, 0x00U, 0x00U, 0x00U, // kTagInt64 (-4294967296)
+        })};
+        MsgPackReader r{issBounds};
+        REQUIRE(r.read<double>() == 127.0);
+        REQUIRE(r.read<double>() == -32.0);
+        REQUIRE(r.read<double>() == 200.0);
+        REQUIRE(r.read<double>() == -4294967296.0);
+        REQUIRE(r.read<float>() == 127.0F);
+        REQUIRE(r.read<float>() == -32.0F);
+        REQUIRE(r.read<float>() == 200.0F);
+        REQUIRE(r.read<float>() == -4294967296.0F);
+    }
 }
 
 TEST_CASE("MsgPackReader reads strings, binary, arrays, and maps across all size tiers", "[morpheus.serialisation.msgpack.reader]")
@@ -295,6 +326,20 @@ TEST_CASE("MsgPackReader handles errors, truncation, wrong tags, and unwinding",
 
     SECTION("Exception unwinding in endComposite and endSequence does not terminate")
     {
+        struct UnwindGuard
+        {
+            MsgPackReader& reader;
+            bool isComposite;
+            ~UnwindGuard()
+            {
+                if (isComposite)
+                    reader.endComposite();
+                else
+                    reader.endSequence();
+            }
+        };
+
+        // Unwinding endComposite() pops matching Composite frame
         std::istringstream compIss{fromBytes({0x81U, 0xA1U, 'a', 0xC0U})};
         MsgPackReader r1{compIss};
         REQUIRE_THROWS_AS((
@@ -305,7 +350,22 @@ TEST_CASE("MsgPackReader handles errors, truncation, wrong tags, and unwinding",
                                   (void)r1.read<std::int32_t>();
                               }()),
                           MsgPackException);
+        REQUIRE_THROWS_AS(r1.endComposite(), MsgPackException);
 
+        // Unwinding endComposite() does NOT pop a Sequence frame
+        std::istringstream seqUnderCompIss{fromBytes({0x90U})};
+        MsgPackReader r1b{seqUnderCompIss};
+        REQUIRE_THROWS_AS((
+                              [&]
+                              {
+                                  (void)r1b.beginSequence();
+                                  UnwindGuard guard{r1b, true};
+                                  throw MsgPackException("boom");
+                              }()),
+                          MsgPackException);
+        REQUIRE_NOTHROW(r1b.endSequence());
+
+        // Unwinding endSequence() pops matching Sequence frame
         std::istringstream seqIss{fromBytes({0x91U, 0xC0U})};
         MsgPackReader r2{seqIss};
         REQUIRE_THROWS_AS((
@@ -315,6 +375,20 @@ TEST_CASE("MsgPackReader handles errors, truncation, wrong tags, and unwinding",
                                   (void)r2.read<std::int32_t>();
                               }()),
                           MsgPackException);
+        REQUIRE_THROWS_AS(r2.endSequence(), MsgPackException);
+
+        // Unwinding endSequence() does NOT pop a Composite frame
+        std::istringstream compUnderSeqIss{fromBytes({0x80U})};
+        MsgPackReader r2b{compUnderSeqIss};
+        REQUIRE_THROWS_AS((
+                              [&]
+                              {
+                                  r2b.beginComposite();
+                                  UnwindGuard guard{r2b, false};
+                                  throw MsgPackException("boom");
+                              }()),
+                          MsgPackException);
+        REQUIRE_NOTHROW(r2b.endComposite());
     }
 }
 
