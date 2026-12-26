@@ -99,9 +99,6 @@ SexpWriter::SexpWriter(std::ostream& stream, BinaryEncoding const binaryEncoding
 
 void SexpWriter::writeRaw(std::string_view const text)
 {
-    if (text.empty())
-        return;
-
     auto const written = static_cast<std::size_t>(mStream.rdbuf()->sputn(text.data(), static_cast<std::streamsize>(text.size())));
     if (written != text.size())
         throwSexpException("Error writing data to sexp stream. Attempted to write {} bytes, but only {} bytes were written.", text.size(), written);

@@ -62,6 +62,11 @@ TEST_CASE("Sexp reader special member functions and properties", "[morpheus.seri
 
     SexpReader hexReader{iss, BinaryEncoding::Hex};
     REQUIRE(hexReader.binaryEncoding() == BinaryEncoding::Hex);
+
+    SexpReader movedConstructed{std::move(hexReader)};
+    REQUIRE(movedConstructed.binaryEncoding() == BinaryEncoding::Hex);
+    movedConstructed = std::move(defaultReader);
+    REQUIRE(movedConstructed.binaryEncoding() == BinaryEncoding::Base64);
 }
 
 TEMPLATE_TEST_CASE("Sexp reader can read single native types",
@@ -76,7 +81,8 @@ TEMPLATE_TEST_CASE("Sexp reader can read single native types",
                    std::int64_t,
                    std::uint64_t,
                    float,
-                   double)
+                   double,
+                   long double)
 {
     if constexpr (std::is_same_v<TestType, bool>)
     {
@@ -204,9 +210,14 @@ TEST_CASE("Sexp reader parses composites, sequences, whitespace, escapes, and nu
     SECTION("Character integer types and long double")
     {
         {
-            std::istringstream iss{"65"};
+            std::istringstream iss{"0"};
             SexpReader reader{iss};
-            REQUIRE(reader.read<char16_t>() == char16_t{65});
+            REQUIRE(reader.read<char16_t>() == std::numeric_limits<char16_t>::min());
+        }
+        {
+            std::istringstream iss{"65535"};
+            SexpReader reader{iss};
+            REQUIRE(reader.read<char16_t>() == std::numeric_limits<char16_t>::max());
         }
         {
             std::istringstream iss{"66"};
@@ -214,12 +225,24 @@ TEST_CASE("Sexp reader parses composites, sequences, whitespace, escapes, and nu
             REQUIRE(reader.read<char32_t>() == char32_t{66});
         }
         {
-            std::istringstream iss{"67"};
+            auto const minStr = conf::fmt::format("{}", static_cast<std::int64_t>(std::numeric_limits<wchar_t>::min()));
+            std::istringstream iss{minStr};
             SexpReader reader{iss};
-            REQUIRE(reader.read<wchar_t>() == wchar_t{67});
+            REQUIRE(reader.read<wchar_t>() == std::numeric_limits<wchar_t>::min());
         }
         {
-            std::istringstream iss{"999999"};
+            auto const maxStr = conf::fmt::format("{}", static_cast<std::int64_t>(std::numeric_limits<wchar_t>::max()));
+            std::istringstream iss{maxStr};
+            SexpReader reader{iss};
+            REQUIRE(reader.read<wchar_t>() == std::numeric_limits<wchar_t>::max());
+        }
+        {
+            std::istringstream iss{"-1"};
+            SexpReader reader{iss};
+            REQUIRE_THROWS_AS(reader.read<char16_t>(), SexpException);
+        }
+        {
+            std::istringstream iss{"65536"};
             SexpReader reader{iss};
             REQUIRE_THROWS_AS(reader.read<char16_t>(), SexpException);
         }
@@ -244,6 +267,7 @@ TEST_CASE("Sexp reader rejects malformed inputs with SexpException", "[morpheus.
         REQUIRE_THROWS_AS(deserialiseSexp<std::uint8_t>("999"), SexpException);
         REQUIRE_THROWS_AS(deserialiseSexp<float>("not_a_float"), SexpException);
         REQUIRE_THROWS_AS(deserialiseSexp<double>("not_a_float"), SexpException);
+        REQUIRE_THROWS_AS(deserialiseSexp<long double>("not_a_float"), SexpException);
     }
 
     SECTION("Invalid strings and escapes")
@@ -332,10 +356,23 @@ TEST_CASE("Sexp reader rejects malformed inputs with SexpException", "[morpheus.
         REQUIRE_THROWS_AS((deserialiseSexp<conf::vt::indirect<std::vector<int>>>("((value (nope)))")), SexpException);
         REQUIRE_THROWS_AS((deserialiseSexp<std::optional<std::optional<int>>>("(some nope)")), SexpException);
 
-        // Sequence unwinding with remaining unread elements must not terminate
-        REQUIRE_THROWS_AS(deserialiseSexp<std::vector<int>>("(nope 2)"), SexpException);
+        // Sequence unwinding via makeScopedSequence with remaining unread elements pops its Sequence frame cleanly so outer composite remains intact
+        {
+            std::istringstream iss{"((inner (nope 2)) (next 42))"};
+            SexpReadSerialiser serialiser{std::in_place, iss};
+            auto outerScope = makeScopedComposite(serialiser.reader());
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    auto valueScope = makeScopedValue(serialiser.reader(), "inner");
+                    auto seqScope = makeScopedSequence(serialiser.reader());
+                    (void)serialiser.reader().read<int>();
+                }(),
+                SexpException);
+            REQUIRE(serialiser.deserialise<int>("next") == 42);
+        }
 
-        // Nesting depth boundary: 256 nested lists succeed, 257 throws SexpException
+        // Nesting depth boundary: 256 nested lists succeed, 257 throws SexpException with nesting depth error
         {
             std::string okNested(256, '(');
             okNested.append(256, ')');
@@ -346,7 +383,7 @@ TEST_CASE("Sexp reader rejects malformed inputs with SexpException", "[morpheus.
         {
             std::string tooDeep(257, '(');
             tooDeep.append(257, ')');
-            REQUIRE_THROWS_AS(deserialiseSexp<std::vector<int>>(tooDeep), SexpException);
+            REQUIRE_THROWS_WITH(deserialiseSexp<std::vector<int>>(tooDeep), Catch::Matchers::ContainsSubstring("nesting depth"));
         }
     }
 
