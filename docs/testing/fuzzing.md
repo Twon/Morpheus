@@ -149,11 +149,12 @@ cmake --build --preset <clang-preset> --target MorpheusCoreSerialisationJsonFuzz
 
 > **macOS note:** Apple Clang does not include `libclang_rt.fuzzer`. To run live libFuzzer locally on macOS, configure with Homebrew LLVM (`-DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++`). Corpus-replay works out of the box with Apple Clang.
 
-Run a fuzzer directly with a writable working corpus directory followed by the checked-in seed directory:
+Run a fuzzer directly from the selected preset's build directory with a writable working corpus directory followed by the checked-in seed directory (single-config presets in `CMakePresets.json` emit binaries under `build/<clang-preset>/build/bin/`, whereas multi-config Conan presets emit them under `build/bin/<Config>/`):
 
 ```bash
+FUZZ_BIN="build/<clang-preset>/build/bin/MorpheusCoreSerialisationJsonFuzz"
 mkdir -p /tmp/morpheus_json_corpus
-./build/bin/Debug/MorpheusCoreSerialisationJsonFuzz \
+"${FUZZ_BIN}" \
     -max_total_time=60 \
     -dict=libraries/core/fuzz/dicts/json.dict \
     /tmp/morpheus_json_corpus \
@@ -166,14 +167,14 @@ When libFuzzer finds a failure, it writes an artifact file such as `crash-<hash>
 
 ```bash
 # Reproduce a crash deterministically
-./build/bin/Debug/MorpheusCoreSerialisationJsonFuzz crash-<hash>
+"${FUZZ_BIN}" crash-<hash>
 
 # Shrink the reproducer to the smallest input that still triggers the bug
-./build/bin/Debug/MorpheusCoreSerialisationJsonFuzz \
+"${FUZZ_BIN}" \
     -minimize_crash=1 -max_total_time=30 crash-<hash>
 
 # Merge and minimize a working corpus back into the checked-in seed directory
-./build/bin/Debug/MorpheusCoreSerialisationJsonFuzz \
+"${FUZZ_BIN}" \
     -merge=1 \
     libraries/core/fuzz/corpus/serialisation_json_reader \
     /tmp/morpheus_json_corpus
