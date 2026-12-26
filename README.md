@@ -1,9 +1,23 @@
 # Morpheus
 
- [![Build](https://github.com/Twon/Morpheus/actions/workflows/ci.yml/badge.svg)](https://github.com/Twon/Morpheus/actions)
- [![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](https://raw.githubusercontent.com/twon/morpheus/master/LICENSE.MIT)
- [![GitHub Issues](https://img.shields.io/github/issues/twon/morpheus.svg)](http://github.com/twon/morpheus/issues)
- [![codecov](https://codecov.io/gh/Twon/Morpheus/branch/main/graph/badge.svg?token=1JmtZA8soP)](https://codecov.io/gh/Twon/Morpheus)
+[![C++23 / C++26](https://img.shields.io/badge/C%2B%2B-23%20%2F%2026-00599C?logo=cplusplus&logoColor=white)](CMakeLists.txt)
+[![CMake 4.0+](https://img.shields.io/badge/CMake-4.0%2B-064F8C?logo=cmake&logoColor=white)](CMakeLists.txt)
+[![Conan 2](https://img.shields.io/badge/Conan-2-6699CB)](conanfile.py)
+[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![GitHub Issues](https://img.shields.io/github/issues/twon/morpheus.svg)](https://github.com/Twon/Morpheus/issues)
+
+[![CI](https://github.com/Twon/Morpheus/actions/workflows/ci.yml/badge.svg)](https://github.com/Twon/Morpheus/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/Docs-Doxygen-blue)](https://github.com/Twon/Morpheus/actions/workflows/documentation.yml)
+[![codecov](https://codecov.io/gh/Twon/Morpheus/branch/main/graph/badge.svg?token=1JmtZA8soP)](https://codecov.io/gh/Twon/Morpheus)
+[![Platforms](https://img.shields.io/badge/Platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](https://github.com/Twon/Morpheus/actions/workflows/cmake.yml)
+[![Graphics APIs](https://img.shields.io/badge/Graphics-Vulkan%20%7C%20Metal%20%7C%20DX12%20%7C%20OpenGL%204-informational)](libraries/gfx)
+
+[![Tests](https://img.shields.io/badge/Tests-Catch2%20v3-brightgreen)](cmake/morpheus_add_tests.cmake)
+[![Mutation Testing](https://img.shields.io/badge/Mutation%20Testing-Mull-blueviolet)](https://github.com/Twon/Morpheus/actions/workflows/mutation_testing.yml)
+[![Fuzzing](https://img.shields.io/badge/Fuzzing-libFuzzer-orange)](https://github.com/Twon/Morpheus/actions/workflows/fuzzing.yml)
+[![Sanitizers](https://img.shields.io/badge/Sanitizers-ASan%20%7C%20UBSan%20%7C%20TSan-yellow)](https://github.com/Twon/Morpheus/actions/workflows/sanitizers.yml)
+[![Static Analysis](https://img.shields.io/badge/Static%20Analysis-clang--tidy%20%7C%20IWYU-blue)](https://github.com/Twon/Morpheus/actions/workflows/clang-tidy.yml)
+[![Header Verification](https://img.shields.io/badge/Header%20Verification-Enabled-success)](https://github.com/Twon/Morpheus/actions/workflows/verify_headers.yml)
 
 ![Coverage](https://codecov.io/gh/Twon/Morpheus/branch/main/graphs/sunburst.svg?token=1JmtZA8soP)
 
