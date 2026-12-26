@@ -19,6 +19,7 @@ TEST_CASE("Serialisatoin exception helpers", "[morpheus.serialisation.exception.
     REQUIRE_THROWS_AS(throwJsonException("Tesst Json exception"), JsonException);
     REQUIRE_THROWS_AS(throwTextException("Test text exception"), TextException);
     REQUIRE_THROWS_AS(throwSexpException("Test sexp exception"), SexpException);
+    REQUIRE_THROWS_AS(throwXmlException("Test XML exception"), XmlException);
 }
 
 } // namespace morpheus::serialisation

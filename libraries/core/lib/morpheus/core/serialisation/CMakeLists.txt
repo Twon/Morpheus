@@ -20,6 +20,8 @@ target_sources(MorpheusCore
             text_writer.hpp
             write_serialiser.hpp
             write_serialiser_decl.hpp
+            xml_reader.hpp
+            xml_writer.hpp
      PRIVATE
         binary_encoding.cpp
         exceptions.cpp
@@ -29,6 +31,8 @@ target_sources(MorpheusCore
         sexp_writer.cpp
         text_reader.cpp
         text_writer.cpp
+        xml_reader.cpp
+        xml_writer.cpp
 )
 
 target_link_libraries(MorpheusCore
