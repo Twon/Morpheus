@@ -1,6 +1,7 @@
 #pragma once
 
 #include "morpheus/core/base/scoped_action.hpp"
+#include "morpheus/core/conformance/utility.hpp"
 #include "morpheus/core/meta/concepts/constructible.hpp"
 #include "morpheus/core/serialisation/concepts/reader.hpp"
 
@@ -63,7 +64,7 @@ public:
 #if (__cpp_explicit_this_parameter >= 202110)
     /// Access the underlying reader.
     // template <typename Self>
-    [[nodiscard]] auto reader(this auto&& self) noexcept -> decltype(auto) { return std::forward_like<decltype(self)>(self.mReader); }
+    [[nodiscard]] auto reader(this auto&& self) noexcept -> decltype(auto) { return conf::forward_like<decltype(self)>(self.mReader); }
 #else
     /// Access the underlying reader.
     [[nodiscard]] ReaderType& reader() noexcept { return mReader; }
