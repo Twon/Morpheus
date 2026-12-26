@@ -2,19 +2,15 @@
 
 #include <libassert/assert.hpp>
 
-#include <boost/archive/iterators/base64_from_binary.hpp>
-#include <boost/archive/iterators/transform_width.hpp>
-
 #include <rapidjson/rapidjson.h>
-
-#include <algorithm>
 
 namespace morpheus::serialisation
 {
 
-JsonWriter::JsonWriter(std::ostream& stream)
+JsonWriter::JsonWriter(std::ostream& stream, BinaryEncoding const binaryEncoding)
     : mStream(stream)
     , mJsonWriter(mStream)
+    , mBinaryEncoding(binaryEncoding)
 {}
 
 void JsonWriter::beginComposite()
@@ -121,16 +117,8 @@ void JsonWriter::write(std::string_view const value)
 
 void JsonWriter::write(std::span<std::byte const> const value)
 {
-    using namespace boost::archive::iterators;
-    using base64_enc = base64_from_binary<transform_width<unsigned char const*, 6, 8>>;
-
-    auto const* const data = reinterpret_cast<unsigned char const*>(value.data());
-    std::string encoded(base64_enc(data), base64_enc(data + value.size()));
-
-    // Add RFC-compliant Base64 padding if the input size is not a multiple of 3.
-    encoded.append((3 - value.size() % 3) % 3, '=');
-
-    write(std::string_view(encoded));
+    auto const encoded = encodeBinary(value, mBinaryEncoding);
+    ASSERT(mJsonWriter.String(encoded.data(), static_cast<rapidjson::SizeType>(encoded.size())));
 }
 
 } // namespace morpheus::serialisation
