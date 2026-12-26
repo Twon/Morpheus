@@ -7,6 +7,8 @@
 #include "morpheus/core/serialisation/json_writer.hpp"
 #include "morpheus/core/serialisation/read_serialiser.hpp"
 #include "morpheus/core/serialisation/serialise.hpp"
+#include "morpheus/core/serialisation/sexp_reader.hpp"
+#include "morpheus/core/serialisation/sexp_writer.hpp"
 #include "morpheus/core/serialisation/text_reader.hpp"
 #include "morpheus/core/serialisation/text_writer.hpp"
 #include "morpheus/core/serialisation/write_serialiser.hpp"
@@ -22,5 +24,8 @@ using JsonReadSerialiser = ReadSerialiser<JsonReader>;
 
 using TextWriteSerialiser = WriteSerialiser<TextWriter>;
 using TextReadSerialiser = ReadSerialiser<TextReader>;
+
+using SexpWriteSerialiser = WriteSerialiser<SexpWriter>;
+using SexpReadSerialiser = ReadSerialiser<SexpReader>;
 
 } // namespace morpheus::serialisation
