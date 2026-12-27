@@ -1,0 +1,49 @@
+### 0.1.0 <small>December 27, 2026</small> { id="0.1.0" }
+
+- Compiler abstractions
+    - Platform architecture
+    - Compiler type & version
+    - Attributes (noinline, cold, sanitizers)
+- Cross compiler standard library conformance layer
+    - bit_cast
+    - coroutine support
+    - date
+    - expected
+    - format
+    - out_ptr
+    - print
+    - ranges
+    - scan
+    - source_location
+    - stacktrace
+    - unreachable
+    - value_types
+- Added native serialisation for type:
+    - C++ fundamental types
+    - Adapters for:
+        - automatic aggregate seriailisation
+        - std containers
+        - std chrono and date types
+        - std optional, std variant, std any and std value
+        - std string and std string_view
+        - std vector and std array
+        - boost::dynamic_bitset
+        - boost::circular_buffer
+        - boost::uuid
+        - ankerl::unordered_dense_hashmap
+        - ankerl::unordered_dense_set
+    - Binary to text adapters
+        - Hexadecimal format
+        - Base64 encoded format
+- Added Seririalisation readers and writers for:
+    - Binary formats:
+        - Pure binary encoded format
+        - MsgPack serialisation support
+    - Text formats
+        - JSON 1.1 text format
+        - XML 1.0 text format
+        - YAML 1.2 Core Schema format
+    - Performance benchmarks
+    - Fuzzing harnsess
+- Functional utilities
+    - Function currying
