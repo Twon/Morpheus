@@ -55,6 +55,8 @@
 <li class="toctree-l2"><a class="reference internal" href="#supported-formats">Supported Formats</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#binary">Binary</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#json">JSON</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#text">Text</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#configurable-binary-encoding">Configurable Binary Encoding</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#usage-guide">Usage Guide</a><ul>
@@ -123,6 +125,7 @@
 <p>Currently, the framework supports:</p>
 <ul class="simple">
 <li><p><strong>JSON</strong>: A human-readable text format, implemented via RapidJSON.</p></li>
+<li><p><strong>Text</strong>: A lightweight native text format supporting <code class="docutils literal notranslate"><span class="pre">Compact</span></code>, <code class="docutils literal notranslate"><span class="pre">Indented</span></code>, and box-drawing <code class="docutils literal notranslate"><span class="pre">Tree</span></code> layouts.</p></li>
 <li><p><strong>Binary</strong>: A high-performance, compact format for storage and transmission.</p></li>
 </ul>
 <p>In the future, support is planned for additional formats including XML, YAML, BSON, S-Expressions (SEXP), TOML, FlatBuffers, MessagePack, and Protobuf.</p>
@@ -159,6 +162,23 @@
 <section id="json">
 <h3>JSON<a class="headerlink" href="#json" title="Link to this heading"></a></h3>
 <p>The JSON format provides a human-readable representation of data. It is implemented using the RapidJSON library and supports all standard JSON data types.</p>
+</section>
+<section id="text">
+<h3>Text<a class="headerlink" href="#text" title="Link to this heading"></a></h3>
+<p>The Text format (<code class="docutils literal notranslate"><span class="pre">TextWriter</span></code> / <code class="docutils literal notranslate"><span class="pre">TextReader</span></code>, aliased as <code class="docutils literal notranslate"><span class="pre">TextWriteSerialiser</span></code> / <code class="docutils literal notranslate"><span class="pre">TextReadSerialiser</span></code>) supports three layout modes via <code class="docutils literal notranslate"><span class="pre">TextFormat</span></code>:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">TextFormat::Compact</span></code></strong>: Whitespace-delimited stream with length-prefixed strings and size-prefixed sequences for minimal overhead.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">TextFormat::Indented</span></code></strong> (default): Streaming human-readable indented outline (<code class="docutils literal notranslate"><span class="pre">key:</span> <span class="pre">value</span></code> and <code class="docutils literal notranslate"><span class="pre">-</span> <span class="pre">item</span></code> lines).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">TextFormat::Tree</span></code></strong>: Hierarchical box-drawing tree using UTF-8 connectors (<code class="docutils literal notranslate"><span class="pre">├─</span></code>, <code class="docutils literal notranslate"><span class="pre">└─</span></code>, <code class="docutils literal notranslate"><span class="pre">│</span></code>).</p></li>
+</ul>
+</section>
+<section id="configurable-binary-encoding">
+<h3>Configurable Binary Encoding<a class="headerlink" href="#configurable-binary-encoding" title="Link to this heading"></a></h3>
+<p>All textual readers and writers (including <code class="docutils literal notranslate"><span class="pre">JsonWriter</span></code>/<code class="docutils literal notranslate"><span class="pre">JsonReader</span></code>, <code class="docutils literal notranslate"><span class="pre">TextWriter</span></code>/<code class="docutils literal notranslate"><span class="pre">TextReader</span></code>, and future text formats) accept a <code class="docutils literal notranslate"><span class="pre">BinaryEncoding</span></code> parameter to control how raw byte blobs (<code class="docutils literal notranslate"><span class="pre">std::span&lt;std::byte</span> <span class="pre">const&gt;</span></code> / <code class="docutils literal notranslate"><span class="pre">std::vector&lt;std::byte&gt;</span></code>) are represented:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">BinaryEncoding::Base64</span></code></strong> (default): RFC 4648 Base64 encoding.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">BinaryEncoding::Hex</span></code></strong>: Uppercase hexadecimal encoding (two hex digits per byte, case-insensitive on read).</p></li>
+</ul>
 </section>
 </section>
 <section id="usage-guide">
@@ -253,7 +273,7 @@
 <li><p><strong>Vocabulary Types</strong>: <code class="docutils literal notranslate"><span class="pre">std::optional</span></code>, <code class="docutils literal notranslate"><span class="pre">std::variant</span></code> (including <code class="docutils literal notranslate"><span class="pre">std::monostate</span></code>), <code class="docutils literal notranslate"><span class="pre">std::pair</span></code>, and <code class="docutils literal notranslate"><span class="pre">std::tuple</span></code>.</p></li>
 <li><p><strong>Smart Pointers</strong>: <code class="docutils literal notranslate"><span class="pre">std::unique_ptr</span></code> and <code class="docutils literal notranslate"><span class="pre">std::shared_ptr</span></code>.</p></li>
 <li><p><strong>Time</strong>: <code class="docutils literal notranslate"><span class="pre">std::chrono::duration</span></code> and <code class="docutils literal notranslate"><span class="pre">std::chrono::time_point</span></code>. In textual formats (JSON), these produce human-readable strings like <code class="docutils literal notranslate"><span class="pre">&quot;100ms&quot;</span></code>.</p></li>
-<li><p><strong>Bytes</strong>: <code class="docutils literal notranslate"><span class="pre">std::byte</span></code> is supported as a primitive. Arrays of bytes (such as <code class="docutils literal notranslate"><span class="pre">std::vector&lt;std::byte&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">std::span&lt;std::byte</span> <span class="pre">const&gt;</span></code>) are automatically encoded as <strong>Base64 strings</strong> in JSON to ensure compact and efficient storage of binary blobs.</p></li>
+<li><p><strong>Bytes</strong>: <code class="docutils literal notranslate"><span class="pre">std::byte</span></code> is supported as a primitive. Arrays of bytes (such as <code class="docutils literal notranslate"><span class="pre">std::vector&lt;std::byte&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">std::span&lt;std::byte</span> <span class="pre">const&gt;</span></code>) are automatically encoded as <strong>Base64 or hexidimal strings</strong> in JSON to ensure compact and efficient storage of binary blobs.</p></li>
 </ul>
 </section>
 <section id="formatting-adapters-hex">
