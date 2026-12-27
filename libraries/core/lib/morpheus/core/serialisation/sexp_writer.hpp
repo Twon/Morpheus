@@ -101,6 +101,8 @@ public:
     void write(float value);
     /// Write a double precision floating point value to the serialisation.
     void write(double value);
+    /// Write an extended precision floating point value to the serialisation.
+    void write(long double value);
 
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::write(std::string_view const)
     void write(std::string_view value);
@@ -136,6 +138,7 @@ private:
 
         Kind kind = Kind::Composite;
         bool hasItems = false;
+        int uncaughtExceptions = 0;
     };
 
     void writeRaw(std::string_view text);

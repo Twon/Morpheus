@@ -192,13 +192,14 @@ TEST_CASE("Sexp serialisation can roundtrip Boost and nested composite types", "
     constexpr boost::uuids::uuid uuid{
         {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10}
     };
-    NestedConfig const config{
-        "Morpheus Engine",
-        {1, 2, 3},
-        std::nullopt,
-        std::chrono::seconds{30},
-        {std::byte{0x0A}, std::byte{0x14}, std::byte{0x1E}},
-        testing::SimpleTuple{7, true, {std::byte{1}, std::byte{2}}}
+    NestedConfig config;
+    config.name = "Morpheus Engine";
+    config.ids = {1, 2, 3};
+    config.retries = std::nullopt;
+    config.timeout = std::chrono::seconds{30};
+    config.token = {std::byte{0x0A}, std::byte{0x14}, std::byte{0x1E}};
+    config.nested = testing::SimpleTuple{
+        7, true, {std::byte{1}, std::byte{2}}
     };
 
     NestedConfig const emptyConfig{"", {}, 5, std::chrono::seconds{0}, {}, std::nullopt};

@@ -66,7 +66,8 @@ TEMPLATE_TEST_CASE("Sexp writer can write single native types",
                    std::int64_t,
                    std::uint64_t,
                    float,
-                   double)
+                   double,
+                   long double)
 {
     if constexpr (std::is_same_v<TestType, bool>)
     {
@@ -451,6 +452,37 @@ TEST_CASE("Sexp writer error handling and exception unwinding", "[morpheus.seria
                 }(),
                 std::runtime_error);
             writer.endComposite();
+        }
+
+        // Serialising inside a destructor during an unrelated active exception must still emit all closing delimiters
+        {
+            std::string captured;
+            struct DestructorSerialiser
+            {
+                std::string& out;
+                ~DestructorSerialiser()
+                {
+                    std::ostringstream oss;
+                    SexpWriter writer{oss};
+                    writer.beginComposite();
+                    writer.beginValue("items");
+                    writer.beginSequence();
+                    writer.write(std::int32_t{1});
+                    writer.write(std::int32_t{2});
+                    writer.endSequence();
+                    writer.endValue();
+                    writer.endComposite();
+                    out = oss.str();
+                }
+            };
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    DestructorSerialiser const serialiseOnUnwind{captured};
+                    throw std::runtime_error("unrelated active exception");
+                }(),
+                std::runtime_error);
+            REQUIRE(captured == "((items (1 2)))");
         }
     }
 }
