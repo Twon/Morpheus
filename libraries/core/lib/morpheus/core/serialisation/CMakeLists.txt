@@ -14,8 +14,8 @@ target_sources(MorpheusCore
             serialise.hpp
             serialisers.hpp
             sexp_reader.hpp
-        sexp_writer.hpp
-        text_format.hpp
+            sexp_writer.hpp
+            text_format.hpp
             text_reader.hpp
             text_writer.hpp
             write_serialiser.hpp
