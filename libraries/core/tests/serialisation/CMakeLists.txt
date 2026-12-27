@@ -17,6 +17,9 @@ target_sources(MorpheusCoreTests
         text_roundtrip.tests.cpp
         text_writer.tests.cpp
         write_serialiser.tests.cpp
+        xml_reader.tests.cpp
+        xml_roundtrip.tests.cpp
+        xml_writer.tests.cpp
 )
 
 add_subdirectory(adapters)
