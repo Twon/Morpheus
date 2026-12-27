@@ -682,6 +682,15 @@ TEST_CASE("Error handling test cases for unexpected errors in the input Json str
                                     ContainsSubstring("Expected key value") && ContainsSubstring("actual key incorrect_key"));
             }
         }
+        WHEN("Deserialising from Json with trailing garbage after the closing brace")
+        {
+            auto const* const jsonText = R"({"value":100}\u0000)";
+            THEN("Ensure endComposite() throws JsonException instead of terminating")
+            {
+                using Catch::Matchers::ContainsSubstring;
+                REQUIRE_THROWS_WITH(test::deserialise<IntegralType>(jsonText, false), ContainsSubstring("kParseErrorDocumentRootNotSingular"));
+            }
+        }
     }
 }
 

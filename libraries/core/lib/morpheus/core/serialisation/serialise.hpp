@@ -27,18 +27,16 @@ template <concepts::ReadSerialiser Serialiser, concepts::ReadSerialisableInsrusi
 auto deserialise(Serialiser& serialiser, std::type_identity<Type>) -> Type
 {
     Type value;
-    serialiser.reader().beginComposite();
+    auto const scope = makeScopedComposite(serialiser.reader());
     value.deserialise(serialiser);
-    serialiser.reader().endComposite();
     return value;
 }
 
 template <concepts::ReadSerialiser Serialiser, concepts::ReadSerialisableInsrusive Type>
 auto deserialise(Serialiser& serialiser, Type& value) -> void
 {
-    serialiser.reader().beginComposite();
+    auto const scope = makeScopedComposite(serialiser.reader());
     value.deserialise(serialiser);
-    serialiser.reader().endComposite();
 }
 
 } // namespace defaults

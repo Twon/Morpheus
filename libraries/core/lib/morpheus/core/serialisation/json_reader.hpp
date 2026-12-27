@@ -2,6 +2,7 @@
 
 #include "morpheus/core/base/export.hpp"
 #include "morpheus/core/functional/overload.hpp"
+#include "morpheus/core/serialisation/binary_encoding.hpp"
 #include "morpheus/core/serialisation/concepts/reader_archetype.hpp"
 #include "morpheus/core/serialisation/exceptions.hpp"
 
@@ -57,7 +58,11 @@ public:
     /// Json reader take in a stream of json to extract data members from.
     /// \param[in] stream Stream used to read in the json source.  This must outlive the reader as its held by reference.
     /// \param[in] validate If true, the json will be validated against the schema.  If false, no validation is performed.
-    explicit JsonReader(std::istream& stream, bool validate = true);
+    /// \param[in] binaryEncoding The textual encoding expected for raw byte sequences.
+    explicit JsonReader(std::istream& stream, bool validate = true, BinaryEncoding binaryEncoding = BinaryEncoding::Base64);
+
+    /// Query the configured binary encoding for raw byte sequences.
+    [[nodiscard]] BinaryEncoding binaryEncoding() const noexcept { return mBinaryEncoding; }
 
     explicit JsonReader(JsonReader const& rhs) = delete;
     JsonReader& operator=(JsonReader const& rhs) = delete;
@@ -254,6 +259,7 @@ private:
     std::optional<EventValue> mPendingEvent;
     bool mValidate = true;
     bool mHasError = false;
+    BinaryEncoding mBinaryEncoding = BinaryEncoding::Base64;
 };
 
 } // namespace morpheus::serialisation

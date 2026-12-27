@@ -1,5 +1,6 @@
 target_sources(MorpheusCoreTests
     PRIVATE
+        binary_encoding.tests.cpp
         binary_reader.tests.cpp
         binary_roundtrip.tests.cpp
         binary_writer.tests.cpp
@@ -9,6 +10,9 @@ target_sources(MorpheusCoreTests
         json_roundtrip.tests.cpp
         json_writer.tests.cpp
         read_serialiser.tests.cpp
+        text_reader.tests.cpp
+        text_roundtrip.tests.cpp
+        text_writer.tests.cpp
         write_serialiser.tests.cpp
 )
 
