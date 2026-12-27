@@ -109,6 +109,7 @@ jobs:
             --target \
               MorpheusCoreSerialisationJsonFuzz \
               MorpheusCoreSerialisationBinaryFuzz \
+              MorpheusCoreSerialisationXmlFuzz \
               MorpheusCoreConversionChronoFuzz \
               MorpheusApplicationVersionFuzz \
               MorpheusApplicationPoFuzz
@@ -154,6 +155,7 @@ jobs:
 
           run_fuzzer MorpheusCoreSerialisationJsonFuzz libraries/core/fuzz/corpus/serialisation_json_reader "-dict=libraries/core/fuzz/dicts/json.dict"
           run_fuzzer MorpheusCoreSerialisationBinaryFuzz libraries/core/fuzz/corpus/serialisation_binary_reader
+          run_fuzzer MorpheusCoreSerialisationXmlFuzz libraries/core/fuzz/corpus/serialisation_xml_reader "-dict=libraries/core/fuzz/dicts/xml.dict"
           run_fuzzer MorpheusCoreConversionChronoFuzz libraries/core/fuzz/corpus/conversion_chrono
           run_fuzzer MorpheusApplicationVersionFuzz libraries/application/fuzz/corpus/version_scan
           run_fuzzer MorpheusApplicationPoFuzz libraries/application/fuzz/corpus/po_options
