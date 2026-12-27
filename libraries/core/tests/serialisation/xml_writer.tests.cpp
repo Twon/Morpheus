@@ -379,6 +379,8 @@ TEST_CASE("XML writer error handling", "[morpheus.serialisation.xml_writer.error
             writer.write(std::int32_t{42});
             writer.endValue();
             writer.endComposite();
+            // Frame stack must now be completely empty (verifies inner Composite was popped alongside inner Sequence)
+            REQUIRE_THROWS_AS(writer.endComposite(), XmlException);
         }
 
         // Unwinding endSequence() pops only a Sequence frame and leaves a Composite frame intact

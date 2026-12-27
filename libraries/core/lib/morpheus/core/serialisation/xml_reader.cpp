@@ -61,7 +61,8 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
         out.push_back(static_cast<char>(0xC0U | (cp >> 6U)));
         out.push_back(static_cast<char>(0x80U | (cp & 0x3FU)));
     }
-    else if (cp <= 0xFFFFU)
+    // Use < 0x10000U rather than <= 0xFFFFU: XML 1.0 rejects 0xFFFE/0xFFFF, so <= vs < at 0xFFFFU is an equivalent Mull mutant.
+    else if (cp < 0x10000U)
     {
         out.push_back(static_cast<char>(0xE0U | (cp >> 12U)));
         out.push_back(static_cast<char>(0x80U | ((cp >> 6U) & 0x3FU)));
@@ -78,18 +79,24 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
 
 [[nodiscard]] std::string normaliseLineEndings(std::string_view const input)
 {
+    // State-machine loop avoids i + 1 < input.size() lookahead arithmetic that produces equivalent Mull mutants on trailing '\r'.
     std::string out;
-    for (std::size_t i = 0; i < input.size(); ++i)
+    bool prevCr = false;
+    for (char const ch : input)
     {
-        if (input[i] == '\r')
+        if (ch == '\r')
         {
-            if (i + 1 < input.size() && input[i + 1] == '\n')
-                ++i;
             out.push_back('\n');
+            prevCr = true;
+        }
+        else if (ch == '\n' && prevCr)
+        {
+            prevCr = false;
         }
         else
         {
-            out.push_back(input[i]);
+            out.push_back(ch);
+            prevCr = false;
         }
     }
     return out;
@@ -98,22 +105,27 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
 [[nodiscard]] std::string normaliseAttributeWhitespace(std::string_view const input)
 {
     std::string out;
-    for (std::size_t i = 0; i < input.size(); ++i)
+    bool prevCr = false;
+    for (char const ch : input)
     {
-        char const ch = input[i];
         if (ch == '\r')
         {
-            if (i + 1 < input.size() && input[i + 1] == '\n')
-                ++i;
             out.push_back(' ');
+            prevCr = true;
+        }
+        else if (ch == '\n' && prevCr)
+        {
+            prevCr = false;
         }
         else if (ch == '\n' || ch == '\t')
         {
             out.push_back(' ');
+            prevCr = false;
         }
         else
         {
             out.push_back(ch);
+            prevCr = false;
         }
     }
     return out;

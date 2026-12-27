@@ -139,8 +139,9 @@ TEST_CASE("XML reader parses prolog, comments, attributes, entities, and self-cl
     SECTION("Named and numeric character references, line endings, BOM, CDATA, comments, and attribute normalisation")
     {
         REQUIRE(deserialiseXml<std::string>("<root>&amp;&lt;&gt;&quot;&apos;</root>") == "&<>\"'");
-        REQUIRE(deserialiseXml<std::string>("<root>&#65;&#x42;&#X43;&#x09;&#x0A;&#x0D;</root>") == "ABC\t\n\r");
-        REQUIRE(deserialiseXml<std::string>("<root>&#xE9;&#xFF;&#x2603;&#x1F600;</root>") == "\xC3\xA9\xC3\xBF\xE2\x98\x83\xF0\x9F\x98\x80");
+        REQUIRE(deserialiseXml<std::string>("<root>&#65;&#x42;&#X43;&#x09;&#x0A;&#x0D;&#x20;</root>") == "ABC\t\n\r ");
+        REQUIRE(deserialiseXml<std::string>("<root>&#xE9;&#xFF;&#x7FF;&#x2603;&#xD7FF;&#xE000;&#xFFFD;&#x10000;&#x1F600;&#x10FFFF;</root>") ==
+                "\xC3\xA9\xC3\xBF\xDF\xBF\xE2\x98\x83\xED\x9F\xBF\xEE\x80\x80\xEF\xBF\xBD\xF0\x90\x80\x80\xF0\x9F\x98\x80\xF4\x8F\xBF\xBF");
         REQUIRE(deserialiseXml<std::string>("<root/>") == "");
         REQUIRE(deserialiseXml<std::string>("<root>  preserve spaces  </root>") == "  preserve spaces  ");
         REQUIRE(deserialiseXml<std::byte>("<root>42</root>") == std::byte{42});
@@ -155,7 +156,13 @@ TEST_CASE("XML reader parses prolog, comments, attributes, entities, and self-cl
         REQUIRE(deserialiseXml<std::string>("<root>A<!--c-->B<?pi?>C<![CDATA[<&>\r\nD]]></root>") == "ABC<&>\nD");
         REQUIRE(deserialiseXml<std::string>("<root><!--c-->  </root>") == "  ");
 
-        // Valid XML 1.0 tag names including namespace prefix and Unicode
+        // Valid XML 1.0 tag names including boundary ASCII chars ('A','Z','z','0','9', 0x80), namespace prefix, and Unicode
+        REQUIRE(deserialiseXml<int>("<A>1</A>") == 1);
+        REQUIRE(deserialiseXml<int>("<Z>2</Z>") == 2);
+        REQUIRE(deserialiseXml<int>("<z>3</z>") == 3);
+        REQUIRE(deserialiseXml<int>("<a0>4</a0>") == 4);
+        REQUIRE(deserialiseXml<int>("<a9>5</a9>") == 5);
+        REQUIRE(deserialiseXml<int>("<\x80>6</\x80>") == 6);
         REQUIRE(deserialiseXml<int>("<ns:tag>7</ns:tag>") == 7);
         REQUIRE(deserialiseXml<int>("<caf\xC3\xA9>8</caf\xC3\xA9>") == 8); // codespell:ignore caf
 
@@ -269,6 +276,8 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
         REQUIRE_THROWS_AS(deserialiseXml<int>("<!-- unterminated"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<int>("\xEF\x00<root>1</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<int>("<1>42</1>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>("<[>1</[>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>("<a;>1</a;>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<int>("<-a>1</-a>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<int>("<a!b>1</a!b>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<int>(R"(<root a="1"b="2">1</root>)"), XmlException);
