@@ -157,7 +157,7 @@ TEST_CASE("XML reader parses prolog, comments, attributes, entities, and self-cl
 
         // Valid XML 1.0 tag names including namespace prefix and Unicode
         REQUIRE(deserialiseXml<int>("<ns:tag>7</ns:tag>") == 7);
-        REQUIRE(deserialiseXml<int>("<caf\xC3\xA9>8</caf\xC3\xA9>") == 8);
+        REQUIRE(deserialiseXml<int>("<caf\xC3\xA9>8</caf\xC3\xA9>") == 8); // codespell:ignore caf
 
         // Attribute whitespace normalisation vs explicit references
         {
