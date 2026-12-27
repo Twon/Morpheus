@@ -1,5 +1,6 @@
 #include "morpheus/core/serialisation/xml_reader.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <charconv>
 #include <concepts>
@@ -33,11 +34,95 @@ using Traits = std::istream::traits_type;
     return isAsciiWhitespace(ch) || ch == '>' || ch == '/' || ch == '=';
 }
 
+[[nodiscard]] constexpr bool isXmlNameStartChar(unsigned char const uch) noexcept
+{
+    return (uch >= 'A' && uch <= 'Z') || (uch >= 'a' && uch <= 'z') || uch == '_' || uch == ':' || uch >= 0x80U;
+}
+
+[[nodiscard]] constexpr bool isXmlNameChar(unsigned char const uch) noexcept
+{
+    return isXmlNameStartChar(uch) || (uch >= '0' && uch <= '9') || uch == '-' || uch == '.';
+}
+
+[[nodiscard]] constexpr bool isValidXml10Codepoint(std::uint32_t const cp) noexcept
+{
+    return cp == 0x09U || cp == 0x0AU || cp == 0x0DU || (cp >= 0x20U && cp <= 0xD7FFU) || (cp >= 0xE000U && cp <= 0xFFFDU) ||
+           (cp >= 0x10000U && cp <= 0x10FFFFU);
+}
+
+void appendUtf8(std::string& out, std::uint32_t const cp)
+{
+    if (cp <= 0x7FU)
+    {
+        out.push_back(static_cast<char>(cp));
+    }
+    else if (cp <= 0x7FFU)
+    {
+        out.push_back(static_cast<char>(0xC0U | (cp >> 6U)));
+        out.push_back(static_cast<char>(0x80U | (cp & 0x3FU)));
+    }
+    else if (cp <= 0xFFFFU)
+    {
+        out.push_back(static_cast<char>(0xE0U | (cp >> 12U)));
+        out.push_back(static_cast<char>(0x80U | ((cp >> 6U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | (cp & 0x3FU)));
+    }
+    else
+    {
+        out.push_back(static_cast<char>(0xF0U | (cp >> 18U)));
+        out.push_back(static_cast<char>(0x80U | ((cp >> 12U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | ((cp >> 6U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | (cp & 0x3FU)));
+    }
+}
+
+[[nodiscard]] std::string normaliseLineEndings(std::string_view const input)
+{
+    std::string out;
+    for (std::size_t i = 0; i < input.size(); ++i)
+    {
+        if (input[i] == '\r')
+        {
+            if (i + 1 < input.size() && input[i + 1] == '\n')
+                ++i;
+            out.push_back('\n');
+        }
+        else
+        {
+            out.push_back(input[i]);
+        }
+    }
+    return out;
+}
+
+[[nodiscard]] std::string normaliseAttributeWhitespace(std::string_view const input)
+{
+    std::string out;
+    for (std::size_t i = 0; i < input.size(); ++i)
+    {
+        char const ch = input[i];
+        if (ch == '\r')
+        {
+            if (i + 1 < input.size() && input[i + 1] == '\n')
+                ++i;
+            out.push_back(' ');
+        }
+        else if (ch == '\n' || ch == '\t')
+        {
+            out.push_back(' ');
+        }
+        else
+        {
+            out.push_back(ch);
+        }
+    }
+    return out;
+}
+
 [[nodiscard]] std::string unescapeXml(std::string_view const input)
 {
     constexpr int kDecimalBase = 10;
     constexpr int kHexBase = 16;
-    constexpr unsigned int kMaxByteCodepoint = 0xFFU;
 
     std::string out;
     std::size_t pos = 0;
@@ -92,13 +177,13 @@ using Traits = std::istream::traits_type;
             if (digits.empty())
                 throwXmlException("Empty numeric character reference '&#{};'.", entity.substr(1));
 
-            unsigned int codepoint = 0;
+            std::uint32_t codepoint = 0;
             auto const* const begin = digits.data();
             auto const* const end = digits.data() + digits.size();
             auto const res = std::from_chars(begin, end, codepoint, base);
-            if (res.ec != std::errc{} || res.ptr != end || codepoint > kMaxByteCodepoint)
+            if (res.ec != std::errc{} || res.ptr != end || !isValidXml10Codepoint(codepoint))
                 throwXmlException("Invalid numeric character reference '&{};'.", entity);
-            out.push_back(static_cast<char>(codepoint));
+            appendUtf8(out, codepoint);
         }
         else
         {
@@ -143,12 +228,43 @@ void skipComment(std::streambuf& buf)
     }
 }
 
+[[nodiscard]] std::string readCdataSection(std::streambuf& buf)
+{
+    constexpr std::string_view kPrefix = "[CDATA[";
+    for (char const expected : kPrefix)
+    {
+        if (buf.sbumpc() != static_cast<unsigned char>(expected))
+            throwXmlException("Unsupported XML declaration or malformed CDATA section.");
+    }
+
+    std::string raw;
+    int prev2 = 0;
+    int prev1 = 0;
+    while (true)
+    {
+        int const c = buf.sbumpc();
+        if (c == Traits::eof())
+            throwXmlException("Unterminated XML CDATA section.");
+        if (prev2 == ']' && prev1 == ']' && c == '>')
+        {
+            raw.resize(raw.size() - 2);
+            return normaliseLineEndings(raw);
+        }
+        raw.push_back(static_cast<char>(c));
+        prev2 = prev1;
+        prev1 = c;
+    }
+}
+
 [[nodiscard]] std::string readXmlName(std::streambuf& buf)
 {
     std::string name;
     int ch = buf.sgetc();
     while (ch != Traits::eof() && !isTagDelimiter(static_cast<char>(ch)))
     {
+        auto const uch = static_cast<unsigned char>(ch);
+        if (name.empty() ? !isXmlNameStartChar(uch) : !isXmlNameChar(uch))
+            throwXmlException("Invalid character '{}' in XML name.", static_cast<char>(ch));
         name.push_back(static_cast<char>(ch));
         ch = buf.snextc();
     }
@@ -181,8 +297,10 @@ template <std::floating_point Float>
     Float value{};
     if constexpr (std::same_as<Float, float>)
         value = std::strtof(token.c_str(), &endPtr);
-    else
+    else if constexpr (std::same_as<Float, double>)
         value = std::strtod(token.c_str(), &endPtr);
+    else
+        value = std::strtold(token.c_str(), &endPtr);
     if (errno == ERANGE || endPtr != token.c_str() + token.size())
         throwXmlException("Unable to convert '{}' to floating point representation.", token);
     return value;
@@ -196,12 +314,31 @@ XmlReader::XmlReader(std::istream& stream, BinaryEncoding const binaryEncoding) 
     , mBinaryEncoding(binaryEncoding)
 {}
 
-void XmlReader::skipWhitespace()
+bool XmlReader::skipWhitespace()
 {
     auto* const buf = mStream.get().rdbuf();
+    bool skipped = false;
     int ch = buf->sgetc();
     while (ch != Traits::eof() && isAsciiWhitespace(static_cast<char>(ch)))
+    {
+        skipped = true;
         ch = buf->snextc();
+    }
+    return skipped;
+}
+
+void XmlReader::consumeOptionalBom()
+{
+    if (mCheckedBom)
+        return;
+    mCheckedBom = true;
+
+    auto* const buf = mStream.get().rdbuf();
+    if (buf->sgetc() != 0xEF)
+        return;
+    (void)buf->sbumpc();
+    if (buf->sbumpc() != 0xBB || buf->sbumpc() != 0xBF)
+        throwXmlException("Malformed UTF-8 BOM at start of XML stream.");
 }
 
 void XmlReader::skipPrologAndComments()
@@ -235,12 +372,16 @@ void XmlReader::skipPrologAndComments()
     }
 }
 
-void XmlReader::readTagAttribute(Tag& tag)
+void XmlReader::readTagAttribute(Tag& tag, std::vector<std::string>& seenAttrs)
 {
     auto* const buf = mStream.get().rdbuf();
     std::string const attrName = readXmlName(*buf);
     if (attrName.empty())
         throwXmlException("Expected attribute name in XML tag '<{}'.", tag.name);
+
+    if (std::ranges::find(seenAttrs, attrName) != seenAttrs.end())
+        throwXmlException("Duplicate attribute '{}' in XML tag '<{}'.", attrName, tag.name);
+    seenAttrs.push_back(attrName);
 
     skipWhitespace();
     if (buf->sbumpc() != '=')
@@ -262,7 +403,7 @@ void XmlReader::readTagAttribute(Tag& tag)
         rawAttrValue.push_back(static_cast<char>(valCh));
     }
 
-    std::string attrValue = unescapeXml(rawAttrValue);
+    std::string attrValue = unescapeXml(normaliseAttributeWhitespace(rawAttrValue));
     if (attrName == "key")
     {
         tag.keyAttr = std::move(attrValue);
@@ -290,6 +431,7 @@ void XmlReader::readTagAttribute(Tag& tag)
 
 XmlReader::Tag XmlReader::readTag()
 {
+    consumeOptionalBom();
     skipPrologAndComments();
     auto* const buf = mStream.get().rdbuf();
 
@@ -318,9 +460,10 @@ XmlReader::Tag XmlReader::readTag()
         return tag;
     }
 
+    std::vector<std::string> seenAttrs;
     while (true)
     {
-        skipWhitespace();
+        bool const hadWhitespace = skipWhitespace();
         int const next = buf->sgetc();
         if (next == Traits::eof())
             throwXmlException("Unterminated XML opening tag '<{}'.", tag.name);
@@ -337,7 +480,9 @@ XmlReader::Tag XmlReader::readTag()
             tag.isSelfClosing = true;
             return tag;
         }
-        readTagAttribute(tag);
+        if (!hadWhitespace)
+            throwXmlException("Expected whitespace before attribute in XML tag '<{}'.", tag.name);
+        readTagAttribute(tag, seenAttrs);
     }
 }
 
@@ -402,19 +547,57 @@ std::string XmlReader::readScalarText()
         return {};
 
     auto* const buf = mStream.get().rdbuf();
-    std::string raw;
-    int ch = buf->sgetc();
-    while (ch != Traits::eof() && static_cast<char>(ch) != '<')
+    std::string result;
+    while (true)
     {
-        raw.push_back(static_cast<char>(ch));
-        ch = buf->snextc();
+        std::string raw;
+        int ch = buf->sgetc();
+        while (ch != Traits::eof() && static_cast<char>(ch) != '<')
+        {
+            raw.push_back(static_cast<char>(ch));
+            ch = buf->snextc();
+        }
+
+        if (ch == Traits::eof())
+            throwXmlException("Unexpected end of XML stream while reading text for '<{}>'.", tag.name);
+
+        if (!raw.empty())
+            result.append(unescapeXml(normaliseLineEndings(raw)));
+
+        (void)buf->sbumpc(); // consume '<'
+        int const next = buf->sgetc();
+        if (next == '/')
+        {
+            (void)buf->sbumpc();
+            std::string const closeName = readXmlName(*buf);
+            skipWhitespace();
+            if (buf->sbumpc() != '>')
+                throwXmlException("Expected '>' to close XML end tag '</{}>'.", closeName);
+            if (closeName != tag.name)
+                throwXmlException("Mismatched closing tag: expected '</{}>', but encountered '</{}>'.", tag.name, closeName);
+            return result;
+        }
+        if (next == '?')
+        {
+            skipProcessingInstruction(*buf);
+            continue;
+        }
+        if (next == '!')
+        {
+            (void)buf->sbumpc();
+            if (buf->sgetc() == '[')
+            {
+                result.append(readCdataSection(*buf));
+                continue;
+            }
+            if (buf->sputbackc('!') == Traits::eof())
+                throwXmlException("Failed to rewind XML stream.");
+            skipComment(*buf);
+            continue;
+        }
+
+        throwXmlException("Expected closing tag '</{}>', but encountered nested opening tag.", tag.name);
     }
-
-    if (ch == Traits::eof())
-        throwXmlException("Unexpected end of XML stream while reading text for '<{}>'.", tag.name);
-
-    expectClosingTag(tag.name);
-    return unescapeXml(raw);
 }
 
 float XmlReader::readFloat()
@@ -425,6 +608,11 @@ float XmlReader::readFloat()
 double XmlReader::readDouble()
 {
     return parseFloatingPointToken<double>(readScalarText());
+}
+
+long double XmlReader::readLongDouble()
+{
+    return parseFloatingPointToken<long double>(readScalarText());
 }
 
 std::vector<std::byte> XmlReader::readBytes()

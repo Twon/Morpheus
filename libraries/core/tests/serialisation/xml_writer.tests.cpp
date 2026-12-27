@@ -15,6 +15,7 @@
 #include <optional>
 #include <ostream>
 #include <sstream>
+#include <stdexcept>
 #include <streambuf>
 #include <string>
 #include <string_view>
@@ -78,7 +79,8 @@ TEMPLATE_TEST_CASE("XML writer can write single native types",
                    std::int64_t,
                    std::uint64_t,
                    float,
-                   double)
+                   double,
+                   long double)
 {
     if constexpr (std::is_integral_v<TestType>)
     {
@@ -115,14 +117,54 @@ TEST_CASE("XML writer formats strings, bytes, and metadata", "[morpheus.serialis
         REQUIRE(serialiseXml(std::string("")) == "<root></root>");
         REQUIRE(serialiseXml(std::string("a<b&c>d\"e'f")) == "<root>a&lt;b&amp;c&gt;d&quot;e&apos;f</root>");
         REQUIRE(serialiseXml(std::string("tab\tnewline\ncr\r")) == "<root>tab\tnewline\ncr&#x0D;</root>");
-        std::string const withControl{"\0\x01\x1F\x7F", 4};
-        REQUIRE(serialiseXml(withControl) == "<root>&#x00;&#x01;&#x1F;&#x7F;</root>");
+        REQUIRE(serialiseXml(std::string("\x7F", 1)) == "<root>&#x7F;</root>");
+        REQUIRE_THROWS_AS(serialiseXml(std::string("\0", 1)), XmlException);
+        REQUIRE_THROWS_AS(serialiseXml(std::string("\x01", 1)), XmlException);
+        REQUIRE_THROWS_AS(serialiseXml(std::string("\x1F", 1)), XmlException);
 
         char const* const cstr = "from_cstr";
         char const* const nullCstr = nullptr;
         REQUIRE(serialiseXml(cstr) == "<root>from_cstr</root>");
         REQUIRE(serialiseXml(nullCstr) == "<root></root>");
         REQUIRE(serialiseXml("literal") == "<root>literal</root>");
+        {
+            std::ostringstream litOss;
+            XmlWriter litWriter{litOss};
+            // String literal with embedded NUL selects length-preserving literal overload and rejects illegal NUL
+            REQUIRE_THROWS_AS(litWriter.write("a\0b"), XmlException);
+        }
+        {
+            char shortBuf[8] = "ok";
+            std::ostringstream bufOss;
+            XmlWriter bufWriter{bufOss};
+            bufWriter.write(shortBuf);
+            REQUIRE(bufOss.str() == "<root>ok</root>");
+        }
+        {
+            char fullBuf[4] = {'a', 'b', 'c', 'd'};
+            std::ostringstream fullOss;
+            XmlWriter fullWriter{fullOss};
+            fullWriter.write(fullBuf);
+            REQUIRE(fullOss.str() == "<root>abcd</root>");
+        }
+        {
+            std::ostringstream intOss;
+            XmlWriter intWriter{intOss};
+            intWriter.write(42LL);
+            REQUIRE(intOss.str() == "<root>42</root>");
+        }
+        {
+            std::ostringstream uintOss;
+            XmlWriter uintWriter{uintOss};
+            uintWriter.write(42ULL);
+            REQUIRE(uintOss.str() == "<root>42</root>");
+        }
+        {
+            std::ostringstream char16Oss;
+            XmlWriter char16Writer{char16Oss};
+            char16Writer.write(char16_t{65});
+            REQUIRE(char16Oss.str() == "<root>65</root>");
+        }
         REQUIRE(serialiseXml(true) == "<root>true</root>");
         REQUIRE(serialiseXml(false) == "<root>false</root>");
         REQUIRE(serialiseXml(std::byte{0x2A}) == "<root>42</root>");
@@ -153,6 +195,9 @@ TEST_CASE("XML writer formats composites, sequences, keys, and nullables", "[mor
         writer.beginValue("a <b&c>");
         writer.write(std::int32_t{3});
         writer.endValue();
+        writer.beginValue("k\t\n");
+        writer.write(std::int32_t{5});
+        writer.endValue();
         writer.beginValue("");
         writer.write(std::int32_t{4});
         writer.endValue();
@@ -160,7 +205,7 @@ TEST_CASE("XML writer formats composites, sequences, keys, and nullables", "[mor
 
         REQUIRE(
             oss.str() ==
-            R"(<root><valid_key-1.2>1</valid_key-1.2><entry key="123invalid">2</entry><entry key="a &lt;b&amp;c&gt;">3</entry><entry key="">4</entry></root>)");
+            R"(<root><valid_key-1.2>1</valid_key-1.2><entry key="123invalid">2</entry><entry key="a &lt;b&amp;c&gt;">3</entry><entry key="k&#x09;&#x0A;">5</entry><entry key="">4</entry></root>)");
 
         // Boundary characters for isXmlNameStartChar ('A', 'Z', 'a', 'z', '_', '[') and isXmlNameChar ('0', '9')
         std::ostringstream ossBounds;
@@ -285,6 +330,111 @@ TEST_CASE("XML writer error handling", "[morpheus.serialisation.xml_writer.error
         std::ostream stream2{&buf2};
         XmlWriter writer2{stream2};
         REQUIRE_THROWS_AS(writer2.write(std::int32_t{1}), XmlException);
+
+        struct XmlWriterCompositeGuard
+        {
+            XmlWriter& w;
+            ~XmlWriterCompositeGuard() { w.endComposite(); }
+        };
+        struct XmlWriterSequenceGuard
+        {
+            XmlWriter& w;
+            ~XmlWriterSequenceGuard() { w.endSequence(); }
+        };
+
+        // Safe unwinding of composite + sequence on persistently failed stream
+        {
+            LimitedStreamBuf buf6{6}; // enough for "<root>"
+            std::ostream stream6{&buf6};
+            XmlWriter writer{stream6};
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    writer.beginComposite();
+                    XmlWriterCompositeGuard compGuard{writer};
+                    writer.beginValue("k");
+                    writer.write("this will fail");
+                }(),
+                XmlException);
+        }
+
+        // Unwinding inner composite pops unfinished inner sequence too, leaving outer composite intact
+        {
+            std::ostringstream oss;
+            XmlWriter writer{oss};
+            writer.beginComposite();
+            writer.beginValue("inner");
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    writer.beginComposite();
+                    XmlWriterCompositeGuard innerCompGuard{writer};
+                    writer.beginValue("seq");
+                    writer.beginSequence();
+                    throw std::runtime_error("inner failure");
+                }(),
+                std::runtime_error);
+            writer.endValue();
+            writer.beginValue("next");
+            writer.write(std::int32_t{42});
+            writer.endValue();
+            writer.endComposite();
+        }
+
+        // Unwinding endSequence() pops only a Sequence frame and leaves a Composite frame intact
+        {
+            std::ostringstream oss;
+            XmlWriter writer{oss};
+            writer.beginComposite();
+            writer.beginValue("seq");
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    writer.beginSequence();
+                    XmlWriterSequenceGuard seqGuard{writer};
+                    throw std::runtime_error("seq failure");
+                }(),
+                std::runtime_error);
+            writer.endValue();
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    XmlWriterSequenceGuard orphanSeqGuard{writer};
+                    throw std::runtime_error("comp failure");
+                }(),
+                std::runtime_error);
+            writer.endComposite();
+        }
+
+        // Serialising inside a destructor during an unrelated active exception still emits closing tags
+        {
+            std::string captured;
+            struct DestructorXmlSerialiser
+            {
+                std::string& out;
+                ~DestructorXmlSerialiser()
+                {
+                    std::ostringstream oss;
+                    XmlWriter writer{oss};
+                    writer.beginComposite();
+                    writer.beginValue("items");
+                    writer.beginSequence();
+                    writer.write(std::int32_t{1});
+                    writer.endSequence();
+                    writer.endValue();
+                    writer.endComposite();
+                    out = oss.str();
+                }
+            };
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    DestructorXmlSerialiser const serialiseOnUnwind{captured};
+                    throw std::runtime_error("unrelated active exception");
+                }(),
+                std::runtime_error);
+            REQUIRE(captured == "<root><items><item>1</item></items></root>");
+        }
     }
 }
 

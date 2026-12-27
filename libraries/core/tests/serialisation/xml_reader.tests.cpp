@@ -46,19 +46,9 @@ public:
     {}
 
 protected:
-    int_type underflow() override
-    {
-        if (mPos >= mData.size())
-            return traits_type::eof();
-        return traits_type::to_int_type(mData[mPos]);
-    }
+    int_type underflow() override { return mPos < mData.size() ? traits_type::to_int_type(mData[mPos]) : traits_type::eof(); }
 
-    int_type uflow() override
-    {
-        if (mPos >= mData.size())
-            return traits_type::eof();
-        return traits_type::to_int_type(mData[mPos++]);
-    }
+    int_type uflow() override { return mPos < mData.size() ? traits_type::to_int_type(mData[mPos++]) : traits_type::eof(); }
 
     int_type pbackfail(int_type /*ch*/) override { return traits_type::eof(); }
 
@@ -98,7 +88,8 @@ TEMPLATE_TEST_CASE("XML reader can read single native types",
                    std::int64_t,
                    std::uint64_t,
                    float,
-                   double)
+                   double,
+                   long double)
 {
     if constexpr (std::is_integral_v<TestType>)
     {
@@ -145,14 +136,83 @@ TEST_CASE("XML reader parses prolog, comments, attributes, entities, and self-cl
         REQUIRE(deserialiseXml<int>(R"(<?xml version="1.0" attr=">"?> <root>42</root>)") == 42);
     }
 
-    SECTION("Named and numeric character references")
+    SECTION("Named and numeric character references, line endings, BOM, CDATA, comments, and attribute normalisation")
     {
         REQUIRE(deserialiseXml<std::string>("<root>&amp;&lt;&gt;&quot;&apos;</root>") == "&<>\"'");
-        REQUIRE(deserialiseXml<std::string>("<root>&#65;&#x42;&#X43;</root>") == "ABC");
-        REQUIRE(deserialiseXml<std::string>("<root>&#xFF;</root>") == std::string(1, '\xFF'));
+        REQUIRE(deserialiseXml<std::string>("<root>&#65;&#x42;&#X43;&#x09;&#x0A;&#x0D;</root>") == "ABC\t\n\r");
+        REQUIRE(deserialiseXml<std::string>("<root>&#xE9;&#xFF;&#x2603;&#x1F600;</root>") == "\xC3\xA9\xC3\xBF\xE2\x98\x83\xF0\x9F\x98\x80");
         REQUIRE(deserialiseXml<std::string>("<root/>") == "");
         REQUIRE(deserialiseXml<std::string>("<root>  preserve spaces  </root>") == "  preserve spaces  ");
         REQUIRE(deserialiseXml<std::byte>("<root>42</root>") == std::byte{42});
+
+        // Optional UTF-8 BOM at document start
+        REQUIRE(deserialiseXml<int>("\xEF\xBB\xBF<root>42</root>") == 42);
+
+        // Literal CRLF and CR normalisation vs explicit &#x0D;
+        REQUIRE(deserialiseXml<std::string>("<root>a\r\nb\rc&#x0D;d</root>") == "a\nb\nc\rd");
+
+        // Mixed comments, PIs, and CDATA inside scalar content
+        REQUIRE(deserialiseXml<std::string>("<root>A<!--c-->B<?pi?>C<![CDATA[<&>\r\nD]]></root>") == "ABC<&>\nD");
+        REQUIRE(deserialiseXml<std::string>("<root><!--c-->  </root>") == "  ");
+
+        // Valid XML 1.0 tag names including namespace prefix and Unicode
+        REQUIRE(deserialiseXml<int>("<ns:tag>7</ns:tag>") == 7);
+        REQUIRE(deserialiseXml<int>("<caf\xC3\xA9>8</caf\xC3\xA9>") == 8);
+
+        // Attribute whitespace normalisation vs explicit references
+        {
+            std::istringstream iss{"<root><entry key=\"a\tb\r\nc\rd\ne\">1</entry><entry key=\"x&#x09;y&#x0A;z\">2</entry></root>"};
+            XmlReader reader{iss};
+            reader.beginComposite();
+            reader.beginValue("a b c d e");
+            REQUIRE(reader.read<int>() == 1);
+            reader.endValue();
+            reader.beginValue("x\ty\nz");
+            REQUIRE(reader.read<int>() == 2);
+            reader.endValue();
+            reader.endComposite();
+        }
+    }
+
+    SECTION("Character integer types")
+    {
+        {
+            std::istringstream iss{"<root>0</root>"};
+            XmlReader reader{iss};
+            REQUIRE(reader.read<char16_t>() == std::numeric_limits<char16_t>::min());
+        }
+        {
+            std::istringstream iss{"<root>65535</root>"};
+            XmlReader reader{iss};
+            REQUIRE(reader.read<char16_t>() == std::numeric_limits<char16_t>::max());
+        }
+        {
+            std::istringstream iss{"<root>66</root>"};
+            XmlReader reader{iss};
+            REQUIRE(reader.read<char32_t>() == char32_t{66});
+        }
+        {
+            auto const minXml = conf::fmt::format("<root>{}</root>", static_cast<std::int64_t>(std::numeric_limits<wchar_t>::min()));
+            std::istringstream iss{minXml};
+            XmlReader reader{iss};
+            REQUIRE(reader.read<wchar_t>() == std::numeric_limits<wchar_t>::min());
+        }
+        {
+            auto const maxXml = conf::fmt::format("<root>{}</root>", static_cast<std::int64_t>(std::numeric_limits<wchar_t>::max()));
+            std::istringstream iss{maxXml};
+            XmlReader reader{iss};
+            REQUIRE(reader.read<wchar_t>() == std::numeric_limits<wchar_t>::max());
+        }
+        {
+            std::istringstream iss{"<root>-1</root>"};
+            XmlReader reader{iss};
+            REQUIRE_THROWS_AS(reader.read<char16_t>(), XmlException);
+        }
+        {
+            std::istringstream iss{"<root>65536</root>"};
+            XmlReader reader{iss};
+            REQUIRE_THROWS_AS(reader.read<char16_t>(), XmlException);
+        }
     }
 
     SECTION("Self-closing composite, sequence, and non-self-closing nil")
@@ -207,6 +267,14 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
         REQUIRE_THROWS_AS(deserialiseXml<int>("<?xml unterminated"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<int>("<!DOCTYPE html><root>1</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<int>("<!-- unterminated"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>("\xEF\x00<root>1</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>("<1>42</1>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>("<-a>1</-a>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>("<a!b>1</a!b>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>(R"(<root a="1"b="2">1</root>)"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<int>(R"(<root nil="true" nil="false">5</root>)"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root><![BAD]]></root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root><![CDATA[unterminated"), XmlException);
     }
 
     SECTION("Invalid entities and attribute values")
@@ -216,8 +284,14 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
         REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#;</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x;</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#xyz;</root>"), XmlException);
-        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x100;</root>"), XmlException);
-        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x1FF;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x00;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x08;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x0B;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x1F;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#xD800;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#xDFFF;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#xFFFE;</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<std::string>("<root>&#x110000;</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::optional<int>>(R"(<root nil="maybe"/>)"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::optional<int>>(R"(<root nil="true" some="0"/>)"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::optional<int>>(R"(<root nil="true" some="abc"/>)"), XmlException);
@@ -230,6 +304,7 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
         REQUIRE_THROWS_AS(deserialiseXml<int>("<root>12abc</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<float>("<root>not_a_float</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<double>("<root>not_a_double</root>"), XmlException);
+        REQUIRE_THROWS_AS(deserialiseXml<long double>("<root>not_a_long_double</root>"), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::vector<std::byte>>("<root>%%%invalid%%%</root>", BinaryEncoding::Base64), XmlException);
         REQUIRE_THROWS_AS(deserialiseXml<std::vector<std::byte>>("<root>ZZ</root>", BinaryEncoding::Hex), XmlException);
     }
@@ -245,6 +320,8 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
 
         std::istringstream iss{"<root><a>1</a></root>"};
         XmlReader reader{iss};
+        auto emptyGen = reader.readElements<int>([] { return 0; }, std::nullopt);
+        REQUIRE(emptyGen.begin() == emptyGen.end());
         REQUIRE_THROWS_AS(reader.endComposite(), XmlException);
         REQUIRE_THROWS_AS(reader.endSequence(), XmlException);
         REQUIRE_THROWS_AS(reader.beginValue("a"), XmlException);
@@ -262,48 +339,41 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
     {
         std::istringstream iss{"<root><seq><item>not_an_int</item></seq></root>"};
         XmlReader reader{iss};
-        try
-        {
-            auto const compositeScope = makeScopedComposite(reader);
-            auto const valueScope = makeScopedValue(reader, "seq");
-            auto const seqScope = makeScopedSequence(reader);
-            (void)reader.read<int>();
-            FAIL("Expected XmlException");
-        }
-        catch (XmlException const&)
-        {
-            SUCCEED();
-        }
+        REQUIRE_THROWS_AS(
+            [&]()
+            {
+                auto const compositeScope = makeScopedComposite(reader);
+                auto const valueScope = makeScopedValue(reader, "seq");
+                auto const seqScope = makeScopedSequence(reader);
+                (void)reader.read<int>();
+            }(),
+            XmlException);
 
         // Unwinding when a sequence frame is nested inside a composite frame: endComposite() must pop both
         std::istringstream iss2{"<root><seq/></root>"};
         XmlReader reader2{iss2};
-        try
-        {
-            auto const compositeScope = makeScopedComposite(reader2);
-            reader2.beginValue("seq");
-            (void)reader2.beginSequence();
-            throw std::runtime_error("simulated error");
-        }
-        catch (std::runtime_error const&)
-        {
-            SUCCEED();
-        }
+        REQUIRE_THROWS_AS(
+            [&]()
+            {
+                auto const compositeScope = makeScopedComposite(reader2);
+                reader2.beginValue("seq");
+                (void)reader2.beginSequence();
+                throw std::runtime_error("simulated error");
+            }(),
+            std::runtime_error);
         REQUIRE_THROWS_AS(reader2.endComposite(), XmlException);
 
         // Unwinding when a composite frame is nested inside a sequence frame: endSequence() must pop both
         std::istringstream iss3{"<root><item/></root>"};
         XmlReader reader3{iss3};
-        try
-        {
-            auto const seqScope = makeScopedSequence(reader3);
-            reader3.beginComposite();
-            throw std::runtime_error("simulated error");
-        }
-        catch (std::runtime_error const&)
-        {
-            SUCCEED();
-        }
+        REQUIRE_THROWS_AS(
+            [&]()
+            {
+                auto const seqScope = makeScopedSequence(reader3);
+                reader3.beginComposite();
+                throw std::runtime_error("simulated error");
+            }(),
+            std::runtime_error);
         REQUIRE_THROWS_AS(reader3.endSequence(), XmlException);
     }
 
@@ -313,6 +383,16 @@ TEST_CASE("XML reader error handling and exception unwinding", "[morpheus.serial
         std::istream stream{&buf};
         XmlReader reader{stream};
         REQUIRE_THROWS_AS(reader.read<int>(), XmlException);
+
+        NoPutbackStreamBuf commentBuf{"<root><!--c-->1</root>"};
+        std::istream commentStream{&commentBuf};
+        XmlReader commentReader{commentStream};
+        REQUIRE_THROWS_AS(commentReader.read<int>(), XmlException);
+
+        NoPutbackStreamBuf emptyBuf{""};
+        std::istream emptyStream{&emptyBuf};
+        XmlReader emptyReader{emptyStream};
+        REQUIRE_THROWS_AS(emptyReader.read<int>(), XmlException);
     }
 }
 

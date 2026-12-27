@@ -12,10 +12,12 @@
 #include <cstdint>
 #include <functional>
 #include <istream>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <vector>
 
 namespace morpheus::serialisation
@@ -100,13 +102,27 @@ public:
     Integer read()
     {
         auto const token = readScalarText();
-        Integer value{};
         auto const* const begin = token.data();
         auto const* const end = token.data() + token.size();
-        auto const result = std::from_chars(begin, end, value);
-        if (result.ec != std::errc{} || result.ptr != end)
-            throwXmlException("Unable to convert '{}' to integral representation.", token);
-        return value;
+        if constexpr (std::same_as<Integer, char8_t> || std::same_as<Integer, char16_t> || std::same_as<Integer, char32_t> ||
+                      std::same_as<Integer, wchar_t>)
+        {
+            using Wide = std::conditional_t<std::is_signed_v<Integer>, std::int64_t, std::uint64_t>;
+            Wide parsed{};
+            auto const result = std::from_chars(begin, end, parsed);
+            if (result.ec != std::errc{} || result.ptr != end || parsed < static_cast<Wide>(std::numeric_limits<Integer>::min()) ||
+                parsed > static_cast<Wide>(std::numeric_limits<Integer>::max()))
+                throwXmlException("Unable to convert '{}' to integral representation.", token);
+            return static_cast<Integer>(parsed);
+        }
+        else
+        {
+            Integer value{};
+            auto const result = std::from_chars(begin, end, value);
+            if (result.ec != std::errc{} || result.ptr != end)
+                throwXmlException("Unable to convert '{}' to integral representation.", token);
+            return value;
+        }
     }
 
     /// Read a floating point type from the serialisation.
@@ -115,8 +131,10 @@ public:
     {
         if constexpr (std::same_as<Float, float>)
             return readFloat();
+        else if constexpr (std::same_as<Float, double>)
+            return readDouble();
         else
-            return static_cast<Float>(readDouble());
+            return readLongDouble();
     }
 
     /// Read a string from the serialisation.
@@ -181,9 +199,10 @@ private:
         bool selfClosing = false;
     };
 
-    void skipWhitespace();
+    bool skipWhitespace();
+    void consumeOptionalBom();
     void skipPrologAndComments();
-    void readTagAttribute(Tag& tag);
+    void readTagAttribute(Tag& tag, std::vector<std::string>& seenAttrs);
     [[nodiscard]] Tag readTag();
     [[nodiscard]] Tag& peekTag();
     [[nodiscard]] Tag takeTag();
@@ -192,11 +211,13 @@ private:
     [[nodiscard]] std::string readScalarText();
     [[nodiscard]] float readFloat();
     [[nodiscard]] double readDouble();
+    [[nodiscard]] long double readLongDouble();
     [[nodiscard]] std::vector<std::byte> readBytes();
     [[nodiscard]] bool isAtEndSequence();
 
     std::reference_wrapper<std::istream> mStream;
     BinaryEncoding mBinaryEncoding = BinaryEncoding::Base64;
+    bool mCheckedBom = false;
     std::optional<Tag> mPeekedTag;
     std::vector<Frame> mFrames;
     std::optional<std::string> mExpectedKey;

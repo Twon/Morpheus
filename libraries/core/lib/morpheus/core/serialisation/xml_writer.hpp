@@ -81,10 +81,29 @@ public:
     void write(std::uint64_t value);
     /// Write a 64-bit signed integer to the serialisation.
     void write(std::int64_t value);
+
+    // clang-format off
+    /// Write any other integral type (e.g., platform integer aliases or character integer types) to the serialisation.
+    template <std::integral Integer>
+    requires(not std::same_as<Integer, bool> && not std::same_as<Integer, std::uint8_t> && not std::same_as<Integer, std::int8_t> &&
+             not std::same_as<Integer, std::uint16_t> && not std::same_as<Integer, std::int16_t> &&
+             not std::same_as<Integer, std::uint32_t> && not std::same_as<Integer, std::int32_t> &&
+             not std::same_as<Integer, std::uint64_t> && not std::same_as<Integer, std::int64_t>)
+    void write(Integer const value)
+    {
+        if constexpr (std::is_signed_v<Integer>)
+            write(static_cast<std::int64_t>(value));
+        else
+            write(static_cast<std::uint64_t>(value));
+    }
+    // clang-format on
+
     /// Write a single precision floating point value to the serialisation.
     void write(float value);
     /// Write a double precision floating point value to the serialisation.
     void write(double value);
+    /// Write an extended precision floating point value to the serialisation.
+    void write(long double value);
 
     /// \copydoc morpheus::serialisation::concepts::WriterArchetype::write(std::string_view const)
     void write(std::string_view value);
@@ -106,6 +125,15 @@ public:
     void write(char const (&str)[N])
     {
         write(std::string_view(str, N - 1));
+    }
+
+    /// Write a mutable character buffer bounded at the first NUL or N bytes.
+    template <std::size_t N>
+    void write(char (&str)[N])
+    {
+        auto const* const nul = std::char_traits<char>::find(str, N, '\0');
+        std::size_t const len = nul != nullptr ? static_cast<std::size_t>(nul - str) : N;
+        write(std::string_view(str, len));
     }
 
 private:
@@ -138,6 +166,7 @@ private:
     std::vector<Frame> mFrames;
     std::optional<std::string> mPendingKey;
     std::size_t mNonNullDepth = 0;
+    int mInitialUncaughtExceptions = 0;
 };
 
 } // namespace morpheus::serialisation

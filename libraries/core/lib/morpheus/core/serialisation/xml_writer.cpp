@@ -8,6 +8,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,7 +37,7 @@ namespace
     return std::ranges::all_of(std::next(name.begin()), name.end(), isXmlNameChar);
 }
 
-[[nodiscard]] std::string escapeXml(std::string_view const value)
+[[nodiscard]] std::string escapeXmlImpl(std::string_view const value, bool const forAttribute)
 {
     constexpr unsigned char kFirstPrintableAscii = 0x20U;
     constexpr unsigned char kAsciiDel = 0x7FU;
@@ -65,15 +66,39 @@ namespace
         case '\r':
             out.append("&#x0D;");
             break;
+        case '\t':
+            if (forAttribute)
+                out.append("&#x09;");
+            else
+                out.push_back(ch);
+            break;
+        case '\n':
+            if (forAttribute)
+                out.append("&#x0A;");
+            else
+                out.push_back(ch);
+            break;
         default:
-            if ((uch < kFirstPrintableAscii && ch != '\t' && ch != '\n') || uch == kAsciiDel)
-                out.append(conf::fmt::format("&#x{:02X};", static_cast<unsigned>(uch)));
+            if (uch < kFirstPrintableAscii)
+                throwXmlException("Control character 0x{:02X} is not valid in XML 1.0.", static_cast<unsigned>(uch));
+            if (uch == kAsciiDel)
+                out.append("&#x7F;");
             else
                 out.push_back(ch);
             break;
         }
     }
     return out;
+}
+
+[[nodiscard]] std::string escapeXml(std::string_view const value)
+{
+    return escapeXmlImpl(value, false);
+}
+
+[[nodiscard]] std::string escapeXmlAttribute(std::string_view const value)
+{
+    return escapeXmlImpl(value, true);
 }
 
 template <std::floating_point Float>
@@ -94,6 +119,7 @@ template <std::floating_point Float>
 XmlWriter::XmlWriter(std::ostream& stream, BinaryEncoding const binaryEncoding) noexcept
     : mStream(stream)
     , mBinaryEncoding(binaryEncoding)
+    , mInitialUncaughtExceptions(std::uncaught_exceptions())
 {}
 
 void XmlWriter::writeRaw(std::string_view const text)
@@ -141,7 +167,7 @@ void XmlWriter::writeOpenTagStart(ElementHeader const& header)
     if (header.keyAttr.has_value())
     {
         writeRaw(" key=\"");
-        writeRaw(escapeXml(*header.keyAttr));
+        writeRaw(escapeXmlAttribute(*header.keyAttr));
         writeRawChar('"');
     }
 }
@@ -169,6 +195,16 @@ void XmlWriter::beginComposite()
 
 void XmlWriter::endComposite()
 {
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
+    {
+        while (!mFrames.empty() && mFrames.back().kind != Frame::Kind::Composite)
+            mFrames.pop_back();
+        if (!mFrames.empty())
+            mFrames.pop_back();
+        mPendingKey.reset();
+        return;
+    }
+
     if (mFrames.empty() || mFrames.back().kind != Frame::Kind::Composite)
         throwXmlException("endComposite() called without a matching beginComposite().");
 
@@ -202,6 +238,13 @@ void XmlWriter::beginSequence(std::optional<std::size_t>)
 
 void XmlWriter::endSequence()
 {
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
+    {
+        if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Sequence)
+            mFrames.pop_back();
+        return;
+    }
+
     if (mFrames.empty() || mFrames.back().kind != Frame::Kind::Sequence)
         throwXmlException("endSequence() called without a matching beginSequence().");
 
@@ -295,6 +338,11 @@ void XmlWriter::write(float const value)
 }
 
 void XmlWriter::write(double const value)
+{
+    writeScalar(formatFloat(value));
+}
+
+void XmlWriter::write(long double const value)
 {
     writeScalar(formatFloat(value));
 }

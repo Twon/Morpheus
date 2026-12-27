@@ -163,7 +163,7 @@ TEST_CASE("XML serialisation can roundtrip standard library types across binary 
             std::ostringstream oss;
             XmlWriter writer{oss, encoding};
             writer.beginComposite();
-            writer.beginValue("123 key <with>&\"'");
+            writer.beginValue("123 key <with>&\"'\t\n");
             writer.write(std::string("val<>&\"'"));
             writer.endValue();
             writer.beginValue("");
@@ -174,7 +174,7 @@ TEST_CASE("XML serialisation can roundtrip standard library types across binary 
             std::istringstream iss{oss.str()};
             XmlReader reader{iss, encoding};
             reader.beginComposite();
-            reader.beginValue("123 key <with>&\"'");
+            reader.beginValue("123 key <with>&\"'\t\n");
             REQUIRE(reader.read<std::string>() == "val<>&\"'");
             reader.endValue();
             reader.beginValue("");
@@ -188,7 +188,7 @@ TEST_CASE("XML serialisation can roundtrip standard library types across binary 
         REQUIRE(xmlRoundtrip(std::string("Hello"), encoding) == std::string("Hello"));
         REQUIRE(xmlRoundtrip(std::string(""), encoding) == std::string(""));
         REQUIRE(xmlRoundtrip(std::string("  spaces & <tags> \"quotes\" 'apos' \n\t  "), encoding) == std::string("  spaces & <tags> \"quotes\" 'apos' \n\t  "));
-        std::string const controlStr{"\r\0\x01\x1F\x7F", 5};
+        std::string const controlStr{"\r\t\n\x7F", 4};
         REQUIRE(xmlRoundtrip(controlStr, encoding) == controlStr);
         REQUIRE(*xmlRoundtrip(std::make_unique<int>(123), encoding) == 123);
         REQUIRE(xmlRoundtrip(std::vector<int>{}, encoding) == std::vector<int>{});
@@ -219,13 +219,14 @@ TEST_CASE("XML serialisation can roundtrip Boost and nested composite types", "[
     constexpr boost::uuids::uuid uuid{
         {0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10}
     };
-    NestedXmlConfig const config{
-        "Morpheus <Engine> & \"Friends\"",
-        {1, 2, 3},
-        std::nullopt,
-        std::chrono::seconds{30},
-        {std::byte{0x0A}, std::byte{0x14}, std::byte{0x1E}},
-        testing::SimpleTuple{7, true, {std::byte{1}, std::byte{2}}}
+    NestedXmlConfig config;
+    config.name = "Morpheus <Engine> & \"Friends\"";
+    config.ids = {1, 2, 3};
+    config.retries = std::nullopt;
+    config.timeout = std::chrono::seconds{30};
+    config.token = {std::byte{0x0A}, std::byte{0x14}, std::byte{0x1E}};
+    config.nested = testing::SimpleTuple{
+        7, true, {std::byte{1}, std::byte{2}}
     };
 
     NestedXmlConfig const emptyConfig{"", {}, 5, std::chrono::seconds{0}, {}, std::nullopt};
