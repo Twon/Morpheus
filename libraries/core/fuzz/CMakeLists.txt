@@ -28,6 +28,21 @@ target_link_libraries(MorpheusCoreSerialisationBinaryFuzz
 )
 
 morpheus_add_fuzz_test(
+    NAME MorpheusCoreSerialisationXmlFuzz
+    FOLDER "Libraries/Core/Fuzz"
+    CORPUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/corpus/serialisation_xml_reader"
+    DICT "${CMAKE_CURRENT_SOURCE_DIR}/dicts/xml.dict"
+)
+target_sources(MorpheusCoreSerialisationXmlFuzz
+    PRIVATE
+        serialisation_xml_reader.fuzz.cpp
+)
+target_link_libraries(MorpheusCoreSerialisationXmlFuzz
+    PRIVATE
+        morpheus::core
+)
+
+morpheus_add_fuzz_test(
     NAME MorpheusCoreConversionChronoFuzz
     FOLDER "Libraries/Core/Fuzz"
     CORPUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/corpus/conversion_chrono"
