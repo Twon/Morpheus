@@ -354,6 +354,11 @@ TEST_CASE("Sexp writer error handling and exception unwinding", "[morpheus.seria
             SexpWriter& w;
             ~WriterValueGuard() { w.endValue(); }
         };
+        struct WriterSequenceGuard
+        {
+            SexpWriter& w;
+            ~WriterSequenceGuard() { w.endSequence(); }
+        };
 
         // Unwind scoped composite + value cleanly when inner write throws
         {
@@ -409,11 +414,39 @@ TEST_CASE("Sexp writer error handling and exception unwinding", "[morpheus.seria
                 }(),
                 std::runtime_error);
             // Value was popped, Composite remains intact
+            // Guard runs endValue() when top frame is Composite (not Value): must not pop Composite
             REQUIRE_THROWS_AS(
                 [&]()
                 {
                     // Guard runs endValue() when top frame is Composite (not Value): must not pop Composite
                     WriterValueGuard orphanValGuard{writer};
+                    throw std::runtime_error("composite failure");
+                }(),
+                std::runtime_error);
+            writer.endComposite();
+        }
+
+        // Unwinding endSequence() pops only a Sequence frame and leaves a Composite frame intact
+        {
+            std::ostringstream oss;
+            SexpWriter writer{oss};
+            writer.beginComposite();
+            writer.beginValue("seq");
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    writer.beginSequence();
+                    WriterSequenceGuard seqGuard{writer};
+                    throw std::runtime_error("sequence failure");
+                }(),
+                std::runtime_error);
+            // Sequence was popped, Value and Composite remain intact
+            writer.endValue();
+            REQUIRE_THROWS_AS(
+                [&]()
+                {
+                    // Guard runs endSequence() when top frame is Composite (not Sequence): must not pop Composite
+                    WriterSequenceGuard orphanSeqGuard{writer};
                     throw std::runtime_error("composite failure");
                 }(),
                 std::runtime_error);

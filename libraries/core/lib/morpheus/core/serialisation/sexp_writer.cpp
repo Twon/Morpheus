@@ -197,6 +197,13 @@ void SexpWriter::beginSequence(std::optional<std::size_t> const /*size*/)
 
 void SexpWriter::endSequence()
 {
+    if (std::uncaught_exceptions() > 0)
+    {
+        if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Sequence)
+            mFrames.pop_back();
+        return;
+    }
+
     if (mFrames.empty() || mFrames.back().kind != Frame::Kind::Sequence)
         throwSexpException("endSequence() called without a matching beginSequence().");
     mFrames.pop_back();
