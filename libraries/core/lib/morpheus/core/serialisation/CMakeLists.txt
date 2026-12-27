@@ -18,7 +18,7 @@ target_sources(MorpheusCore
             text_writer.hpp
             write_serialiser.hpp
             write_serialiser_decl.hpp
-     PRIVATE
+    PRIVATE
         binary_encoding.cpp
         exceptions.cpp
         json_reader.cpp
