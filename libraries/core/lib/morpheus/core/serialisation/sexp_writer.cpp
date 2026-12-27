@@ -95,6 +95,7 @@ template <std::floating_point Float>
 SexpWriter::SexpWriter(std::ostream& stream, BinaryEncoding const binaryEncoding) noexcept
     : mStream(stream)
     , mBinaryEncoding(binaryEncoding)
+    , mInitialUncaughtExceptions(std::uncaught_exceptions())
 {}
 
 void SexpWriter::writeRaw(std::string_view const text)
@@ -134,13 +135,12 @@ void SexpWriter::beginComposite()
     mConsecutiveNonNullables = 0;
     prepareItem();
     writeRawChar('(');
-    mFrames.push_back(Frame{Frame::Kind::Composite, false, std::uncaught_exceptions()});
+    mFrames.push_back(Frame{Frame::Kind::Composite, false});
 }
 
 void SexpWriter::endComposite()
 {
-    auto const uncaught = std::uncaught_exceptions();
-    if (!mFrames.empty() && uncaught > mFrames.back().uncaughtExceptions)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
         while (!mFrames.empty() && mFrames.back().kind != Frame::Kind::Composite)
             mFrames.pop_back();
@@ -170,14 +170,14 @@ void SexpWriter::beginValue(std::string_view const key)
     writeRawChar('(');
     writeRaw(formatKey(key));
     writeRawChar(' ');
-    mFrames.push_back(Frame{Frame::Kind::Value, false, std::uncaught_exceptions()});
+    mFrames.push_back(Frame{Frame::Kind::Value, false});
 }
 
 void SexpWriter::endValue()
 {
-    if (!mFrames.empty() && std::uncaught_exceptions() > mFrames.back().uncaughtExceptions)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
-        if (mFrames.back().kind == Frame::Kind::Value)
+        if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Value)
             mFrames.pop_back();
         return;
     }
@@ -193,14 +193,14 @@ void SexpWriter::beginSequence(std::optional<std::size_t> const /*size*/)
     mConsecutiveNonNullables = 0;
     prepareItem();
     writeRawChar('(');
-    mFrames.push_back(Frame{Frame::Kind::Sequence, false, std::uncaught_exceptions()});
+    mFrames.push_back(Frame{Frame::Kind::Sequence, false});
 }
 
 void SexpWriter::endSequence()
 {
-    if (!mFrames.empty() && std::uncaught_exceptions() > mFrames.back().uncaughtExceptions)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
-        if (mFrames.back().kind == Frame::Kind::Sequence)
+        if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Sequence)
             mFrames.pop_back();
         return;
     }

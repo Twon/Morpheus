@@ -138,7 +138,6 @@ private:
 
         Kind kind = Kind::Composite;
         bool hasItems = false;
-        int uncaughtExceptions = 0;
     };
 
     void writeRaw(std::string_view text);
@@ -150,6 +149,7 @@ private:
     BinaryEncoding mBinaryEncoding = BinaryEncoding::Base64;
     std::vector<Frame> mFrames;
     std::size_t mConsecutiveNonNullables = 0;
+    int mInitialUncaughtExceptions = 0;
 };
 
 } // namespace morpheus::serialisation
