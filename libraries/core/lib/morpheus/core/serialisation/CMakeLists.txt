@@ -13,16 +13,20 @@ target_sources(MorpheusCore
             read_serialiser_decl.hpp
             serialise.hpp
             serialisers.hpp
+            sexp_reader.hpp
+            sexp_writer.hpp
             text_format.hpp
             text_reader.hpp
             text_writer.hpp
             write_serialiser.hpp
             write_serialiser_decl.hpp
-     PRIVATE
+    PRIVATE
         binary_encoding.cpp
         exceptions.cpp
         json_reader.cpp
         json_writer.cpp
+        sexp_reader.cpp
+        sexp_writer.cpp
         text_reader.cpp
         text_writer.cpp
 )

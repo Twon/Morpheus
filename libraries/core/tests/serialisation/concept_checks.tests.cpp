@@ -14,6 +14,8 @@
 #include "morpheus/core/serialisation/mock/writer.hpp"
 #include "morpheus/core/serialisation/read_serialiser.hpp"
 #include "morpheus/core/serialisation/serialisers.hpp"
+#include "morpheus/core/serialisation/sexp_reader.hpp"
+#include "morpheus/core/serialisation/sexp_writer.hpp"
 #include "morpheus/core/serialisation/text_reader.hpp"
 #include "morpheus/core/serialisation/text_writer.hpp"
 
@@ -63,6 +65,11 @@ TEST_CASE("Verify serialisation concepts", "[morpheus.serialisation.concepts.rea
     STATIC_REQUIRE(concepts::Writer<TextWriter>);
     STATIC_REQUIRE(concepts::ReadSerialiser<TextReadSerialiser>);
     STATIC_REQUIRE(concepts::WriteSerialiser<TextWriteSerialiser>);
+
+    STATIC_REQUIRE(concepts::Reader<SexpReader>);
+    STATIC_REQUIRE(concepts::Writer<SexpWriter>);
+    STATIC_REQUIRE(concepts::ReadSerialiser<SexpReadSerialiser>);
+    STATIC_REQUIRE(concepts::WriteSerialiser<SexpWriteSerialiser>);
 }
 
 TEST_CASE("Verify serialisation mocks adhere to concepts", "[morpheus.serialisation.concepts.mocks]")
