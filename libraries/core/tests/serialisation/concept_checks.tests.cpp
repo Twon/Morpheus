@@ -20,6 +20,8 @@
 #include "morpheus/core/serialisation/text_writer.hpp"
 #include "morpheus/core/serialisation/xml_reader.hpp"
 #include "morpheus/core/serialisation/xml_writer.hpp"
+#include "morpheus/core/serialisation/yaml_reader.hpp"
+#include "morpheus/core/serialisation/yaml_writer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -77,6 +79,11 @@ TEST_CASE("Verify serialisation concepts", "[morpheus.serialisation.concepts.rea
     STATIC_REQUIRE(concepts::Writer<XmlWriter>);
     STATIC_REQUIRE(concepts::ReadSerialiser<XmlReadSerialiser>);
     STATIC_REQUIRE(concepts::WriteSerialiser<XmlWriteSerialiser>);
+
+    STATIC_REQUIRE(concepts::Reader<YamlReader>);
+    STATIC_REQUIRE(concepts::Writer<YamlWriter>);
+    STATIC_REQUIRE(concepts::ReadSerialiser<YamlReadSerialiser>);
+    STATIC_REQUIRE(concepts::WriteSerialiser<YamlWriteSerialiser>);
 }
 
 TEST_CASE("Verify serialisation mocks adhere to concepts", "[morpheus.serialisation.concepts.mocks]")

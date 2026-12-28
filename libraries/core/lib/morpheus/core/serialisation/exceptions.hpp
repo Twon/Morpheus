@@ -51,6 +51,14 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+/// \class YamlException
+///     Exception type to be thrown for errors when reading or writing YAML serialisations.
+class MORPHEUSCORE_EXPORT YamlException : public std::runtime_error
+{
+public:
+    using std::runtime_error::runtime_error;
+};
+
 /// Throws a std::runtime_error derived binary exception with the attached message.
 MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwBinaryException(std::string_view message);
 
@@ -65,6 +73,9 @@ MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwSexpException(
 
 /// Throws a std::runtime_error derived XML exception with the attached message.
 MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwXmlException(std::string_view message);
+
+/// Throws a std::runtime_error derived YAML exception with the attached message.
+MORPHEUSCORE_EXPORT [[noreturn]] MORPHEUS_FUNCTION_COLD void throwYamlException(std::string_view message);
 
 /// Throws a BinaryException with the attached formatted message.
 /// \param[in] fmt
@@ -119,6 +130,17 @@ template <class... Args>
 [[noreturn]] MORPHEUS_FUNCTION_COLD void throwXmlException(conf::fmt::format_string<Args...> fmt, Args&&... args)
 {
     throwXmlException(conf::fmt::vformat(fmt.get(), conf::fmt::make_format_args(args...)));
+}
+
+/// Throws a YamlException with the attached formatted message.
+/// \param[in] fmt
+///      Format string specifying message output.
+/// \param[in] args
+///     Arguments to be fed into the formatted message output
+template <class... Args>
+[[noreturn]] MORPHEUS_FUNCTION_COLD void throwYamlException(conf::fmt::format_string<Args...> fmt, Args&&... args)
+{
+    throwYamlException(conf::fmt::vformat(fmt.get(), conf::fmt::make_format_args(args...)));
 }
 
 } // namespace morpheus::serialisation

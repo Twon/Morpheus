@@ -5,7 +5,7 @@ repos:
     rev: v5.0.0
     hooks:
     -   id: check-yaml
-        exclude: ^\.clang-format$
+        exclude: ^(\.clang-format$|libraries/.*/fuzz/corpus/)
     -   id: end-of-file-fixer
         exclude: ^libraries/.*/fuzz/corpus/
     -   id: forbid-submodules

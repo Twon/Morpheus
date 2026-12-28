@@ -20,6 +20,9 @@ target_sources(MorpheusCoreTests
         xml_reader.tests.cpp
         xml_roundtrip.tests.cpp
         xml_writer.tests.cpp
+        yaml_reader.tests.cpp
+        yaml_roundtrip.tests.cpp
+        yaml_writer.tests.cpp
 )
 
 add_subdirectory(adapters)
