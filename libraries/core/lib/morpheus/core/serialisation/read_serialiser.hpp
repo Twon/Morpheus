@@ -12,7 +12,7 @@ namespace morpheus::serialisation
 
 template <concepts::Reader ReaderType>
 template <typename T>
-[[nodiscard]] auto ReadSerialiser<ReaderType>::deserialise() -> T
+[[nodiscard]] auto ReadSerialiser<ReaderType>::deserialise() -> decltype(auto)
 {
     return serialisation::deserialise.template operator()<ReadSerialiser<ReaderType>, T>(*this);
 }
@@ -33,7 +33,7 @@ auto ReadSerialiser<ReaderType>::deserialise(T& value) -> void
 
 template <concepts::Reader ReaderType>
 template <typename T>
-[[nodiscard]] auto ReadSerialiser<ReaderType>::deserialise(std::string_view const key) -> T
+[[nodiscard]] auto ReadSerialiser<ReaderType>::deserialise(std::string_view const key) -> decltype(auto)
 {
     auto const scope = makeScopedValue(mReader, key);
     return serialisation::deserialise.template operator()<ReadSerialiser<ReaderType>, T>(*this);

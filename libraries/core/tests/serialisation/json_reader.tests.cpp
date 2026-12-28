@@ -20,6 +20,7 @@
 #include "morpheus/core/serialisation/concepts/read_serialiser.hpp"
 #include "morpheus/core/serialisation/json_reader.hpp"
 #include "morpheus/core/serialisation/read_serialiser.hpp"
+#include "morpheus/core/serialisation/serialise.hpp"
 #include "morpheus/core/serialisation/serialisers.hpp"
 #include "morpheus/serialisation/types/simple_tuple.hpp"
 
