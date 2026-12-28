@@ -116,7 +116,9 @@ class Morpheus(ConanFile):
         """ Does the current compiler version lack support for std::mdspan via the STL. """
         compiler = self.settings.compiler
         version = Version(self.settings.compiler.version)
-        std_support = (compiler == "msvc" and version >= 193 and int(str(compiler.update)) >= 9) or (compiler == "gcc" and version >= Version("16")) or \
+        update = compiler.get_safe("update")
+        msvc_support = compiler == "msvc" and (version > Version("193") or (version == Version("193") and update is not None and Version(str(update)) >= Version("9")))
+        std_support = msvc_support or (compiler == "gcc" and version >= Version("16")) or \
                       (compiler == "clang" and version >= Version("18")) or (compiler == "apple-clang" and version >= Version("15"))
         return not std_support
 
@@ -392,6 +394,9 @@ class Morpheus(ConanFile):
 
         if self.useFMT:
             core.requires.append("fmt::fmt")
+
+        if self.useMDSpan:
+            core.requires.append("mdspan::mdspan")
 
         if self.useRanges:
             core.requires.append("range-v3::range-v3")
