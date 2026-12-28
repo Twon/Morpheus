@@ -116,7 +116,7 @@ class Morpheus(ConanFile):
         """ Does the current compiler version lack support for std::mdspan via the STL. """
         compiler = self.settings.compiler
         version = Version(self.settings.compiler.version)
-        std_support = (compiler == "msvc" and version >= 193) or (compiler == "gcc" and version >= Version("16")) or \
+        std_support = (compiler == "msvc" and version >= 193 and compiler.update >= 9) or (compiler == "gcc" and version >= Version("16")) or \
                       (compiler == "clang" and version >= Version("18")) or (compiler == "apple-clang" and version >= Version("15"))
         return not std_support
 
