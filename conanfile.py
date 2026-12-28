@@ -112,6 +112,17 @@ class Morpheus(ConanFile):
         return not std_support
 
     @property
+    def useMDSpan(self):
+        """ Does the current compiler version lack support for std::mdspan via the STL. """
+        compiler = self.settings.compiler
+        version = Version(self.settings.compiler.version)
+        update = compiler.get_safe("update")
+        msvc_support = compiler == "msvc" and (version > Version("193") or (version == Version("193") and update is not None and Version(str(update)) >= Version("9")))
+        std_support = msvc_support or (compiler == "gcc" and version >= Version("16")) or \
+                      (compiler == "clang" and version >= Version("18")) or (compiler == "apple-clang" and version >= Version("15"))
+        return not std_support
+
+    @property
     def useRanges(self):
         """ Does the current compiler version lack support for std::ranges via the STL. """
         compiler = self.settings.compiler
@@ -195,6 +206,9 @@ class Morpheus(ConanFile):
 
         if self.useFMT:
             self.requires("fmt/12.1.0", transitive_headers=True, transitive_libs=True)
+
+        if self.useMDSpan:
+            self.requires("mdspan/0.6.0", transitive_headers=True)
 
         if self.useRanges:
             self.requires("range-v3/0.12.0", transitive_headers=True)
@@ -380,6 +394,9 @@ class Morpheus(ConanFile):
 
         if self.useFMT:
             core.requires.append("fmt::fmt")
+
+        if self.useMDSpan:
+            core.requires.append("mdspan::mdspan")
 
         if self.useRanges:
             core.requires.append("range-v3::range-v3")

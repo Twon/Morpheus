@@ -1,6 +1,7 @@
 target_sources(MorpheusCoreTests
     PRIVATE
         date.tests.cpp
+        mdspan.tests.cpp
         outptr.tests.cpp
         print.tests.cpp
         ranges_adaptor_closure.tests.cpp
