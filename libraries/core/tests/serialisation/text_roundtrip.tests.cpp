@@ -103,6 +103,28 @@ TEST_CASE("Text serialisation can roundtrip standard library types across all mo
             REQUIRE(textRoundtrip(std::chrono::years{100}, format, encoding) == std::chrono::years{100});
             REQUIRE(textRoundtrip(std::chrono::months{12}, format, encoding) == std::chrono::months{12});
 
+            using namespace conf::date;
+            REQUIRE(textRoundtrip(day{8}, format, encoding) == day{8});
+            REQUIRE(textRoundtrip(month{10}, format, encoding) == month{10});
+            REQUIRE(textRoundtrip(year{1980}, format, encoding) == year{1980});
+            REQUIRE(textRoundtrip(year{-44}, format, encoding) == year{-44});
+            REQUIRE(textRoundtrip(weekday{3}, format, encoding) == weekday{3});
+            REQUIRE(textRoundtrip(weekday_indexed{Wednesday[2]}, format, encoding) == weekday_indexed{Wednesday[2]});
+            REQUIRE(textRoundtrip(weekday_last{Monday[last]}, format, encoding) == weekday_last{Monday[last]});
+            REQUIRE(textRoundtrip(month_day{month{10}, day{8}}, format, encoding) == month_day{month{10}, day{8}});
+            REQUIRE(textRoundtrip(month_day_last{month{10}}, format, encoding) == month_day_last{month{10}});
+            REQUIRE(textRoundtrip(month_weekday{month{10}, Wednesday[2]}, format, encoding) == month_weekday{month{10}, Wednesday[2]});
+            REQUIRE(textRoundtrip(month_weekday_last{month{10}, Monday[last]}, format, encoding) == month_weekday_last{month{10}, Monday[last]});
+            REQUIRE(textRoundtrip(year_month{year{1980}, month{10}}, format, encoding) == year_month{year{1980}, month{10}});
+            REQUIRE(textRoundtrip(year_month_day{year{1980}, month{10}, day{8}}, format, encoding) == year_month_day{year{1980}, month{10}, day{8}});
+            REQUIRE(textRoundtrip(year_month_day{year{-44}, month{3}, day{15}}, format, encoding) == year_month_day{year{-44}, month{3}, day{15}});
+            REQUIRE(textRoundtrip(year_month_day_last{year{1980}, month_day_last{month{10}}}, format, encoding) ==
+                    year_month_day_last{year{1980}, month_day_last{month{10}}});
+            REQUIRE(textRoundtrip(year_month_weekday{year{1980}, month{10}, Wednesday[2]}, format, encoding) ==
+                    year_month_weekday{year{1980}, month{10}, Wednesday[2]});
+            REQUIRE(textRoundtrip(year_month_weekday_last{year{1980}, month{10}, Monday[last]}, format, encoding) ==
+                    year_month_weekday_last{year{1980}, month{10}, Monday[last]});
+
             REQUIRE(textRoundtrip(std::bitset<4>{"1101"}, format, encoding) == std::bitset<4>{"1101"});
             REQUIRE(textRoundtrip(conf::vt::indirect<int>{42}, format, encoding) == conf::vt::indirect<int>{42});
             REQUIRE(textRoundtrip(std::monostate{}, format, encoding) == std::monostate{});

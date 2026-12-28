@@ -100,6 +100,27 @@ TEST_CASE("Sexp serialisation can roundtrip standard library types", "[morpheus.
         REQUIRE(sexpRoundtrip(std::chrono::years{100}, encoding) == std::chrono::years{100});
         REQUIRE(sexpRoundtrip(std::chrono::months{12}, encoding) == std::chrono::months{12});
 
+        using namespace conf::date;
+        REQUIRE(sexpRoundtrip(day{8}, encoding) == day{8});
+        REQUIRE(sexpRoundtrip(month{10}, encoding) == month{10});
+        REQUIRE(sexpRoundtrip(year{1980}, encoding) == year{1980});
+        REQUIRE(sexpRoundtrip(year{-44}, encoding) == year{-44});
+        REQUIRE(sexpRoundtrip(weekday{3}, encoding) == weekday{3});
+        REQUIRE(sexpRoundtrip(weekday_indexed{Wednesday[2]}, encoding) == weekday_indexed{Wednesday[2]});
+        REQUIRE(sexpRoundtrip(weekday_last{Monday[last]}, encoding) == weekday_last{Monday[last]});
+        REQUIRE(sexpRoundtrip(month_day{month{10}, day{8}}, encoding) == month_day{month{10}, day{8}});
+        REQUIRE(sexpRoundtrip(month_day_last{month{10}}, encoding) == month_day_last{month{10}});
+        REQUIRE(sexpRoundtrip(month_weekday{month{10}, Wednesday[2]}, encoding) == month_weekday{month{10}, Wednesday[2]});
+        REQUIRE(sexpRoundtrip(month_weekday_last{month{10}, Monday[last]}, encoding) == month_weekday_last{month{10}, Monday[last]});
+        REQUIRE(sexpRoundtrip(year_month{year{1980}, month{10}}, encoding) == year_month{year{1980}, month{10}});
+        REQUIRE(sexpRoundtrip(year_month_day{year{1980}, month{10}, day{8}}, encoding) == year_month_day{year{1980}, month{10}, day{8}});
+        REQUIRE(sexpRoundtrip(year_month_day{year{-44}, month{3}, day{15}}, encoding) == year_month_day{year{-44}, month{3}, day{15}});
+        REQUIRE(sexpRoundtrip(year_month_day_last{year{1980}, month_day_last{month{10}}}, encoding) ==
+                year_month_day_last{year{1980}, month_day_last{month{10}}});
+        REQUIRE(sexpRoundtrip(year_month_weekday{year{1980}, month{10}, Wednesday[2]}, encoding) == year_month_weekday{year{1980}, month{10}, Wednesday[2]});
+        REQUIRE(sexpRoundtrip(year_month_weekday_last{year{1980}, month{10}, Monday[last]}, encoding) ==
+                year_month_weekday_last{year{1980}, month{10}, Monday[last]});
+
         REQUIRE(sexpRoundtrip(std::bitset<4>{"1101"}, encoding) == std::bitset<4>{"1101"});
         REQUIRE(sexpRoundtrip(conf::vt::indirect<int>{42}, encoding) == conf::vt::indirect<int>{42});
         REQUIRE(sexpRoundtrip(std::monostate{}, encoding) == std::monostate{});

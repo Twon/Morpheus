@@ -60,6 +60,25 @@ TEST_CASE("Json serialisation can roundtrip standard library types to binary and
         REQUIRE(jsonRoundtrip(std::chrono::weeks{52}) == std::chrono::weeks{52});
         REQUIRE(jsonRoundtrip(std::chrono::years{100}) == std::chrono::years{100});
         REQUIRE(jsonRoundtrip(std::chrono::months{12}) == std::chrono::months{12});
+
+        using namespace conf::date;
+        REQUIRE(jsonRoundtrip(day{8}) == day{8});
+        REQUIRE(jsonRoundtrip(month{10}) == month{10});
+        REQUIRE(jsonRoundtrip(year{1980}) == year{1980});
+        REQUIRE(jsonRoundtrip(year{-44}) == year{-44});
+        REQUIRE(jsonRoundtrip(weekday{3}) == weekday{3});
+        REQUIRE(jsonRoundtrip(weekday_indexed{Wednesday[2]}) == weekday_indexed{Wednesday[2]});
+        REQUIRE(jsonRoundtrip(weekday_last{Monday[last]}) == weekday_last{Monday[last]});
+        REQUIRE(jsonRoundtrip(month_day{month{10}, day{8}}) == month_day{month{10}, day{8}});
+        REQUIRE(jsonRoundtrip(month_day_last{month{10}}) == month_day_last{month{10}});
+        REQUIRE(jsonRoundtrip(month_weekday{month{10}, Wednesday[2]}) == month_weekday{month{10}, Wednesday[2]});
+        REQUIRE(jsonRoundtrip(month_weekday_last{month{10}, Monday[last]}) == month_weekday_last{month{10}, Monday[last]});
+        REQUIRE(jsonRoundtrip(year_month{year{1980}, month{10}}) == year_month{year{1980}, month{10}});
+        REQUIRE(jsonRoundtrip(year_month_day{year{1980}, month{10}, day{8}}) == year_month_day{year{1980}, month{10}, day{8}});
+        REQUIRE(jsonRoundtrip(year_month_day{year{-44}, month{3}, day{15}}) == year_month_day{year{-44}, month{3}, day{15}});
+        REQUIRE(jsonRoundtrip(year_month_day_last{year{1980}, month_day_last{month{10}}}) == year_month_day_last{year{1980}, month_day_last{month{10}}});
+        REQUIRE(jsonRoundtrip(year_month_weekday{year{1980}, month{10}, Wednesday[2]}) == year_month_weekday{year{1980}, month{10}, Wednesday[2]});
+        REQUIRE(jsonRoundtrip(year_month_weekday_last{year{1980}, month{10}, Monday[last]}) == year_month_weekday_last{year{1980}, month{10}, Monday[last]});
     }
     REQUIRE(jsonRoundtrip(std::bitset<4>{"1101"}) == std::bitset<4>{"1101"});
     REQUIRE(jsonRoundtrip(conf::vt::indirect<int>{42}) == conf::vt::indirect<int>{42});
