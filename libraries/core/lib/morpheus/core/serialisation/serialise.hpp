@@ -58,19 +58,6 @@ struct serialise_fn
     }
 };
 
-template <concepts::ReadSerialiser Serialiser, typename Type>
-auto adl_deserialise(Serialiser& s, std::type_identity<Type> type) -> decltype(deserialise(s, type))
-{
-    return deserialise(s, type);
-}
-
-template <concepts::ReadSerialiser Serialiser, typename Type>
-auto adl_deserialise(Serialiser& s, Type&& value) -> void
-{
-    using detail::deserialise;
-    return deserialise(s, std::forward<Type>(value));
-}
-
 /// \struct deserialise_fn
 ///     Customisation point functor for deserialising a value.
 struct deserialise_fn
@@ -81,10 +68,9 @@ struct deserialise_fn
     /// \param serialiser The serialiser to use for deserialisation.
     /// \return The deserialised value.
     template <concepts::ReadSerialiser Serialiser, typename Type>
-    requires requires(Serialiser& s) { adl_deserialise(s, std::type_identity<Type>{}); }
-    auto operator()(Serialiser& serialiser) const -> decltype(adl_deserialise(serialiser, std::declval<std::type_identity<Type>>()))
+    requires requires(Serialiser& s) { deserialise(s, std::type_identity<Type>{}); }
+    auto operator()(Serialiser& serialiser) const -> decltype(deserialise(serialiser, std::type_identity<Type>{}))
     {
-        using detail::deserialise;
         return deserialise(serialiser, std::type_identity<Type>{});
     }
 
@@ -94,10 +80,9 @@ struct deserialise_fn
     /// \param[in] serialiser The serialiser to use for deserialisation.
     /// \param[out] value The value to deserialise into.
     template <concepts::ReadSerialiser Serialiser, typename Type>
-    requires requires(Serialiser& s, Type&& v) { adl_deserialise(s, std::forward<Type>(v)); }
+    requires requires(Serialiser& s, Type&& v) { deserialise(s, std::forward<Type>(v)); }
     void operator()(Serialiser& serialiser, Type&& value) const
     {
-        using detail::deserialise;
         deserialise(serialiser, std::forward<Type>(value));
     }
 };
