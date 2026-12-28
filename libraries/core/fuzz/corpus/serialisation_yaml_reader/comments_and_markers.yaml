@@ -1,0 +1,9 @@
+# leading comment
+---
+"flag": True # inline comment
+'count': 0o77
+ratio: .nan
+label: "escaped \"quote\" \\ path"
+optionalId: ~
+values: []
+...

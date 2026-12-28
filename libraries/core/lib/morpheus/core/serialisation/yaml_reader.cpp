@@ -283,13 +283,12 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
         }
         else if (inSingle)
         {
+            // Toggling inSingle on every '\'' is equivalent to skipping doubled "''"
+            // because the second '\'' immediately re-enters single-quoted mode on the
+            // next iteration with no intervening '#' possible (avoids Mull equivalent
+            // mutants on the lookahead).
             if (ch == '\'')
-            {
-                if (i + 1 != line.size() && line[i + 1] == '\'')
-                    ++i;
-                else
-                    inSingle = false;
-            }
+                inSingle = false;
         }
         else
         {
@@ -432,7 +431,9 @@ void skipFlowWhitespace(std::string_view const text, std::size_t& pos) noexcept
         ++pos;
 }
 
-[[nodiscard]] detail::YamlNode parseFlowNode(std::string_view const text, std::size_t& pos);
+constexpr std::size_t kMaxNestingDepth = 256;
+
+[[nodiscard]] detail::YamlNode parseFlowNode(std::string_view const text, std::size_t& pos, std::size_t const depth = 0);
 
 void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::YamlNode value)
 {
@@ -444,7 +445,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     mapNode.mapping.emplace_back(std::move(key), std::move(value));
 }
 
-[[nodiscard]] detail::YamlNode parseFlowSequence(std::string_view const text, std::size_t& pos)
+[[nodiscard]] detail::YamlNode parseFlowSequence(std::string_view const text, std::size_t& pos, std::size_t const depth)
 {
     ++pos; // consume '['
     detail::YamlNode node;
@@ -463,7 +464,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         if (pos == text.size())
             throwYamlException("Unterminated YAML flow sequence.");
 
-        node.sequence.push_back(parseFlowNode(text, pos));
+        node.sequence.push_back(parseFlowNode(text, pos, depth));
         skipFlowWhitespace(text, pos);
         if (pos == text.size())
             throwYamlException("Unterminated YAML flow sequence.");
@@ -479,7 +480,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     }
 }
 
-[[nodiscard]] detail::YamlNode parseFlowMapping(std::string_view const text, std::size_t& pos)
+[[nodiscard]] detail::YamlNode parseFlowMapping(std::string_view const text, std::size_t& pos, std::size_t const depth)
 {
     ++pos; // consume '{'
     detail::YamlNode node;
@@ -527,7 +528,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         if (pos != text.size() && (text[pos] == ',' || text[pos] == '}'))
             value.kind = detail::YamlNode::Kind::Null;
         else
-            value = parseFlowNode(text, pos);
+            value = parseFlowNode(text, pos, depth);
 
         insertMappingEntry(node, std::move(key), std::move(value));
 
@@ -546,16 +547,20 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     }
 }
 
-[[nodiscard]] detail::YamlNode parseFlowNode(std::string_view const text, std::size_t& pos)
+[[nodiscard]] detail::YamlNode parseFlowNode(std::string_view const text, std::size_t& pos, std::size_t const depth)
 {
+    if (depth == kMaxNestingDepth)
+        throwYamlException("Maximum YAML nesting depth ({}) exceeded.", kMaxNestingDepth);
+
     skipFlowWhitespace(text, pos);
     if (pos == text.size())
         throwYamlException("Unexpected end of YAML flow expression.");
 
-    if (text[pos] == '[')
-        return parseFlowSequence(text, pos);
-    if (text[pos] == '{')
-        return parseFlowMapping(text, pos);
+    if (text[pos] == '[' || text[pos] == '{')
+    {
+        std::size_t const nextDepth = depth + 1;
+        return text[pos] == '[' ? parseFlowSequence(text, pos, nextDepth) : parseFlowMapping(text, pos, nextDepth);
+    }
 
     if (text[pos] == '"')
     {
@@ -581,19 +586,19 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     return parseScalarNode(text.substr(start, pos - start));
 }
 
-[[nodiscard]] detail::YamlNode parseFullFlowValue(std::string_view const text)
+[[nodiscard]] detail::YamlNode parseFullFlowValue(std::string_view const text, std::size_t const depth)
 {
     std::size_t pos = 0;
-    auto node = parseFlowNode(text, pos);
+    auto node = parseFlowNode(text, pos, depth);
     skipFlowWhitespace(text, pos);
     if (pos != text.size())
         throwYamlException("Unexpected trailing characters in YAML flow value '{}'.", text);
     return node;
 }
 
-[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine> const& lines, std::size_t& idx);
+[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const depth = 0);
 
-[[nodiscard]] detail::YamlNode parseBlockMapping(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const mapIndent)
+[[nodiscard]] detail::YamlNode parseBlockMapping(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const mapIndent, std::size_t const depth)
 {
     detail::YamlNode node;
     node.kind = detail::YamlNode::Kind::Mapping;
@@ -614,11 +619,11 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         {
             if (idx != lines.size() && lines[idx].indent > mapIndent)
             {
-                value = parseBlockNode(lines, idx);
+                value = parseBlockNode(lines, idx, depth);
             }
             else if (idx != lines.size() && lines[idx].indent == mapIndent && (lines[idx].text == "-" || lines[idx].text.starts_with("- ")))
             {
-                value = parseBlockNode(lines, idx);
+                value = parseBlockNode(lines, idx, depth);
             }
             else
             {
@@ -627,7 +632,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         }
         else if (remainder.front() == '{' || remainder.front() == '[')
         {
-            value = parseFullFlowValue(remainder);
+            value = parseFullFlowValue(remainder, depth);
         }
         else
         {
@@ -640,7 +645,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     return node;
 }
 
-[[nodiscard]] detail::YamlNode parseBlockSequence(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const seqIndent)
+[[nodiscard]] detail::YamlNode parseBlockSequence(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const seqIndent, std::size_t const depth)
 {
     detail::YamlNode node;
     node.kind = detail::YamlNode::Kind::Sequence;
@@ -652,7 +657,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         {
             ++idx;
             if (idx != lines.size() && lines[idx].indent > seqIndent)
-                node.sequence.push_back(parseBlockNode(lines, idx));
+                node.sequence.push_back(parseBlockNode(lines, idx, depth));
             else
                 node.sequence.push_back(detail::YamlNode{});
             continue;
@@ -668,7 +673,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         if (rest.front() == '{' || rest.front() == '[')
         {
             ++idx;
-            node.sequence.push_back(parseFullFlowValue(rest));
+            node.sequence.push_back(parseFullFlowValue(rest, depth));
         }
         else if (findMappingColon(rest) != std::string_view::npos)
         {
@@ -685,13 +690,13 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
             if (remainder.empty())
             {
                 if (idx != lines.size() && lines[idx].indent > itemIndent)
-                    firstVal = parseBlockNode(lines, idx);
+                    firstVal = parseBlockNode(lines, idx, depth);
                 else
                     firstVal.kind = detail::YamlNode::Kind::Null;
             }
             else if (remainder.front() == '{' || remainder.front() == '[')
             {
-                firstVal = parseFullFlowValue(remainder);
+                firstVal = parseFullFlowValue(remainder, depth);
             }
             else
             {
@@ -701,7 +706,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
 
             if (idx != lines.size() && lines[idx].indent == itemIndent)
             {
-                auto restMap = parseBlockMapping(lines, idx, itemIndent);
+                auto restMap = parseBlockMapping(lines, idx, itemIndent, depth);
                 for (auto& entry : restMap.mapping)
                     insertMappingEntry(mapNode, std::move(entry.first), std::move(entry.second));
             }
@@ -717,21 +722,25 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     return node;
 }
 
-[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine> const& lines, std::size_t& idx)
+[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const depth)
 {
+    if (depth == kMaxNestingDepth)
+        throwYamlException("Maximum YAML nesting depth ({}) exceeded.", kMaxNestingDepth);
+
     auto const& line = lines[idx];
     if (line.text.front() == '{' || line.text.front() == '[')
     {
-        auto node = parseFullFlowValue(line.text);
+        auto node = parseFullFlowValue(line.text, depth);
         ++idx;
         return node;
     }
 
+    std::size_t const nextDepth = depth + 1;
     if (line.text == "-" || line.text.starts_with("- "))
-        return parseBlockSequence(lines, idx, line.indent);
+        return parseBlockSequence(lines, idx, line.indent, nextDepth);
 
     if (findMappingColon(line.text) != std::string_view::npos)
-        return parseBlockMapping(lines, idx, line.indent);
+        return parseBlockMapping(lines, idx, line.indent, nextDepth);
 
     auto node = parseScalarNode(line.text);
     ++idx;

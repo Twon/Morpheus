@@ -389,6 +389,35 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         // Quoted scalar followed immediately by ":x" (no space after colon) is NOT a mapping
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>(R"("k":x)"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("'k':x"), YamlException);
+
+        // Quoted keys without space before ':' (space only after ':'), escaped '' before comment, and empty flow mapping values
+        {
+            std::istringstream tightIss{"\"tight_d\": 7\n'tight_s': 8\n'it''s_key': 'it''s # kept' # stripped\nflow_empty: {a:, b:}\n"};
+            YamlReader tightReader{tightIss};
+            tightReader.beginComposite();
+            tightReader.beginValue("tight_d");
+            REQUIRE(tightReader.read<int>() == 7);
+            tightReader.endValue();
+            tightReader.beginValue("tight_s");
+            REQUIRE(tightReader.read<int>() == 8);
+            tightReader.endValue();
+            tightReader.beginValue("it's_key");
+            REQUIRE(tightReader.read<std::string>() == "it's # kept");
+            tightReader.endValue();
+            tightReader.beginValue("flow_empty");
+            tightReader.beginComposite();
+            tightReader.beginValue("a");
+            REQUIRE(tightReader.beginNullable() == true);
+            tightReader.endNullable();
+            tightReader.endValue();
+            tightReader.beginValue("b");
+            REQUIRE(tightReader.beginNullable() == true);
+            tightReader.endNullable();
+            tightReader.endValue();
+            tightReader.endComposite();
+            tightReader.endValue();
+            tightReader.endComposite();
+        }
     }
 }
 
@@ -405,6 +434,19 @@ TEST_CASE("YAML reader reports syntax, type, and state errors", "[morpheus.seria
         badStream.setstate(std::ios::badbit);
         YamlReader badReader{badStream};
         REQUIRE_THROWS_AS(badReader.read<int>(), YamlException);
+
+        // Nesting depth bounds for both flow and block structures
+        {
+            std::string deepFlow(257, '[');
+            deepFlow.append(257, ']');
+            REQUIRE_THROWS_WITH(deserialiseYaml<std::vector<int>>(deepFlow), Catch::Matchers::ContainsSubstring("nesting depth"));
+        }
+        {
+            std::string deepBlock;
+            for (std::size_t i = 0; i < 257; ++i)
+                deepBlock.append(i * 2, ' ').append("-\n");
+            REQUIRE_THROWS_WITH(deserialiseYaml<std::vector<int>>(deepBlock), Catch::Matchers::ContainsSubstring("nesting depth"));
+        }
     }
 
     SECTION("Type mismatches and unary plus/overflow edge cases")
