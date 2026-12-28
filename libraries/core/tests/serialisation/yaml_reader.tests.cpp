@@ -125,7 +125,8 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         REQUIRE(deserialiseYaml<std::string>(R"("a\"b\\c\/d\be\ff\ng\rh\ti\0j\x41\u0042\u00E9\u2603")") ==
                 std::string("a\"b\\c/d\be\ff\ng\rh\ti\0jAB\xC3\xA9\xE2\x98\x83", 26));
         // Hex digit boundaries: 0, 9, A, F, a, f (including hi==0 and lo==0)
-        REQUIRE(deserialiseYaml<std::string>(R"("\x00\x10\x09\x90\xA0\x0F\xa0\x0f\xAF\xaf")") == std::string("\x00\x10\x09\x90\xA0\x0F\xa0\x0f\xAF\xaf", 10));
+        REQUIRE(deserialiseYaml<std::string>(R"("\x00\x10\x09\x90\xA0\x0F\xa0\x0f\xAF\xaf")") ==
+                std::string("\x00\x10\x09\xC2\x90\xC2\xA0\x0F\xC2\xA0\x0f\xC2\xAF\xC2\xAF", 15));
         // UTF-8 codepoint boundaries: 0x7F (1-byte), 0x80 & 0x7FF (2-byte), 0x800 & 0xFFFF (3-byte)
         REQUIRE(deserialiseYaml<std::string>(R"("\u007F\u0080\u07FF\u0800\uFFFF")") == "\x7F\xC2\x80\xDF\xBF\xE0\xA0\x80\xEF\xBF\xBF");
         REQUIRE(deserialiseYaml<std::string>("'it''s a ''test'''") == "it's a 'test'");
@@ -390,6 +391,125 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>(R"("k":x)"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("'k':x"), YamlException);
 
+        REQUIRE(deserialiseYaml<std::string>("'it''s # kept' # stripped") == "it's # kept");
+        REQUIRE(deserialiseYaml<std::string>("it's fine # comment") == "it's fine");
+        REQUIRE(deserialiseYaml<std::string>(R"("\xE9")") == "\xC3\xA9");
+        REQUIRE(deserialiseYaml<std::string>(R"("\U0001F600")") == "\xF0\x9F\x98\x80");
+        REQUIRE(deserialiseYaml<std::string>(R"("\ \a\e\v\N\_\L\P")") == " \a\x1B\v\xC2\x85\xC2\xA0\xE2\x80\xA8\xE2\x80\xA9");
+        REQUIRE(deserialiseYaml<std::string>("0x") == "0x");
+        REQUIRE(deserialiseYaml<std::string>("0o") == "0o");
+        REQUIRE(deserialiseYaml<std::string>("0x-1") == "0x-1");
+        REQUIRE(deserialiseYaml<std::string>("0o8") == "0o8");
+        REQUIRE(deserialiseYaml<std::string>(".") == ".");
+        REQUIRE(deserialiseYaml<std::string>("1e") == "1e");
+        REQUIRE(deserialiseYaml<std::string>("1e+") == "1e+");
+        REQUIRE(deserialiseYaml<std::string>("123abc") == "123abc");
+
+        REQUIRE(std::signbit(deserialiseYaml<double>("-0.0")));
+        REQUIRE(!std::signbit(deserialiseYaml<double>("0")));
+        REQUIRE(deserialiseYaml<long double>("1.5") == 1.5L);
+        REQUIRE(std::isnan(deserialiseYaml<long double>(".nan")));
+        REQUIRE(std::isinf(deserialiseYaml<long double>(".inf")));
+
+        // Trailing commas in flow sequences and mappings
+        REQUIRE(deserialiseYaml<std::vector<int>>("[1,]") == std::vector<int>{1});
+        {
+            std::istringstream trailMapIss{"{a: 1,}"};
+            YamlReader trailMapReader{trailMapIss};
+            trailMapReader.beginComposite();
+            trailMapReader.beginValue("a");
+            REQUIRE(trailMapReader.read<int>() == 1);
+            trailMapReader.endValue();
+            trailMapReader.endComposite();
+        }
+
+        // Multi-line flow collections (root, block mapping value, and sequence item)
+        REQUIRE(deserialiseYaml<std::vector<int>>("[\n  1,\n  2,\n]") == std::vector<int>{1, 2});
+        {
+            std::istringstream mlIss{"flow_map:\n"
+                                     "  {\n"
+                                     "    a: \"x ] } y\",\n"
+                                     "    b: 'z [ { w',\n"
+                                     "  }\n"
+                                     "inline_map: {\n"
+                                     "  k: 7\n"
+                                     "}\n"
+                                     "seq_flow:\n"
+                                     "  - [\n"
+                                     "      10,\n"
+                                     "      20\n"
+                                     "    ]\n"
+                                     "  - nested: {\n"
+                                     "      v: 30\n"
+                                     "    }\n"};
+            YamlReader mlReader{mlIss};
+            mlReader.beginComposite();
+            mlReader.beginValue("flow_map");
+            mlReader.beginComposite();
+            mlReader.beginValue("a");
+            REQUIRE(mlReader.read<std::string>() == "x ] } y");
+            mlReader.endValue();
+            mlReader.beginValue("b");
+            REQUIRE(mlReader.read<std::string>() == "z [ { w");
+            mlReader.endValue();
+            mlReader.endComposite();
+            mlReader.endValue();
+            mlReader.beginValue("inline_map");
+            mlReader.beginComposite();
+            mlReader.beginValue("k");
+            REQUIRE(mlReader.read<int>() == 7);
+            mlReader.endValue();
+            mlReader.endComposite();
+            mlReader.endValue();
+            mlReader.beginValue("seq_flow");
+            REQUIRE(mlReader.beginSequence() == 2U);
+            REQUIRE(mlReader.beginSequence() == 2U);
+            REQUIRE(mlReader.read<int>() == 10);
+            REQUIRE(mlReader.read<int>() == 20);
+            mlReader.endSequence();
+            mlReader.beginComposite();
+            mlReader.beginValue("nested");
+            mlReader.beginComposite();
+            mlReader.beginValue("v");
+            REQUIRE(mlReader.read<int>() == 30);
+            mlReader.endValue();
+            mlReader.endComposite();
+            mlReader.endValue();
+            mlReader.endComposite();
+            mlReader.endSequence();
+            mlReader.endValue();
+            mlReader.endComposite();
+        }
+
+        // Indentless sequence inside compact mapping item and compact nested block sequences
+        {
+            std::istringstream compactIss{"- a:\n  - 1\n  - 2\n  b: 3\n"};
+            YamlReader compactReader{compactIss};
+            REQUIRE(compactReader.beginSequence() == 1U);
+            compactReader.beginComposite();
+            compactReader.beginValue("a");
+            REQUIRE(compactReader.beginSequence() == 2U);
+            REQUIRE(compactReader.read<int>() == 1);
+            REQUIRE(compactReader.read<int>() == 2);
+            compactReader.endSequence();
+            compactReader.endValue();
+            compactReader.beginValue("b");
+            REQUIRE(compactReader.read<int>() == 3);
+            compactReader.endValue();
+            compactReader.endComposite();
+            compactReader.endSequence();
+        }
+        {
+            std::istringstream nestedSeqIss{"- - 1\n  - 2\n"};
+            YamlReader nestedSeqReader{nestedSeqIss};
+            REQUIRE(nestedSeqReader.beginSequence() == 1U);
+            REQUIRE(nestedSeqReader.beginSequence() == 2U);
+            REQUIRE(nestedSeqReader.read<int>() == 1);
+            REQUIRE(nestedSeqReader.read<int>() == 2);
+            nestedSeqReader.endSequence();
+            nestedSeqReader.endSequence();
+        }
+
         // Quoted keys without space before ':' (space only after ':'), escaped '' before comment, and empty flow mapping values
         {
             std::istringstream tightIss{"\"tight_d\": 7\n'tight_s': 8\n'it''s_key': 'it''s # kept' # stripped\nflow_empty: {a:, b:}\n"};
@@ -464,16 +584,23 @@ TEST_CASE("YAML reader reports syntax, type, and state errors", "[morpheus.seria
         REQUIRE_THROWS_AS(deserialiseYaml<float>("notafloat"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<float>("+"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<float>("+-1"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<int>("0x-1"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<int>("0o-1"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<double>("notafloat"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<double>("1e500"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("true"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("false"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("123"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0x10"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0xFFFFFFFFFFFFFFFFF"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0o10"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("+10"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("18446744073709551615"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("3.14"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>(".5"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("1."), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("1e999"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("1e-999"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>(".inf"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("null"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("{}"), YamlException);
@@ -501,6 +628,10 @@ TEST_CASE("YAML reader reports syntax, type, and state errors", "[morpheus.seria
         REQUIRE_THROWS_WITH(deserialiseYaml<std::string>(R"("\u123)"), ContainsSubstring("Truncated \\u"));
         REQUIRE_THROWS_WITH(deserialiseYaml<std::string>(R"("\u1234)"), ContainsSubstring("Unterminated double-quoted"));
         REQUIRE_THROWS_WITH(deserialiseYaml<std::string>(R"("\u000G")"), ContainsSubstring("Invalid \\u"));
+        REQUIRE_THROWS_WITH(deserialiseYaml<std::string>(R"("\uD800")"), ContainsSubstring("Invalid Unicode"));
+        REQUIRE_THROWS_WITH(deserialiseYaml<std::string>(R"("\uDFFF")"), ContainsSubstring("Invalid Unicode"));
+        REQUIRE_THROWS_WITH(deserialiseYaml<std::string>(R"("\U00110000")"), ContainsSubstring("Invalid Unicode"));
+        REQUIRE_THROWS_WITH(deserialiseYaml<std::string>(R"("\U0001")"), ContainsSubstring("Truncated \\U"));
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>(R"("ok" extra)"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("'unterminated"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("'ok' extra"), YamlException);
@@ -513,7 +644,7 @@ TEST_CASE("YAML reader reports syntax, type, and state errors", "[morpheus.seria
         REQUIRE_THROWS_AS(deserialiseYaml<std::vector<int>>("[1, 2"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::vector<int>>("[1, "), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::vector<std::string>>(R"(["a" "b"])"), YamlException);
-        REQUIRE_THROWS_AS(deserialiseYaml<std::vector<int>>("[1,]"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::vector<int>>("[\n  1,\n  2"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::vector<int>>("[] extra"), YamlException);
 
         REQUIRE_THROWS_AS(deserialiseYaml<testing::SimpleTuple>("{a: 1"), YamlException);

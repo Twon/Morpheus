@@ -82,7 +82,7 @@ TEMPLATE_TEST_CASE("YAML writer can write single native types",
     else if constexpr (std::is_floating_point_v<TestType>)
     {
         REQUIRE(serialiseYaml(TestType(0)) == "0");
-        REQUIRE(serialiseYaml(TestType(-0.0)) == "0");
+        REQUIRE(serialiseYaml(TestType(-0.0)) == "-0.0");
         REQUIRE(serialiseYaml(TestType(2.75)) == "2.75");
         REQUIRE(serialiseYaml(TestType(-2.75)) == "-2.75");
         REQUIRE(serialiseYaml(std::numeric_limits<TestType>::infinity()) == ".inf");
@@ -106,6 +106,23 @@ TEST_CASE("YAML writer formats strings, bytes, keys, and nullables", "[morpheus.
         REQUIRE(serialiseYaml(cstr) == R"("from_cstr")");
         REQUIRE(serialiseYaml(nullCstr) == R"("")");
         REQUIRE(serialiseYaml("literal") == R"("literal")");
+        REQUIRE(serialiseYaml("a\0b") == R"("a\0b")");
+        {
+            char mutableBuf[8] = "abc";
+            std::ostringstream oss1;
+            YamlWriter w1{oss1};
+            w1.write(mutableBuf);
+            REQUIRE(oss1.str() == R"("abc")");
+
+            char fullBuf[4] = {'a', 'b', 'c', 'd'};
+            std::ostringstream oss2;
+            YamlWriter w2{oss2};
+            w2.write(fullBuf);
+            REQUIRE(oss2.str() == R"("abcd")");
+        }
+        REQUIRE(serialiseYaml(42LL) == "42");
+        REQUIRE(serialiseYaml(42ULL) == "42");
+        REQUIRE(serialiseYaml(1.5L) == "1.5");
         REQUIRE(serialiseYaml(true) == "true");
         REQUIRE(serialiseYaml(false) == "false");
         REQUIRE(serialiseYaml(std::byte{0x2A}) == "42");
@@ -325,6 +342,30 @@ TEST_CASE("YAML writer reports stream and state errors", "[morpheus.serialisatio
         REQUIRE(oss.str() == "inner:\n  items:\nafter: 7");
         // Stack must now be empty (both inner sequence and inner composite were unwound).
         REQUIRE_THROWS_AS(writer.endComposite(), YamlException);
+
+        // A writer constructed inside a destructor while an unrelated exception is
+        // already in flight must still emit '{}' for a normal empty composite.
+        std::string inFlightOutput;
+        struct InFlightWriterGuard
+        {
+            std::string& out;
+            ~InFlightWriterGuard()
+            {
+                std::ostringstream localOss;
+                YamlWriter localWriter{localOss};
+                localWriter.beginComposite();
+                localWriter.endComposite();
+                out = localOss.str();
+            }
+        };
+        REQUIRE_THROWS_AS(
+            [&]()
+            {
+                InFlightWriterGuard guard{inFlightOutput};
+                throw std::runtime_error("outer");
+            }(),
+            std::runtime_error);
+        REQUIRE(inFlightOutput == "{}");
     }
 
     SECTION("Failing stream writes")

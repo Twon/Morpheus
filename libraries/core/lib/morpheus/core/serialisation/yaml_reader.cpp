@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -37,6 +38,7 @@ struct YamlNode
     std::size_t someDepth = 0;
     std::string scalar;
     std::vector<std::pair<std::string, YamlNode>> mapping;
+    std::unordered_set<std::string> mappingKeys;
     std::vector<YamlNode> sequence;
 };
 
@@ -111,29 +113,78 @@ struct YamlLine
     return token == "-.inf" || token == "-.Inf" || token == "-.INF";
 }
 
-[[nodiscard]] bool isPlainYamlNumber(std::string_view const token)
+[[nodiscard]] bool isPlainYamlNumber(std::string_view const token) noexcept
 {
     if (isYamlNanToken(token) || isYamlPosInfToken(token) || isYamlNegInfToken(token))
         return true;
 
-    if (token.starts_with("0x") || token.starts_with("0o"))
+    if (token.starts_with("0x"))
     {
-        int const base = token[1] == 'x' ? 16 : 8;
-        auto const view = token.substr(2);
-        std::uint64_t val = 0;
-        auto const res = std::from_chars(view.data(), view.data() + view.size(), val, base);
-        return res.ec == std::errc{} && res.ptr == view.data() + view.size();
+        auto const digits = token.substr(2);
+        if (digits.empty())
+            return false;
+        for (char const ch : digits)
+        {
+            if (parseHexDigit(ch) < 0)
+                return false;
+        }
+        return true;
     }
 
-    std::string const copy(token);
-    errno = 0;
-    char* endPtr = nullptr;
-    double const val = std::strtod(copy.c_str(), &endPtr);
-    return errno != ERANGE && endPtr == copy.c_str() + copy.size() && std::isfinite(val);
+    if (token.starts_with("0o"))
+    {
+        auto const digits = token.substr(2);
+        if (digits.empty())
+            return false;
+        for (char const ch : digits)
+        {
+            if (ch < '0' || ch > '7')
+                return false;
+        }
+        return true;
+    }
+
+    std::size_t pos = 0;
+    if (!token.empty() && (token[0] == '+' || token[0] == '-'))
+        ++pos;
+
+    std::size_t const intStart = pos;
+    while (pos != token.size() && token[pos] >= '0' && token[pos] <= '9')
+        ++pos;
+    bool hasDigits = pos != intStart;
+
+    if (pos != token.size() && token[pos] == '.')
+    {
+        ++pos;
+        std::size_t const fracStart = pos;
+        while (pos != token.size() && token[pos] >= '0' && token[pos] <= '9')
+            ++pos;
+        hasDigits = hasDigits || (pos != fracStart);
+    }
+
+    if (!hasDigits)
+        return false;
+
+    if (pos != token.size() && (token[pos] == 'e' || token[pos] == 'E'))
+    {
+        ++pos;
+        if (pos != token.size() && (token[pos] == '+' || token[pos] == '-'))
+            ++pos;
+        std::size_t const expStart = pos;
+        while (pos != token.size() && token[pos] >= '0' && token[pos] <= '9')
+            ++pos;
+        if (pos == expStart)
+            return false;
+    }
+
+    return pos == token.size();
 }
 
 void appendUtf8(std::string& out, std::uint32_t const cp)
 {
+    if ((cp >= 0xD800U && cp <= 0xDFFFU) || cp > 0x10FFFFU)
+        throwYamlException("Invalid Unicode scalar value U+{:04X} in YAML string.", cp);
+
     if (cp <= 0x7FU)
     {
         out.push_back(static_cast<char>(cp));
@@ -143,12 +194,35 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
         out.push_back(static_cast<char>(0xC0U | (cp >> 6U)));
         out.push_back(static_cast<char>(0x80U | (cp & 0x3FU)));
     }
-    else
+    else if (cp <= 0xFFFFU)
     {
         out.push_back(static_cast<char>(0xE0U | (cp >> 12U)));
         out.push_back(static_cast<char>(0x80U | ((cp >> 6U) & 0x3FU)));
         out.push_back(static_cast<char>(0x80U | (cp & 0x3FU)));
     }
+    else
+    {
+        out.push_back(static_cast<char>(0xF0U | (cp >> 18U)));
+        out.push_back(static_cast<char>(0x80U | ((cp >> 12U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | ((cp >> 6U) & 0x3FU)));
+        out.push_back(static_cast<char>(0x80U | (cp & 0x3FU)));
+    }
+}
+
+[[nodiscard]] std::uint32_t parseHexEscape(std::string_view const input, std::size_t& pos, std::size_t const digits, char const spec)
+{
+    if (pos + digits > input.size())
+        throwYamlException("Truncated \\{} escape sequence in YAML string.", spec);
+    std::uint32_t cp = 0;
+    for (std::size_t i = 0; i < digits; ++i)
+    {
+        int const digit = parseHexDigit(input[pos + i]);
+        if (digit < 0)
+            throwYamlException("Invalid \\{} escape sequence in YAML string.", spec);
+        cp = (cp << 4U) | static_cast<std::uint32_t>(digit);
+    }
+    pos += digits;
+    return cp;
 }
 
 [[nodiscard]] std::string parseDoubleQuoted(std::string_view const input, std::size_t& pos)
@@ -177,8 +251,17 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
             case '/':
                 out.push_back('/');
                 break;
+            case ' ':
+                out.push_back(' ');
+                break;
+            case 'a':
+                out.push_back('\a');
+                break;
             case 'b':
                 out.push_back('\b');
+                break;
+            case 'e':
+                out.push_back('\x1B');
                 break;
             case 'f':
                 out.push_back('\f');
@@ -192,37 +275,33 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
             case 't':
                 out.push_back('\t');
                 break;
+            case 'v':
+                out.push_back('\v');
+                break;
             case '0':
                 out.push_back('\0');
                 break;
+            case 'N':
+                appendUtf8(out, 0x0085U);
+                break;
+            case '_':
+                appendUtf8(out, 0x00A0U);
+                break;
+            case 'L':
+                appendUtf8(out, 0x2028U);
+                break;
+            case 'P':
+                appendUtf8(out, 0x2029U);
+                break;
             case 'x':
-            {
-                if (pos + 2 > input.size())
-                    throwYamlException("Truncated \\x escape sequence in YAML string.");
-                int const hi = parseHexDigit(input[pos]);
-                int const lo = parseHexDigit(input[pos + 1]);
-                if (hi < 0 || lo < 0)
-                    throwYamlException("Invalid \\x escape sequence in YAML string.");
-                pos += 2;
-                out.push_back(static_cast<char>((static_cast<unsigned>(hi) << 4U) | static_cast<unsigned>(lo)));
+                appendUtf8(out, parseHexEscape(input, pos, 2, 'x'));
                 break;
-            }
             case 'u':
-            {
-                if (pos + 4 > input.size())
-                    throwYamlException("Truncated \\u escape sequence in YAML string.");
-                std::uint32_t cp = 0;
-                for (std::size_t i = 0; i < 4; ++i)
-                {
-                    int const digit = parseHexDigit(input[pos + i]);
-                    if (digit < 0)
-                        throwYamlException("Invalid \\u escape sequence in YAML string.");
-                    cp = (cp << 4U) | static_cast<std::uint32_t>(digit);
-                }
-                pos += 4;
-                appendUtf8(out, cp);
+                appendUtf8(out, parseHexEscape(input, pos, 4, 'u'));
                 break;
-            }
+            case 'U':
+                appendUtf8(out, parseHexEscape(input, pos, 8, 'U'));
+                break;
             default:
                 throwYamlException("Unknown escape sequence '\\{}' in YAML string.", esc);
             }
@@ -264,6 +343,11 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
     throwYamlException("Unterminated single-quoted YAML string.");
 }
 
+[[nodiscard]] constexpr bool canStartQuotedScalar(std::string_view const text, std::size_t const i) noexcept
+{
+    return i == 0 || isSpaceOrTab(text[i - 1]) || text[i - 1] == '[' || text[i - 1] == '{' || text[i - 1] == ',' || text[i - 1] == ':';
+}
+
 /// Strip YAML comments ('#' at start or preceded by whitespace, outside quotes) and trailing whitespace.
 [[nodiscard]] std::string stripComment(std::string_view const line)
 {
@@ -283,20 +367,22 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
         }
         else if (inSingle)
         {
-            // Toggling inSingle on every '\'' is equivalent to skipping doubled "''"
-            // because the second '\'' immediately re-enters single-quoted mode on the
-            // next iteration with no intervening '#' possible (avoids Mull equivalent
-            // mutants on the lookahead).
             if (ch == '\'')
-                inSingle = false;
+            {
+                if (i + 1 != line.size() && line[i + 1] == '\'')
+                    ++i;
+                else
+                    inSingle = false;
+            }
         }
         else
         {
-            if (ch == '"')
+            bool const canStartQuote = canStartQuotedScalar(line, i);
+            if (canStartQuote && ch == '"')
             {
                 inDouble = true;
             }
-            else if (ch == '\'')
+            else if (canStartQuote && ch == '\'')
             {
                 inSingle = true;
             }
@@ -439,11 +525,8 @@ constexpr std::size_t kMaxNestingDepth = 64;
 
 void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::YamlNode value)
 {
-    for (auto const& [existingKey, _] : mapNode.mapping)
-    {
-        if (existingKey == key)
-            throwYamlException("Duplicate key '{}' in YAML mapping.", key);
-    }
+    if (!mapNode.mappingKeys.insert(key).second)
+        throwYamlException("Duplicate key '{}' in YAML mapping.", key);
     mapNode.mapping.emplace_back(std::move(key), std::move(value));
 }
 
@@ -479,6 +562,13 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         if (text[pos] != ',')
             throwYamlException("Expected ',' or ']' in YAML flow sequence.");
         ++pos;
+
+        skipFlowWhitespace(text, pos);
+        if (pos != text.size() && text[pos] == ']')
+        {
+            ++pos;
+            return node;
+        }
     }
 }
 
@@ -545,6 +635,13 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         if (text[pos] != ',')
             throwYamlException("Expected ',' or '}' in YAML flow mapping.");
         ++pos;
+
+        skipFlowWhitespace(text, pos);
+        if (pos != text.size() && text[pos] == '}')
+        {
+            ++pos;
+            return node;
+        }
     }
 }
 
@@ -597,9 +694,65 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     return node;
 }
 
-[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const depth = 0);
+void updateFlowBalance(std::string_view const chunk, bool& inDouble, bool& inSingle, int& balance) noexcept
+{
+    for (std::size_t i = 0; i != chunk.size(); ++i)
+    {
+        char const ch = chunk[i];
+        if (inDouble)
+        {
+            if (ch == '\\' && i + 1 != chunk.size())
+                ++i;
+            else if (ch == '"')
+                inDouble = false;
+        }
+        else if (inSingle)
+        {
+            if (ch == '\'')
+            {
+                if (i + 1 != chunk.size() && chunk[i + 1] == '\'')
+                    ++i;
+                else
+                    inSingle = false;
+            }
+        }
+        else
+        {
+            bool const canStartQuote = canStartQuotedScalar(chunk, i);
+            if (canStartQuote && ch == '"')
+                inDouble = true;
+            else if (canStartQuote && ch == '\'')
+                inSingle = true;
+            else if (ch == '[' || ch == '{')
+                ++balance;
+            else if (ch == ']' || ch == '}')
+                --balance;
+        }
+    }
+}
 
-[[nodiscard]] detail::YamlNode parseBlockMapping(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const mapIndent, std::size_t const depth)
+[[nodiscard]] std::string collectFlowValue(std::vector<YamlLine> const& lines, std::size_t& idx, std::string_view const firstChunk)
+{
+    std::string combined(firstChunk);
+    bool inDouble = false;
+    bool inSingle = false;
+    int balance = 0;
+    updateFlowBalance(firstChunk, inDouble, inSingle, balance);
+
+    while (balance > 0 && idx != lines.size())
+    {
+        combined.push_back(' ');
+        combined.append(lines[idx].text);
+        updateFlowBalance(lines[idx].text, inDouble, inSingle, balance);
+        ++idx;
+    }
+
+    return combined;
+}
+
+[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine>& lines, std::size_t& idx, std::size_t const depth = 0);
+
+[[nodiscard]] detail::YamlNode parseBlockMapping(std::vector<YamlLine>& lines, std::size_t& idx, std::size_t const mapIndent, std::size_t const depth)
 {
     detail::YamlNode node;
     node.kind = detail::YamlNode::Kind::Mapping;
@@ -633,7 +786,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         }
         else if (remainder.front() == '{' || remainder.front() == '[')
         {
-            value = parseFullFlowValue(remainder, depth);
+            value = parseFullFlowValue(collectFlowValue(lines, idx, remainder), depth);
         }
         else
         {
@@ -646,7 +799,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     return node;
 }
 
-[[nodiscard]] detail::YamlNode parseBlockSequence(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const seqIndent, std::size_t const depth)
+[[nodiscard]] detail::YamlNode parseBlockSequence(std::vector<YamlLine>& lines, std::size_t& idx, std::size_t const seqIndent, std::size_t const depth)
 {
     detail::YamlNode node;
     node.kind = detail::YamlNode::Kind::Sequence;
@@ -673,8 +826,16 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
 
         if (rest.front() == '{' || rest.front() == '[')
         {
+            std::string const firstChunk(rest);
             ++idx;
-            node.sequence.push_back(parseFullFlowValue(rest, depth));
+            node.sequence.push_back(parseFullFlowValue(collectFlowValue(lines, idx, firstChunk), depth));
+        }
+        else if (rest == "-" || rest.starts_with("- "))
+        {
+            // Compact nested block sequence (e.g. "- - 1\n  - 2"): rewrite the current line
+            // to the inner sequence item at itemIndent and delegate to parseBlockNode.
+            lines[idx] = YamlLine{itemIndent, std::string(rest)};
+            node.sequence.push_back(parseBlockNode(lines, idx, depth));
         }
         else if (findMappingColon(rest) != std::string_view::npos)
         {
@@ -690,14 +851,15 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
             detail::YamlNode firstVal;
             if (remainder.empty())
             {
-                if (idx != lines.size() && lines[idx].indent > itemIndent)
+                if (idx != lines.size() &&
+                    (lines[idx].indent > itemIndent || (lines[idx].indent == itemIndent && (lines[idx].text == "-" || lines[idx].text.starts_with("- ")))))
                     firstVal = parseBlockNode(lines, idx, depth);
                 else
                     firstVal.kind = detail::YamlNode::Kind::Null;
             }
             else if (remainder.front() == '{' || remainder.front() == '[')
             {
-                firstVal = parseFullFlowValue(remainder, depth);
+                firstVal = parseFullFlowValue(collectFlowValue(lines, idx, remainder), depth);
             }
             else
             {
@@ -723,7 +885,7 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     return node;
 }
 
-[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine> const& lines, std::size_t& idx, std::size_t const depth)
+[[nodiscard]] detail::YamlNode parseBlockNode(std::vector<YamlLine>& lines, std::size_t& idx, std::size_t const depth)
 {
     if (depth == kMaxNestingDepth)
         throwYamlException("Maximum YAML nesting depth ({}) exceeded.", kMaxNestingDepth);
@@ -731,9 +893,9 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
     auto const& line = lines[idx];
     if (line.text.front() == '{' || line.text.front() == '[')
     {
-        auto node = parseFullFlowValue(line.text, depth);
+        std::string const firstChunk = line.text;
         ++idx;
-        return node;
+        return parseFullFlowValue(collectFlowValue(lines, idx, firstChunk), depth);
     }
 
     std::size_t const nextDepth = depth + 1;
@@ -777,8 +939,10 @@ template <std::floating_point Float>
     Float value{};
     if constexpr (std::same_as<Float, float>)
         value = std::strtof(copy.c_str(), &endPtr);
-    else
+    else if constexpr (std::same_as<Float, double>)
         value = std::strtod(copy.c_str(), &endPtr);
+    else
+        value = std::strtold(copy.c_str(), &endPtr);
     if (copy.empty() || errno == ERANGE || endPtr != copy.c_str() + copy.size())
         throwYamlException("Unable to convert '{}' to floating point representation.", token);
     return value;
@@ -790,6 +954,7 @@ template <std::floating_point Float>
 YamlReader::YamlReader(std::istream& stream, BinaryEncoding const binaryEncoding) noexcept
     : mStream(stream)
     , mBinaryEncoding(binaryEncoding)
+    , mInitialUncaughtExceptions(std::uncaught_exceptions())
 {}
 
 YamlReader::YamlReader(YamlReader&&) noexcept = default;
@@ -904,6 +1069,11 @@ double YamlReader::readDouble()
     return parseFloatingPointToken<double>(readPlainScalarToken("floating point"));
 }
 
+long double YamlReader::readLongDouble()
+{
+    return parseFloatingPointToken<long double>(readPlainScalarToken("floating point"));
+}
+
 std::string YamlReader::readString()
 {
     detail::YamlNode const* const node = consumeCurrentNode();
@@ -939,7 +1109,7 @@ void YamlReader::beginComposite()
 
 void YamlReader::endComposite()
 {
-    if (std::uncaught_exceptions() > 0)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
         while (!mFrames.empty() && mFrames.back().kind != Frame::Kind::Composite)
             mFrames.pop_back();

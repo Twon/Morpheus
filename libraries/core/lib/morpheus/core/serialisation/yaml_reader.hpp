@@ -107,11 +107,15 @@ public:
         {
             base = 16;
             view.remove_prefix(2);
+            if (view.starts_with('-'))
+                throwYamlException("Unable to convert '{}' to integral representation.", token);
         }
         else if (view.starts_with("0o"))
         {
             base = 8;
             view.remove_prefix(2);
+            if (view.starts_with('-'))
+                throwYamlException("Unable to convert '{}' to integral representation.", token);
         }
         else if (view.starts_with('+') && !view.starts_with("+-"))
         {
@@ -133,8 +137,10 @@ public:
     {
         if constexpr (std::same_as<Float, float>)
             return readFloat();
+        else if constexpr (std::same_as<Float, double>)
+            return readDouble();
         else
-            return static_cast<Float>(readDouble());
+            return static_cast<Float>(readLongDouble());
     }
 
     /// Read a string from the serialisation.
@@ -198,6 +204,7 @@ private:
     [[nodiscard]] bool readBool();
     [[nodiscard]] float readFloat();
     [[nodiscard]] double readDouble();
+    [[nodiscard]] long double readLongDouble();
     [[nodiscard]] std::string readString();
     [[nodiscard]] std::vector<std::byte> readBytes();
 
@@ -209,6 +216,7 @@ private:
     std::vector<Frame> mFrames;
     bool mUnwrappingSome = false;
     std::size_t mRemainingSomeDepth = 0;
+    int mInitialUncaughtExceptions = 0;
 };
 
 } // namespace morpheus::serialisation

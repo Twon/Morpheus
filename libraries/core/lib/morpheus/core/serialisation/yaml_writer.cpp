@@ -99,7 +99,7 @@ template <std::floating_point Float>
     if (std::isinf(value))
         return std::signbit(value) ? "-.inf" : ".inf";
     if (value == Float{0})
-        return "0";
+        return std::signbit(value) ? "-0.0" : "0";
     return conf::fmt::format("{}", value);
 }
 
@@ -108,6 +108,7 @@ template <std::floating_point Float>
 YamlWriter::YamlWriter(std::ostream& stream, BinaryEncoding const binaryEncoding) noexcept
     : mStream(stream)
     , mBinaryEncoding(binaryEncoding)
+    , mInitialUncaughtExceptions(std::uncaught_exceptions())
 {}
 
 void YamlWriter::writeRaw(std::string_view const text)
@@ -174,7 +175,7 @@ void YamlWriter::beginComposite()
 
 void YamlWriter::endComposite()
 {
-    if (std::uncaught_exceptions() > 0)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
         while (!mFrames.empty() && mFrames.back().kind != Frame::Kind::Composite)
             mFrames.pop_back();
@@ -330,6 +331,11 @@ void YamlWriter::write(float const value)
 }
 
 void YamlWriter::write(double const value)
+{
+    writeScalarToken(formatFloat(value));
+}
+
+void YamlWriter::write(long double const value)
 {
     writeScalarToken(formatFloat(value));
 }
