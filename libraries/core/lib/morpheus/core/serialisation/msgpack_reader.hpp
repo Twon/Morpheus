@@ -86,14 +86,15 @@ public:
     requires(not std::same_as<bool, Integer>)
     Integer read()
     {
+        using RangeInt = std::conditional_t<std::is_signed_v<Integer>, std::make_signed_t<Integer>, std::make_unsigned_t<Integer>>;
         auto const parsed = readIntegerValue();
         if (parsed.isSigned)
         {
-            if (!std::in_range<Integer>(parsed.signedValue))
+            if (!std::in_range<RangeInt>(parsed.signedValue))
                 throwMsgPackException("MessagePack integer {} is out of range for target type.", parsed.signedValue);
             return static_cast<Integer>(parsed.signedValue);
         }
-        if (!std::in_range<Integer>(parsed.unsignedValue))
+        if (!std::in_range<RangeInt>(parsed.unsignedValue))
             throwMsgPackException("MessagePack unsigned integer {} is out of range for target type.", parsed.unsignedValue);
         return static_cast<Integer>(parsed.unsignedValue);
     }
@@ -168,6 +169,10 @@ private:
     [[nodiscard]] std::uint32_t readBigEndian32();
     [[nodiscard]] std::uint64_t readBigEndian64();
 
+    void ensureNoPendingNull() const;
+    void consumeSequenceElement();
+    void beginValueRead();
+
     [[nodiscard]] bool readBool();
     [[nodiscard]] IntegerValue readIntegerValue();
     [[nodiscard]] IntegerValue decodeIntegerFromTag(std::uint8_t tag);
@@ -183,6 +188,7 @@ private:
     std::optional<std::uint8_t> mPeekedByte;
     std::vector<Frame> mFrames;
     std::size_t mPendingNullDepth = 0;
+    int mInitialUncaughtExceptions = 0;
 };
 
 } // namespace morpheus::serialisation

@@ -64,7 +64,30 @@ template <typename Unsigned>
 
 MsgPackReader::MsgPackReader(std::istream& stream) noexcept
     : mStream(stream)
+    , mInitialUncaughtExceptions(std::uncaught_exceptions())
 {}
+
+void MsgPackReader::ensureNoPendingNull() const
+{
+    if (mPendingNullDepth > 0)
+        throwMsgPackException("Expected nested nullable value, but non-nullable read was requested.");
+}
+
+void MsgPackReader::consumeSequenceElement()
+{
+    if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Sequence)
+    {
+        if (mFrames.back().remaining == 0)
+            throwMsgPackException("Attempted to read past the end of a MessagePack array.");
+        --mFrames.back().remaining;
+    }
+}
+
+void MsgPackReader::beginValueRead()
+{
+    ensureNoPendingNull();
+    consumeSequenceElement();
+}
 
 std::uint8_t MsgPackReader::peekByte()
 {
@@ -143,6 +166,7 @@ Container MsgPackReader::readChunkedBytes(std::size_t const length)
 
 void MsgPackReader::beginComposite()
 {
+    beginValueRead();
     auto const tag = readByte();
     std::size_t count = 0;
     if ((tag & 0xF0U) == 0x80U)
@@ -159,10 +183,11 @@ void MsgPackReader::beginComposite()
 
 void MsgPackReader::endComposite()
 {
-    if (std::uncaught_exceptions() > 0)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
         if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Composite)
             mFrames.pop_back();
+        mPendingNullDepth = 0;
         return;
     }
 
@@ -193,6 +218,7 @@ void MsgPackReader::endValue() noexcept {}
 
 std::optional<std::size_t> MsgPackReader::beginSequence()
 {
+    beginValueRead();
     auto const tag = readByte();
     std::size_t count = 0;
     if ((tag & 0xF0U) == 0x90U)
@@ -210,17 +236,21 @@ std::optional<std::size_t> MsgPackReader::beginSequence()
 
 void MsgPackReader::endSequence()
 {
-    if (std::uncaught_exceptions() > 0)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
         if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Sequence)
             mFrames.pop_back();
+        mPendingNullDepth = 0;
         return;
     }
 
     if (mFrames.empty() || mFrames.back().kind != Frame::Kind::Sequence)
         throwMsgPackException("endSequence() called without a matching beginSequence().");
 
+    auto const remaining = mFrames.back().remaining;
     mFrames.pop_back();
+    if (remaining != 0)
+        throwMsgPackException("endSequence() called with {} unread array elements remaining.", remaining);
 }
 
 bool MsgPackReader::beginNullable()
@@ -228,12 +258,18 @@ bool MsgPackReader::beginNullable()
     if (mPendingNullDepth > 0)
     {
         --mPendingNullDepth;
-        return mPendingNullDepth == 0;
+        if (mPendingNullDepth == 0)
+        {
+            consumeSequenceElement();
+            return true;
+        }
+        return false;
     }
 
     auto const tag = peekByte();
     if (tag == kTagNil)
     {
+        consumeSequenceElement();
         mPeekedByte.reset();
         return true;
     }
@@ -256,6 +292,7 @@ void MsgPackReader::endNullable() noexcept {}
 
 bool MsgPackReader::readBool()
 {
+    beginValueRead();
     auto const tag = readByte();
     if (tag == kTagTrue)
         return true;
@@ -296,11 +333,13 @@ MsgPackReader::IntegerValue MsgPackReader::decodeIntegerFromTag(std::uint8_t con
 
 MsgPackReader::IntegerValue MsgPackReader::readIntegerValue()
 {
+    beginValueRead();
     return decodeIntegerFromTag(readByte());
 }
 
 float MsgPackReader::readFloat()
 {
+    beginValueRead();
     auto const tag = readByte();
     if (tag == kTagFloat32)
         return std::bit_cast<float>(readBigEndian32());
@@ -312,10 +351,9 @@ float MsgPackReader::readFloat()
             return std::numeric_limits<float>::quiet_NaN();
         if (std::isinf(value))
             return std::signbit(value) ? -std::numeric_limits<float>::infinity() : std::numeric_limits<float>::infinity();
-        auto const narrowed = static_cast<float>(value);
-        if (!std::isfinite(narrowed))
+        if (value < static_cast<double>(std::numeric_limits<float>::lowest()) || value > static_cast<double>(std::numeric_limits<float>::max()))
             throwMsgPackException("MessagePack double {} overflows float.", value);
-        return narrowed;
+        return static_cast<float>(value);
     }
 
     if (isIntegerTag(tag))
@@ -329,6 +367,7 @@ float MsgPackReader::readFloat()
 
 double MsgPackReader::readDouble()
 {
+    beginValueRead();
     auto const tag = readByte();
     if (tag == kTagFloat64)
         return std::bit_cast<double>(readBigEndian64());
@@ -347,6 +386,7 @@ double MsgPackReader::readDouble()
 
 std::string MsgPackReader::readString()
 {
+    beginValueRead();
     auto const tag = readByte();
     std::size_t length = 0;
     if ((tag & 0xE0U) == 0xA0U)
@@ -365,6 +405,7 @@ std::string MsgPackReader::readString()
 
 std::vector<std::byte> MsgPackReader::readBytes()
 {
+    beginValueRead();
     auto const tag = readByte();
     std::size_t length = 0;
     if (tag == kTagBin8)

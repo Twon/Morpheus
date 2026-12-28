@@ -307,6 +307,18 @@ TEST_CASE("MsgPackWriter encodes sequences and composites across size tiers", "[
         });
     REQUIRE(arrMaxHeader == std::vector<std::uint8_t>{0xDDU, 0xFFU, 0xFFU, 0xFFU, 0xFFU});
 
+    // Non-fixed-width integral forwarding and mutable char buffers
+    REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(42LL); }) == std::vector<std::uint8_t>{42U});
+    REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write(42ULL); }) == std::vector<std::uint8_t>{42U});
+    REQUIRE(encodeBytes([](MsgPackWriter& w) { w.write('A'); }) == std::vector<std::uint8_t>{65U});
+    {
+        char mutableBuf[8] = "abc";
+        REQUIRE(encodeBytes([&](MsgPackWriter& w) { w.write(mutableBuf); }) == std::vector<std::uint8_t>{0xA3U, 'a', 'b', 'c'});
+
+        char fullBuf[4] = {'a', 'b', 'c', 'd'};
+        REQUIRE(encodeBytes([&](MsgPackWriter& w) { w.write(fullBuf); }) == std::vector<std::uint8_t>{0xA4U, 'a', 'b', 'c', 'd'});
+    }
+
     // Unknown-size sequence containing composite, known-size sequence, nullable, and scalar
     auto const unknownSeq = encodeBytes(
         [](MsgPackWriter& w)

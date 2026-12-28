@@ -63,6 +63,7 @@ template <typename Unsigned>
 
 MsgPackWriter::MsgPackWriter(std::ostream& stream) noexcept
     : mStream(stream)
+    , mInitialUncaughtExceptions(std::uncaught_exceptions())
 {}
 
 void MsgPackWriter::emitByte(std::uint8_t const byte)
@@ -107,6 +108,14 @@ void MsgPackWriter::writeBigEndian64(std::uint64_t const value)
 {
     auto const be = toBigEndian(value);
     emitBytes(std::as_bytes(std::span(&be, 1)));
+}
+
+void MsgPackWriter::writeHeader32(std::uint8_t const tag32, std::size_t const size, std::string_view const kind)
+{
+    if (size > std::numeric_limits<std::uint32_t>::max())
+        throwMsgPackException("MessagePack {} length {} exceeds maximum 32-bit length.", kind, size);
+    emitByte(tag32);
+    writeBigEndian32(static_cast<std::uint32_t>(size));
 }
 
 void MsgPackWriter::writeUnsigned(std::uint64_t const value)
@@ -192,8 +201,7 @@ void MsgPackWriter::writeStringPayload(std::string_view const value)
     }
     else
     {
-        emitByte(kTagStr32);
-        writeBigEndian32(static_cast<std::uint32_t>(length));
+        writeHeader32(kTagStr32, length, "string");
     }
 
     emitBytes(std::as_bytes(std::span(value.data(), value.size())));
@@ -210,14 +218,9 @@ void MsgPackWriter::writeArrayHeader(std::size_t const size)
         emitByte(kTagArray16);
         writeBigEndian16(static_cast<std::uint16_t>(size));
     }
-    else if (size <= std::numeric_limits<std::uint32_t>::max())
-    {
-        emitByte(kTagArray32);
-        writeBigEndian32(static_cast<std::uint32_t>(size));
-    }
     else
     {
-        throwMsgPackException("MessagePack array size {} exceeds maximum 32-bit length.", size);
+        writeHeader32(kTagArray32, size, "array");
     }
 }
 
@@ -234,8 +237,7 @@ void MsgPackWriter::writeMapHeader(std::size_t const count)
     }
     else
     {
-        emitByte(kTagMap32);
-        writeBigEndian32(static_cast<std::uint32_t>(count));
+        writeHeader32(kTagMap32, count, "map");
     }
 }
 
@@ -253,7 +255,7 @@ void MsgPackWriter::beginComposite()
 
 void MsgPackWriter::endComposite()
 {
-    if (std::uncaught_exceptions() > 0)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
         if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Composite)
             mFrames.pop_back();
@@ -297,7 +299,7 @@ void MsgPackWriter::beginSequence(std::optional<std::size_t> const size)
 
 void MsgPackWriter::endSequence()
 {
-    if (std::uncaught_exceptions() > 0)
+    if (std::uncaught_exceptions() > mInitialUncaughtExceptions)
     {
         if (!mFrames.empty() && mFrames.back().kind == Frame::Kind::Sequence)
             mFrames.pop_back();
@@ -457,8 +459,7 @@ void MsgPackWriter::write(std::span<std::byte const> const value)
     }
     else
     {
-        emitByte(kTagBin32);
-        writeBigEndian32(static_cast<std::uint32_t>(length));
+        writeHeader32(kTagBin32, length, "binary");
     }
 
     emitBytes(value);

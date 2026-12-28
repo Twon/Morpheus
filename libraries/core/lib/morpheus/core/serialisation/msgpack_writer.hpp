@@ -75,6 +75,23 @@ public:
     void write(std::uint64_t value);
     /// Write a 64-bit signed integer to the serialisation.
     void write(std::int64_t value);
+
+    // clang-format off
+    /// Write any other integral type (e.g., platform integer aliases or character integer types) to the serialisation.
+    template <std::integral Integer>
+    requires(not std::same_as<Integer, bool> && not std::same_as<Integer, std::uint8_t> && not std::same_as<Integer, std::int8_t> &&
+             not std::same_as<Integer, std::uint16_t> && not std::same_as<Integer, std::int16_t> &&
+             not std::same_as<Integer, std::uint32_t> && not std::same_as<Integer, std::int32_t> &&
+             not std::same_as<Integer, std::uint64_t> && not std::same_as<Integer, std::int64_t>)
+    void write(Integer const value)
+    {
+        if constexpr (std::is_signed_v<Integer>)
+            write(static_cast<std::int64_t>(value));
+        else
+            write(static_cast<std::uint64_t>(value));
+    }
+    // clang-format on
+
     /// Write a single precision floating point value to the serialisation.
     void write(float value);
     /// Write a double precision floating point value to the serialisation.
@@ -102,6 +119,15 @@ public:
         write(std::string_view(str, N - 1));
     }
 
+    /// Write a mutable character buffer bounded at the first NUL or N bytes.
+    template <std::size_t N>
+    void write(char (&str)[N])
+    {
+        auto const* const nul = std::char_traits<char>::find(str, N, '\0');
+        std::size_t const len = nul != nullptr ? static_cast<std::size_t>(nul - str) : N;
+        write(std::string_view(str, len));
+    }
+
 private:
     struct Frame
     {
@@ -122,6 +148,7 @@ private:
     void writeBigEndian16(std::uint16_t value);
     void writeBigEndian32(std::uint32_t value);
     void writeBigEndian64(std::uint64_t value);
+    void writeHeader32(std::uint8_t tag32, std::size_t size, std::string_view kind);
     void writeUnsigned(std::uint64_t value);
     void writeUnsignedMultiByte(std::uint64_t value);
     void writeSigned(std::int64_t value);
@@ -133,6 +160,7 @@ private:
     std::ostream& mStream;
     std::vector<Frame> mFrames;
     std::size_t mConsecutiveNonNullables = 0;
+    int mInitialUncaughtExceptions = 0;
 };
 
 } // namespace morpheus::serialisation

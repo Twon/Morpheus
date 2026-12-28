@@ -1,10 +1,21 @@
+#include "morpheus/core/serialisation/adapters/boost/dynamic_bitset.hpp"
+#include "morpheus/core/serialisation/adapters/std/array.hpp"
+#include "morpheus/core/serialisation/adapters/std/bitset.hpp"
+#include "morpheus/core/serialisation/adapters/std/optional.hpp"
+#include "morpheus/core/serialisation/adapters/std/tuple.hpp"
+#include "morpheus/core/serialisation/adapters/std/vector.hpp"
 #include "morpheus/core/serialisation/exceptions.hpp"
 #include "morpheus/core/serialisation/msgpack_reader.hpp"
 #include "morpheus/core/serialisation/msgpack_writer.hpp"
 #include "morpheus/core/serialisation/read_serialiser.hpp"
+#include "morpheus/core/serialisation/serialisers.hpp"
 
+#include <boost/dynamic_bitset/dynamic_bitset.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <array>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +23,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -389,6 +401,103 @@ TEST_CASE("MsgPackReader handles errors, truncation, wrong tags, and unwinding",
                               }()),
                           MsgPackException);
         REQUIRE_NOTHROW(r2b.endComposite());
+    }
+
+    SECTION("Sequence boundaries, pending nullables, float range, character types, and bitsets")
+    {
+        using Catch::Matchers::ContainsSubstring;
+
+        // Mismatched nested array length [[1, 2, 3], 4] into tuple<array<int, 2>, int> must fail
+        {
+            std::istringstream iss{fromBytes({0x92U, 0x93U, 0x01U, 0x02U, 0x03U, 0x04U})};
+            MsgPackReadSerialiser serialiser{std::in_place, iss};
+            REQUIRE_THROWS_WITH((serialiser.deserialise<std::tuple<std::array<int, 2>, int>>()), ContainsSubstring("unread array elements"));
+        }
+
+        // Reading past declared array length must fail
+        {
+            std::istringstream iss{fromBytes({0x91U, 0x01U})};
+            MsgPackReader r{iss};
+            REQUIRE(r.beginSequence() == 1U);
+            REQUIRE(r.read<int>() == 1);
+            REQUIRE_THROWS_WITH(r.read<int>(), ContainsSubstring("past the end"));
+        }
+
+        // Pending nested nullable depth must not leak into non-nullable scalar/container reads
+        {
+            std::istringstream iss{fromBytes({0x92U, 0xD4U, 0x01U, 0x01U, 0x07U})};
+            MsgPackReadSerialiser serialiser{std::in_place, iss};
+            REQUIRE_THROWS_WITH(serialiser.deserialise<std::vector<std::optional<int>>>(), ContainsSubstring("Expected nested nullable"));
+        }
+
+        // Double -> float range boundaries (both lowest and max succeed; outside fails)
+        {
+            auto encodeDouble = [](double const v)
+            {
+                std::ostringstream oss{std::ios::binary};
+                MsgPackWriter w{oss};
+                w.write(v);
+                return oss.str();
+            };
+
+            std::istringstream maxOk{encodeDouble(static_cast<double>(std::numeric_limits<float>::max()))};
+            REQUIRE(MsgPackReader{maxOk}.read<float>() == std::numeric_limits<float>::max());
+
+            std::istringstream lowOk{encodeDouble(static_cast<double>(std::numeric_limits<float>::lowest()))};
+            REQUIRE(MsgPackReader{lowOk}.read<float>() == std::numeric_limits<float>::lowest());
+
+            std::istringstream highBad{encodeDouble(1e300)};
+            REQUIRE_THROWS_WITH(MsgPackReader{highBad}.read<float>(), ContainsSubstring("overflows float"));
+
+            std::istringstream lowBad{encodeDouble(-1e300)};
+            REQUIRE_THROWS_WITH(MsgPackReader{lowBad}.read<float>(), ContainsSubstring("overflows float"));
+        }
+
+        // Character types in read<Integer>() (std::in_range compatibility)
+        {
+            std::istringstream iss{fromBytes({0x41U, 0x42U, 0x43U, 0x44U, 0x45U})};
+            MsgPackReader r{iss};
+            REQUIRE(r.read<char>() == 'A');
+            REQUIRE(r.read<char8_t>() == u8'B');
+            REQUIRE(r.read<char16_t>() == u'C');
+            REQUIRE(r.read<char32_t>() == U'D');
+            REQUIRE(r.read<wchar_t>() == L'E');
+
+            std::istringstream badChar{fromBytes({0xCDU, 0x01U, 0x00U})}; // 256
+            REQUIRE_THROWS_AS(MsgPackReader{badChar}.read<char>(), MsgPackException);
+        }
+
+        // std::bitset<128> and boost::dynamic_bitset roundtrip with exact MsgPack array counts
+        {
+            std::bitset<128> largeBits;
+            largeBits.set(0);
+            largeBits.set(63);
+            largeBits.set(64);
+            largeBits.set(127);
+
+            std::ostringstream oss{std::ios::binary};
+            MsgPackWriteSerialiser ws{std::in_place, oss};
+            ws.serialise(largeBits);
+
+            std::istringstream iss{oss.str(), std::ios::binary};
+            MsgPackReadSerialiser rs{std::in_place, iss};
+            REQUIRE(rs.deserialise<std::bitset<128>>() == largeBits);
+        }
+        {
+            boost::dynamic_bitset<std::uint64_t> dynBits(std::string("1101"));
+            std::ostringstream oss{std::ios::binary};
+            MsgPackWriteSerialiser ws{std::in_place, oss};
+            ws.serialise(dynBits);
+
+            std::istringstream iss{oss.str(), std::ios::binary};
+            MsgPackReadSerialiser rs{std::in_place, iss};
+            REQUIRE(rs.deserialise<boost::dynamic_bitset<std::uint64_t>>() == dynBits);
+
+            // Corrupted dynamic_bitset with mismatched bit count vs array size throws
+            std::istringstream badDyn{fromBytes({0x92U, 0x7FU, 0x01U})}; // 2 elements but 127 bits needs 3 elements
+            MsgPackReadSerialiser badRs{std::in_place, badDyn};
+            REQUIRE_THROWS_AS(badRs.deserialise<boost::dynamic_bitset<std::uint64_t>>(), std::runtime_error);
+        }
     }
 }
 
