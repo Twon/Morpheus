@@ -72,6 +72,7 @@ TEST_CASE("Verify std::format specialisation for std::chrono::date", "[morpheus.
 #if MORPHEUS_CPP_LIB_CHRONO_FORMATTING
     REQUIRE_THROWS_AS(conf::fmt::format("{}", month_weekday{month{0}, Wednesday[2]}), conf::fmt::format_error);
     REQUIRE_THROWS_AS(conf::fmt::format("{}", month_weekday_last{month{13}, Monday[last]}), conf::fmt::format_error);
+    REQUIRE_THROWS_AS(conf::fmt::format("{}", year_month_weekday{year{2023}, month{2}, Monday[5]}), conf::fmt::format_error);
 #endif
 }
 

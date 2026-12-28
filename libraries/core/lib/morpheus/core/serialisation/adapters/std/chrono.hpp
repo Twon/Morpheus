@@ -2,6 +2,7 @@
 
 // IWYU pragma: always_keep
 #include "morpheus/core/conformance/date.hpp"
+#include "morpheus/core/conformance/format.hpp"
 #include "morpheus/core/conversion/adapters/std/chrono.hpp"
 #include "morpheus/core/meta/is_specialisation.hpp"
 #include "morpheus/core/serialisation/concepts/read_serialisable.hpp"
@@ -460,6 +461,10 @@ void serialise(Serialiser& serialiser, conf::date::year_month_weekday const& val
 {
     if (serialiser.writer().isTextual())
     {
+        if (!value.ok())
+        {
+            throw conf::fmt::format_error("Invalid year_month_weekday");
+        }
         serialiser.serialise(conversion::toString(value));
     }
     else

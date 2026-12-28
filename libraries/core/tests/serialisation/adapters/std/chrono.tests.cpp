@@ -467,6 +467,12 @@ TEST_CASE("Verify serialisation of std::chrono date composite types", "[morpheus
         {
             InSequence const seq;
             MockedWriteSerialiser serialiser;
+            EXPECT_CALL(serialiser.writer(), isTextual()).WillOnce(Return(true));
+            REQUIRE_THROWS_AS(serialiser.serialise(year_month_weekday{year{2023}, month{2}, Monday[5]}), conf::fmt::format_error);
+        }
+        {
+            InSequence const seq;
+            MockedWriteSerialiser serialiser;
             EXPECT_CALL(serialiser.writer(), isTextual()).WillOnce(Return(false));
             EXPECT_CALL(serialiser.writer(), beginComposite()).Times(1);
             EXPECT_CALL(serialiser.writer(), beginValue("year"sv)).Times(1);

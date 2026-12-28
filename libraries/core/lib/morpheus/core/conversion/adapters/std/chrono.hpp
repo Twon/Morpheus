@@ -346,6 +346,10 @@ struct morpheus::conf::fmt::formatter<morpheus::conf::date::year_month_weekday> 
     auto format(morpheus::conf::date::year_month_weekday const& year_month_weekday, format_context& ctx) const -> format_context::iterator
     {
         using namespace std::literals;
+        if (!year_month_weekday.ok())
+        {
+            throw morpheus::conf::fmt::format_error("Invalid year_month_weekday");
+        }
         return morpheus::conf::fmt::format_to(ctx.out(),
                                               "{}/{}/{}"sv,
                                               year_month_weekday.year(),
