@@ -431,7 +431,9 @@ void skipFlowWhitespace(std::string_view const text, std::size_t& pos) noexcept
         ++pos;
 }
 
-constexpr std::size_t kMaxNestingDepth = 256;
+// Keep the recursion bound conservative enough that MSVC Debug + ASan
+// (1 MiB default Windows thread stack) cannot overflow before tripping it.
+constexpr std::size_t kMaxNestingDepth = 64;
 
 [[nodiscard]] detail::YamlNode parseFlowNode(std::string_view const text, std::size_t& pos, std::size_t const depth = 0);
 
@@ -524,11 +526,10 @@ void insertMappingEntry(detail::YamlNode& mapNode, std::string key, detail::Yaml
         ++pos;
 
         skipFlowWhitespace(text, pos);
-        detail::YamlNode value;
-        if (pos != text.size() && (text[pos] == ',' || text[pos] == '}'))
-            value.kind = detail::YamlNode::Kind::Null;
-        else
-            value = parseFlowNode(text, pos, depth);
+        // Empty values before ',' or '}' fall through to parseFlowNode(), which
+        // yields an empty slice that parseScalarNode() resolves to Null (removing
+        // the redundant pre-check avoids an equivalent Mull mutant).
+        auto value = parseFlowNode(text, pos, depth);
 
         insertMappingEntry(node, std::move(key), std::move(value));
 

@@ -437,13 +437,13 @@ TEST_CASE("YAML reader reports syntax, type, and state errors", "[morpheus.seria
 
         // Nesting depth bounds for both flow and block structures
         {
-            std::string deepFlow(257, '[');
-            deepFlow.append(257, ']');
+            std::string deepFlow(65, '[');
+            deepFlow.append(65, ']');
             REQUIRE_THROWS_WITH(deserialiseYaml<std::vector<int>>(deepFlow), Catch::Matchers::ContainsSubstring("nesting depth"));
         }
         {
             std::string deepBlock;
-            for (std::size_t i = 0; i < 257; ++i)
+            for (std::size_t i = 0; i < 65; ++i)
                 deepBlock.append(i * 2, ' ').append("-\n");
             REQUIRE_THROWS_WITH(deserialiseYaml<std::vector<int>>(deepBlock), Catch::Matchers::ContainsSubstring("nesting depth"));
         }
