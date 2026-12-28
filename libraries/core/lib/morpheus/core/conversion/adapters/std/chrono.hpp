@@ -4,14 +4,17 @@
 #include "morpheus/core/base/compiler.hpp"
 #include "morpheus/core/conformance/date.hpp"
 #include "morpheus/core/conformance/format.hpp"
+#include "morpheus/core/conformance/scan.hpp"
 #include "morpheus/core/conversion/string.hpp"
 
 #include <ctll.hpp>
 #include <ctre.hpp>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <iterator>
 #include <string_view>
 #include <system_error>
 
@@ -235,6 +238,10 @@ struct morpheus::conf::fmt::formatter<morpheus::conf::date::month_weekday> : mor
     auto format(morpheus::conf::date::month_weekday const& month_weekday, format_context& ctx) const -> format_context::iterator
     {
         using namespace std::literals;
+        if (!month_weekday.ok())
+        {
+            throw morpheus::conf::fmt::format_error("Invalid month_weekday");
+        }
         return morpheus::conf::fmt::format_to(ctx.out(), "{}/{}"sv, months[static_cast<unsigned>(month_weekday.month()) - 1], month_weekday.weekday_indexed());
     }
 };
@@ -255,6 +262,10 @@ struct morpheus::conf::fmt::formatter<morpheus::conf::date::month_weekday_last> 
     auto format(morpheus::conf::date::month_weekday_last const& month_weekday, format_context& ctx) const -> format_context::iterator
     {
         using namespace std::literals;
+        if (!month_weekday.ok())
+        {
+            throw morpheus::conf::fmt::format_error("Invalid month_weekday_last");
+        }
         return morpheus::conf::fmt::format_to(ctx.out(), "{}/{}"sv, months[static_cast<unsigned>(month_weekday.month()) - 1], month_weekday.weekday_last());
     }
 };
@@ -528,23 +539,6 @@ namespace detail
 inline constexpr std::array<std::string_view, 12> kMonthNames = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 inline constexpr std::array<std::string_view, 7> kWeekdayNames = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 
-template <std::integral T>
-constexpr conf::exp::expected<T, std::string_view> parseDateInteger(std::string_view const value, std::string_view const errorMessage)
-{
-    if (value.empty())
-    {
-        return conf::exp::unexpected(errorMessage);
-    }
-    T parsed{};
-    auto const* const end = value.data() + value.size();
-    auto const [ptr, ec] = std::from_chars(value.data(), end, parsed);
-    if (ec != std::errc{} || ptr != end)
-    {
-        return conf::exp::unexpected(errorMessage);
-    }
-    return parsed;
-}
-
 inline std::string formatYear(conf::date::year const value)
 {
     auto const y = static_cast<int>(value);
@@ -586,19 +580,14 @@ struct StringConverter<conf::date::day>
 {
     static std::string toString(conf::date::day const value) { return detail::formatDay(value); }
 
-    static constexpr conf::exp::expected<conf::date::day, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::day, std::string_view> fromString(std::string_view const value)
     {
-        auto const parsed = detail::parseDateInteger<unsigned>(value, "Unable to parse std::chrono::day");
-        if (!parsed)
-        {
-            return conf::exp::unexpected(parsed.error());
-        }
-        auto const result = conf::date::day{*parsed};
-        if (!result.ok())
+        auto const result = conf::scan::scan<unsigned>(value, "{}");
+        if (!result || !result->range().empty() || result->value() < 1U || result->value() > 31U)
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::day"});
         }
-        return result;
+        return conf::date::day{result->value()};
     }
 };
 
@@ -610,12 +599,9 @@ struct StringConverter<conf::date::month>
 
     static constexpr conf::exp::expected<conf::date::month, std::string_view> fromString(std::string_view const value)
     {
-        for (std::size_t i = 0; i < detail::kMonthNames.size(); ++i)
+        if (auto const it = std::ranges::find(detail::kMonthNames, value); it != detail::kMonthNames.end())
         {
-            if (value == detail::kMonthNames[i])
-            {
-                return conf::date::month{static_cast<unsigned>(i + 1U)};
-            }
+            return conf::date::month{static_cast<unsigned>(std::distance(detail::kMonthNames.begin(), it) + 1)};
         }
         return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month"});
     }
@@ -627,23 +613,20 @@ struct StringConverter<conf::date::year>
 {
     static std::string toString(conf::date::year const value) { return detail::formatYear(value); }
 
-    static constexpr conf::exp::expected<conf::date::year, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::year, std::string_view> fromString(std::string_view const value)
     {
-        auto const parsed = detail::parseDateInteger<int>(value, "Unable to parse std::chrono::year");
-        if (!parsed)
-        {
-            return conf::exp::unexpected(parsed.error());
-        }
-        if (*parsed < static_cast<int>(conf::date::year::min()) || *parsed > static_cast<int>(conf::date::year::max()))
+        auto const result = conf::scan::scan<int>(value, "{}");
+        if (!result || !result->range().empty() || result->value() < static_cast<int>(conf::date::year::min()) ||
+            result->value() > static_cast<int>(conf::date::year::max()))
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year"});
         }
-        auto const result = conf::date::year{*parsed};
-        if (!result.ok())
+        auto const y = conf::date::year{result->value()};
+        if (!y.ok())
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year"});
         }
-        return result;
+        return y;
     }
 };
 
@@ -655,12 +638,9 @@ struct StringConverter<conf::date::weekday>
 
     static constexpr conf::exp::expected<conf::date::weekday, std::string_view> fromString(std::string_view const value)
     {
-        for (std::size_t i = 0; i < detail::kWeekdayNames.size(); ++i)
+        if (auto const it = std::ranges::find(detail::kWeekdayNames, value); it != detail::kWeekdayNames.end())
         {
-            if (value == detail::kWeekdayNames[i])
-            {
-                return conf::date::weekday{static_cast<unsigned>(i)};
-            }
+            return conf::date::weekday{static_cast<unsigned>(std::distance(detail::kWeekdayNames.begin(), it))};
         }
         return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday"});
     }
@@ -675,7 +655,7 @@ struct StringConverter<conf::date::weekday_indexed>
         return conf::fmt::format("{}[{}]", detail::formatWeekday(value.weekday()), value.index());
     }
 
-    static constexpr conf::exp::expected<conf::date::weekday_indexed, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::weekday_indexed, std::string_view> fromString(std::string_view const value)
     {
         if (!value.ends_with(']'))
         {
@@ -691,18 +671,12 @@ struct StringConverter<conf::date::weekday_indexed>
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_indexed"});
         }
-        auto const idx =
-            detail::parseDateInteger<unsigned>(value.substr(openBracket + 1, value.size() - openBracket - 2), "Unable to parse std::chrono::weekday_indexed");
-        if (!idx)
-        {
-            return conf::exp::unexpected(idx.error());
-        }
-        auto const result = conf::date::weekday_indexed{*wd, *idx};
-        if (!result.ok())
+        auto const idx = conf::scan::scan<unsigned>(value.substr(openBracket + 1, value.size() - openBracket - 2), "{}");
+        if (!idx || !idx->range().empty() || idx->value() < 1U || idx->value() > 5U)
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_indexed"});
         }
-        return result;
+        return conf::date::weekday_indexed{*wd, idx->value()};
     }
 };
 
@@ -737,7 +711,7 @@ struct StringConverter<conf::date::month_day>
         return conf::fmt::format("{}/{}", detail::formatMonth(value.month()), detail::formatDay(value.day()));
     }
 
-    static constexpr conf::exp::expected<conf::date::month_day, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::month_day, std::string_view> fromString(std::string_view const value)
     {
         auto const sep = value.find('/');
         if (sep == std::string_view::npos)
@@ -790,7 +764,7 @@ struct StringConverter<conf::date::month_weekday>
         return conf::fmt::format("{}/{}", detail::formatMonth(value.month()), StringConverter<conf::date::weekday_indexed>::toString(value.weekday_indexed()));
     }
 
-    static constexpr conf::exp::expected<conf::date::month_weekday, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::month_weekday, std::string_view> fromString(std::string_view const value)
     {
         auto const sep = value.find('/');
         if (sep == std::string_view::npos)
@@ -842,7 +816,7 @@ struct StringConverter<conf::date::year_month>
         return conf::fmt::format("{}/{}", detail::formatYear(value.year()), detail::formatMonth(value.month()));
     }
 
-    static constexpr conf::exp::expected<conf::date::year_month, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::year_month, std::string_view> fromString(std::string_view const value)
     {
         auto const sep = value.find('/');
         if (sep == std::string_view::npos)
@@ -868,37 +842,25 @@ struct StringConverter<conf::date::year_month_day>
         return conf::fmt::format("{}-{:02d}-{}", detail::formatYear(value.year()), static_cast<unsigned>(value.month()), detail::formatDay(value.day()));
     }
 
-    static constexpr conf::exp::expected<conf::date::year_month_day, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::year_month_day, std::string_view> fromString(std::string_view const value)
     {
-        if (value.size() < 5)
+        auto const result = conf::scan::scan<int, unsigned, unsigned>(value, "{}-{}-{}");
+        if (!result || !result->range().empty())
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
         }
-        auto const firstDash = value.find('-', 1);
-        if (firstDash == std::string_view::npos)
+        auto const [yVal, mVal, dVal] = result->values();
+        if (yVal < static_cast<int>(conf::date::year::min()) || yVal > static_cast<int>(conf::date::year::max()) || mVal < 1U || mVal > 12U || dVal < 1U ||
+            dVal > 31U)
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
         }
-        auto const secondDash = value.find('-', firstDash + 1);
-        if (secondDash == std::string_view::npos)
+        auto const ymd = conf::date::year_month_day{conf::date::year{yVal}, conf::date::month{mVal}, conf::date::day{dVal}};
+        if (!ymd.ok())
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
         }
-        auto const y = StringConverter<conf::date::year>::fromString(value.substr(0, firstDash));
-        auto const mVal =
-            detail::parseDateInteger<unsigned>(value.substr(firstDash + 1, secondDash - firstDash - 1), "Unable to parse std::chrono::year_month_day");
-        auto const d = StringConverter<conf::date::day>::fromString(value.substr(secondDash + 1));
-        if (!y || !mVal || !d)
-        {
-            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
-        }
-        auto const m = conf::date::month{*mVal};
-        auto const result = conf::date::year_month_day{*y, m, *d};
-        if (!result.ok())
-        {
-            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
-        }
-        return result;
+        return ymd;
     }
 };
 
@@ -911,7 +873,7 @@ struct StringConverter<conf::date::year_month_day_last>
         return conf::fmt::format("{}/{}", detail::formatYear(value.year()), StringConverter<conf::date::month_day_last>::toString(value.month_day_last()));
     }
 
-    static constexpr conf::exp::expected<conf::date::year_month_day_last, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::year_month_day_last, std::string_view> fromString(std::string_view const value)
     {
         auto const sep = value.find('/');
         if (sep == std::string_view::npos)
@@ -940,7 +902,7 @@ struct StringConverter<conf::date::year_month_weekday>
                                  StringConverter<conf::date::weekday_indexed>::toString(value.weekday_indexed()));
     }
 
-    static constexpr conf::exp::expected<conf::date::year_month_weekday, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::year_month_weekday, std::string_view> fromString(std::string_view const value)
     {
         auto const sep = value.find('/');
         if (sep == std::string_view::npos)
@@ -953,7 +915,12 @@ struct StringConverter<conf::date::year_month_weekday>
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_weekday"});
         }
-        return conf::date::year_month_weekday{*y, mw->month(), mw->weekday_indexed()};
+        auto const result = conf::date::year_month_weekday{*y, mw->month(), mw->weekday_indexed()};
+        if (!result.ok())
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_weekday"});
+        }
+        return result;
     }
 };
 
@@ -969,7 +936,7 @@ struct StringConverter<conf::date::year_month_weekday_last>
                                  StringConverter<conf::date::weekday_last>::toString(value.weekday_last()));
     }
 
-    static constexpr conf::exp::expected<conf::date::year_month_weekday_last, std::string_view> fromString(std::string_view const value)
+    static conf::exp::expected<conf::date::year_month_weekday_last, std::string_view> fromString(std::string_view const value)
     {
         auto const sep = value.find('/');
         if (sep == std::string_view::npos)
