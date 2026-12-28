@@ -59,9 +59,8 @@ struct serialise_fn
 };
 
 template <concepts::ReadSerialiser Serialiser, typename Type>
-auto adl_deserialise(Serialiser& s, std::type_identity<Type> type) -> Type
+auto adl_deserialise(Serialiser& s, std::type_identity<Type> type) -> decltype(deserialise(s, type))
 {
-    using detail::deserialise;
     return deserialise(s, type);
 }
 
@@ -83,7 +82,7 @@ struct deserialise_fn
     /// \return The deserialised value.
     template <concepts::ReadSerialiser Serialiser, typename Type>
     requires requires(Serialiser& s) { adl_deserialise(s, std::type_identity<Type>{}); }
-    auto operator()(Serialiser& serialiser) const -> Type
+    auto operator()(Serialiser& serialiser) const -> decltype(adl_deserialise(serialiser, std::declval<std::type_identity<Type>>()))
     {
         using detail::deserialise;
         return deserialise(serialiser, std::type_identity<Type>{});

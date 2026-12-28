@@ -83,7 +83,7 @@ public:
     /// \tparam T The underlying type of value to deserialise.
     /// \return The deserialises value.
     template <typename T>
-    [[nodiscard]] auto deserialise() -> T;
+    [[nodiscard]] auto deserialise() -> decltype(auto);
 
     /// Deserialise to a non-default construtible single value
     /// \tparam T The underlying type of value to deserialise.
@@ -96,7 +96,7 @@ public:
     /// \param[in] key The key to serialise.
     /// \return The deserialises value.
     template <typename T>
-    [[nodiscard]] auto deserialise(std::string_view const key) -> T;
+    [[nodiscard]] auto deserialise(std::string_view const key) -> decltype(auto);
 
     /// Deserialise a sequence of values
     /// \tparam T The underlying type of values to deserialise.

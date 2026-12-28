@@ -10,6 +10,8 @@
 #include "morpheus/core/serialisation/concepts/write_serialiser.hpp"
 
 #include <chrono>
+#include <functional>
+#include <string>
 #include <type_traits>
 
 namespace morpheus::serialisation::detail
@@ -50,6 +52,18 @@ T deserialise(Serialiser& serialiser, std::type_identity<T>)
     {
         return T{serialiser.template deserialise<typename T::rep>()};
     }
+}
+
+template <concepts::WriteSerialiser Serialiser>
+void serialise(Serialiser& serialiser, conf::date::time_zone const& value)
+{
+    serialiser.serialise(value.name());
+}
+
+template <concepts::ReadSerialiser Serialiser, std::same_as<conf::date::time_zone> T>
+auto deserialise(Serialiser& serialiser, std::type_identity<T>) -> std::reference_wrapper<conf::date::time_zone const>
+{
+    return std::cref(*conf::date::locate_zone(serialiser.template deserialise<std::string>()));
 }
 
 } // namespace morpheus::serialisation::detail

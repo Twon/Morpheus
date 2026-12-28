@@ -84,7 +84,7 @@ TEST_CASE("Verify deserialisation of std::chrono::duration", "[morpheus.serialis
             }
         }
     }
-    GIVEN("Expected contents of a std::expected holding an error")
+    GIVEN("Expected contents of a std::chrono::duration holding an error")
     {
         auto const actualValue = std::chrono::days{7};
 
@@ -98,6 +98,46 @@ TEST_CASE("Verify deserialisation of std::chrono::duration", "[morpheus.serialis
             {
                 auto const expected = serialiser.deserialise<std::chrono::days>();
                 REQUIRE(expected == actualValue);
+            }
+        }
+    }
+}
+
+TEST_CASE("Verify serialisation of std::chrono::time_zone", "[morpheus.serialisation.chrono.time_zone.serialise]")
+{
+    GIVEN("A std::chrono::time_zone")
+    {
+        auto const& value = *conf::date::locate_zone("UTC");
+
+        THEN("Expect the following sequence of operations on the underlying writer")
+        {
+            MockedWriteSerialiser serialiser;
+            EXPECT_CALL(serialiser.writer(), write(Matcher<std::string_view>(Eq("UTC")))).Times(1);
+
+            WHEN("Serialising the std::expected")
+            {
+                serialiser.serialise(value);
+            }
+        }
+    }
+}
+
+TEST_CASE("Verify deserialisation of std::chrono::time_zone", "[morpheus.serialisation.chrono.duration.time_zone]")
+{
+    GIVEN("Expected contents of a std::chrono::time_zone holding a value")
+    {
+        auto const& actualValue = *conf::date::locate_zone("UTC");
+
+        THEN("Expect the following sequence of operations on the underlying writer")
+        {
+            InSequence const seq;
+            MockedReadSerialiser<true> serialiser;
+            EXPECT_CALL(serialiser.reader(), read(An<std::string>())).WillOnce(Return("UTC"));
+
+            WHEN("Deserialising the std::chrono::duration")
+            {
+                auto const expected = serialiser.template deserialise<conf::date::time_zone>();
+                REQUIRE(expected.get() == actualValue);
             }
         }
     }
