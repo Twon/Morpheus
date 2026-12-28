@@ -5,7 +5,7 @@
     #include <mdspan> // IWYU pragma: export
     namespace morpheus::conf { namespace md = ::std; }
 #else
-    #include <experimental/mdspan.hpp> // IWYU pragma: export
-    namespace morpheus::conf { namespace md = ::experimental; }
+    #include <experimental/mdspan> // IWYU pragma: export
+    namespace morpheus::conf { namespace md = ::std::experimental; }
 #endif
 // clang-format on
