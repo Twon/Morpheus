@@ -395,6 +395,7 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         REQUIRE(deserialiseYaml<std::string>("it's fine # comment") == "it's fine");
         REQUIRE(deserialiseYaml<std::string>(R"("\xE9")") == "\xC3\xA9");
         REQUIRE(deserialiseYaml<std::string>(R"("\U0001F600")") == "\xF0\x9F\x98\x80");
+        REQUIRE(deserialiseYaml<std::string>(R"("\U0010FFFF")") == "\xF4\x8F\xBF\xBF");
         REQUIRE(deserialiseYaml<std::string>(R"("\ \a\e\v\N\_\L\P")") == " \a\x1B\v\xC2\x85\xC2\xA0\xE2\x80\xA8\xE2\x80\xA9");
         REQUIRE(deserialiseYaml<std::string>("0x") == "0x");
         REQUIRE(deserialiseYaml<std::string>("0o") == "0o");
@@ -404,6 +405,7 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         REQUIRE(deserialiseYaml<std::string>("1e") == "1e");
         REQUIRE(deserialiseYaml<std::string>("1e+") == "1e+");
         REQUIRE(deserialiseYaml<std::string>("123abc") == "123abc");
+        REQUIRE(deserialiseYaml<std::string>("123a4") == "123a4");
 
         REQUIRE(std::signbit(deserialiseYaml<double>("-0.0")));
         REQUIRE(!std::signbit(deserialiseYaml<double>("0")));
@@ -428,8 +430,8 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
         {
             std::istringstream mlIss{"flow_map:\n"
                                      "  {\n"
-                                     "    a: \"x ] } y\",\n"
-                                     "    b: 'z [ { w',\n"
+                                     "    a: \"x \\\" ] } y\",\n"
+                                     "    b: 'z '' ] } w',\n"
                                      "  }\n"
                                      "inline_map: {\n"
                                      "  k: 7\n"
@@ -447,10 +449,10 @@ TEST_CASE("YAML reader parses YAML 1.2 Core Schema features", "[morpheus.seriali
             mlReader.beginValue("flow_map");
             mlReader.beginComposite();
             mlReader.beginValue("a");
-            REQUIRE(mlReader.read<std::string>() == "x ] } y");
+            REQUIRE(mlReader.read<std::string>() == "x \" ] } y");
             mlReader.endValue();
             mlReader.beginValue("b");
-            REQUIRE(mlReader.read<std::string>() == "z [ { w");
+            REQUIRE(mlReader.read<std::string>() == "z ' ] } w");
             mlReader.endValue();
             mlReader.endComposite();
             mlReader.endValue();
@@ -594,11 +596,14 @@ TEST_CASE("YAML reader reports syntax, type, and state errors", "[morpheus.seria
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0x10"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0xFFFFFFFFFFFFFFFFF"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0o10"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0o7"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("+10"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("18446744073709551615"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("3.14"), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("0.09"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>(".5"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("1."), YamlException);
+        REQUIRE_THROWS_AS(deserialiseYaml<std::string>("1E0"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("1e999"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>("1e-999"), YamlException);
         REQUIRE_THROWS_AS(deserialiseYaml<std::string>(".inf"), YamlException);

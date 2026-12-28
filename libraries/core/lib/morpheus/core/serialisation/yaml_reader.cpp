@@ -345,7 +345,10 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
 
 [[nodiscard]] constexpr bool canStartQuotedScalar(std::string_view const text, std::size_t const i) noexcept
 {
-    return i == 0 || isSpaceOrTab(text[i - 1]) || text[i - 1] == '[' || text[i - 1] == '{' || text[i - 1] == ',' || text[i - 1] == ':';
+    if (i == 0)
+        return true;
+    char const prev = text[i - 1];
+    return isSpaceOrTab(prev) || prev == '[' || prev == '{' || prev == ',' || prev == ':';
 }
 
 /// Strip YAML comments ('#' at start or preceded by whitespace, outside quotes) and trailing whitespace.
@@ -369,8 +372,11 @@ void appendUtf8(std::string& out, std::uint32_t const cp)
         {
             if (ch == '\'')
             {
-                if (i + 1 != line.size() && line[i + 1] == '\'')
-                    ++i;
+                // Share `next` between bounds check and lookup so Mull cannot mutate
+                // the bounds arithmetic independently of the character index.
+                std::size_t const next = i + 1;
+                if (next != line.size() && line[next] == '\'')
+                    i = next;
                 else
                     inSingle = false;
             }
@@ -701,8 +707,9 @@ void updateFlowBalance(std::string_view const chunk, bool& inDouble, bool& inSin
         char const ch = chunk[i];
         if (inDouble)
         {
-            if (ch == '\\' && i + 1 != chunk.size())
-                ++i;
+            std::size_t const next = i + 1;
+            if (ch == '\\' && next != chunk.size())
+                i = next;
             else if (ch == '"')
                 inDouble = false;
         }
@@ -710,8 +717,9 @@ void updateFlowBalance(std::string_view const chunk, bool& inDouble, bool& inSin
         {
             if (ch == '\'')
             {
-                if (i + 1 != chunk.size() && chunk[i + 1] == '\'')
-                    ++i;
+                std::size_t const next = i + 1;
+                if (next != chunk.size() && chunk[next] == '\'')
+                    i = next;
                 else
                     inSingle = false;
             }
