@@ -112,7 +112,7 @@ TEST_CASE("Verify serialisation of std::chrono::time_zone", "[morpheus.serialisa
         THEN("Expect the following sequence of operations on the underlying writer")
         {
             MockedWriteSerialiser serialiser;
-            EXPECT_CALL(serialiser.writer(), write(Matcher<std::string_view>(Eq("Etc/UTC")))).Times(1);
+            EXPECT_CALL(serialiser.writer(), write(Matcher<std::string_view>(Eq(value.name())))).Times(1);
 
             WHEN("Serialising the std::chrono::time_zone")
             {
