@@ -11,6 +11,7 @@ target_sources(MorpheusCore
             indirect.hpp
             list.hpp
             map.hpp
+            mdspan.hpp
             monostate.hpp
             optional.hpp
             pair.hpp

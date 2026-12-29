@@ -4,6 +4,7 @@ target_sources(MorpheusCoreTests
         chrono.tests.cpp
         expected.tests.cpp
         indirect.tests.cpp
+        mdspan.tests.cpp
         monostate.tests.cpp
         optional.tests.cpp
         pair.tests.cpp
