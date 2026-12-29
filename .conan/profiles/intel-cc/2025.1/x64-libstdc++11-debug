@@ -1,0 +1,8 @@
+include(../../default)
+include(../../arch/x64)
+include(../../config/debug)
+include(../../os/current)
+include(../../packages/settings)
+include(../../stl/libstdc++11)
+include(compiler)
+include(../../cpp/23)

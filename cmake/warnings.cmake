@@ -42,3 +42,11 @@ set(CLANG_WARNINGS
    ${GCC_CLANG_COMPATIBLE_WARNINGS}
     -Wextra-semi-stmt # warn about empty expression statements, for example extra ; like this: puts("string");;
 )
+
+set(INTEL_LLVM_LINUX_WARNINGS
+    ${CLANG_WARNINGS}
+)
+
+set(INTEL_LLVM_WINDOWS_WARNINGS
+    ${MSVC_WARNINGS}
+)

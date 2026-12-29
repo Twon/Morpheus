@@ -35,6 +35,7 @@ is required.
       [GCC_VERSION <gcc version>]
       [CLANG_VERSION <clang version>]
       [APPLE_CLANG_VERSION <apple-clang version>]
+      [INTELLLVM_VERSION <intel-llvm version>]
   )
    -- Generates library targets with default build directories and install options.
 
@@ -58,21 +59,25 @@ is required.
     The ``APPLECLANG_VERSION`` option is requests a version check against
     apple-clang if it is the active compiler.
 
+  ``INTELLLVM_VERSION``
+    The ``INTELLLVM_VERSION`` option requests a version check against
+    IntelLLVM (icx/icpx) if it is the active compiler.
+
 
 #]=======================================================================]
 function(morpheus_conformance_check)
     set(options)
-    set(oneValueArgs RESULT MSVC_VERSION GNU_VERSION CLANG_VERSION APPLECLANG_VERSION)
+    set(oneValueArgs RESULT MSVC_VERSION GNU_VERSION CLANG_VERSION APPLECLANG_VERSION INTELLLVM_VERSION)
     set(multiValueArgs)
     cmake_parse_arguments(MORPHEUS "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
     if (NOT MORPHEUS_RESULT)
         message(FATAL_ERROR "RESULT parameter must be supplied")
     endif()
-    if (NOT MORPHEUS_MSVC_VERSION AND NOT MORPHEUS_GNU_VERSION AND NOT MORPHEUS_CLANG_VERSION AND NOT MORPHEUS_APPLECLANG_VERSION)
+    if (NOT MORPHEUS_MSVC_VERSION AND NOT MORPHEUS_GNU_VERSION AND NOT MORPHEUS_CLANG_VERSION AND NOT MORPHEUS_APPLECLANG_VERSION AND NOT MORPHEUS_INTELLLVM_VERSION)
         message(FATAL_ERROR "Must check a minimum of one compiler version")
     endif()
 
-    list(APPEND SUPPORTED_COMPILERS "MSVC" "GNU" "Clang" "AppleClang")
+    list(APPEND SUPPORTED_COMPILERS "MSVC" "GNU" "Clang" "AppleClang" "IntelLLVM")
 
     foreach(compiler IN LISTS SUPPORTED_COMPILERS)
 

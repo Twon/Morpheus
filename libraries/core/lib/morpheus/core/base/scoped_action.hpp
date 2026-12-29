@@ -1,5 +1,7 @@
 #pragma once
 
+#include <morpheus/core/conformance/utility.hpp>
+
 #include <concepts>
 #include <type_traits>
 #include <utility>
@@ -43,7 +45,7 @@ public:
     template <typename Self>
     [[nodiscard]] auto&& value(this Self&& self)
     {
-        return std::forward_like<decltype(self)>(self.mEntryReturnValue);
+        return conf::forward_like<decltype(self)>(self.mEntryReturnValue);
     }
 #else
     /// Access the returned value of the entry action on beginning of the managed scope.
