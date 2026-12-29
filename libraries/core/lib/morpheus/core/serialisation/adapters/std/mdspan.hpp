@@ -8,7 +8,6 @@
 #include "morpheus/core/serialisation/concepts/write_serialiser.hpp"
 
 #include <array>
-#include <concepts>
 #include <cstddef>
 #include <type_traits>
 
@@ -72,9 +71,13 @@ void serialise(Serialiser& serialiser, conf::md::mdspan<ElementType, Extents, La
     serialiseMdspanDimension<0>(serialiser, value, indices);
 }
 
+/// Deserialises nested sequences in-place into an existing mutable mdspan view.
+/// \note Deserialisation streams directly into the target view without staging and does not provide
+///       strong exception safety: if an extent mismatch or read error occurs mid-stream, earlier
+///       elements in the target view may already have been modified.
 template <concepts::ReadSerialiser Serialiser, typename ElementType, typename Extents, typename LayoutPolicy, typename AccessorPolicy>
 requires(!std::is_const_v<ElementType> &&
-         std::assignable_from<typename conf::md::mdspan<ElementType, Extents, LayoutPolicy, AccessorPolicy>::reference, std::remove_cv_t<ElementType>>)
+         std::is_assignable_v<typename conf::md::mdspan<ElementType, Extents, LayoutPolicy, AccessorPolicy>::reference, std::remove_cv_t<ElementType>>)
 void deserialise(Serialiser& serialiser, conf::md::mdspan<ElementType, Extents, LayoutPolicy, AccessorPolicy> const& value)
 {
     using Mdspan = conf::md::mdspan<ElementType, Extents, LayoutPolicy, AccessorPolicy>;

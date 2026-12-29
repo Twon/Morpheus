@@ -33,8 +33,53 @@ namespace
 template <typename Serialiser, typename T>
 concept CanDeserialiseInto = requires(Serialiser& s, T& value) { serialisation::deserialise(s, value); };
 
+struct ProxyRef
+{
+    int* ptr;
+
+    ProxyRef const& operator=(int const v) const
+    {
+        *ptr = v;
+        return *this;
+    }
+
+    operator int() const { return *ptr; }
+};
+
+struct ProxyAccessor
+{
+    using offset_policy = ProxyAccessor;
+    using element_type = int;
+    using reference = ProxyRef;
+    using data_handle_type = int*;
+
+    constexpr reference access(data_handle_type const p, std::size_t const i) const noexcept { return ProxyRef{p + i}; }
+    constexpr data_handle_type offset(data_handle_type const p, std::size_t const i) const noexcept { return p + i; }
+};
+
+struct ReadOnlyProxyRef
+{
+    int const* ptr;
+
+    operator int() const { return *ptr; }
+};
+
+struct ReadOnlyProxyAccessor
+{
+    using offset_policy = ReadOnlyProxyAccessor;
+    using element_type = int;
+    using reference = ReadOnlyProxyRef;
+    using data_handle_type = int const*;
+
+    constexpr reference access(data_handle_type const p, std::size_t const i) const noexcept { return ReadOnlyProxyRef{p + i}; }
+    constexpr data_handle_type offset(data_handle_type const p, std::size_t const i) const noexcept { return p + i; }
+};
+
 static_assert(CanDeserialiseInto<MockedReadSerialiser<>, conf::md::mdspan<int, conf::md::dextents<std::size_t, 2>>>);
 static_assert(!CanDeserialiseInto<MockedReadSerialiser<>, conf::md::mdspan<int const, conf::md::dextents<std::size_t, 2>>>);
+static_assert(CanDeserialiseInto<MockedReadSerialiser<>, conf::md::mdspan<int, conf::md::dextents<std::size_t, 2>, conf::md::layout_right, ProxyAccessor>>);
+static_assert(
+    !CanDeserialiseInto<MockedReadSerialiser<>, conf::md::mdspan<int, conf::md::dextents<std::size_t, 2>, conf::md::layout_right, ReadOnlyProxyAccessor>>);
 
 } // namespace
 
@@ -301,6 +346,61 @@ TEST_CASE("Verify deserialisation throws on extent mismatch", "[morpheus.seriali
             THEN("A runtime_error is thrown")
             {
                 REQUIRE_THROWS_AS(serialiser.deserialise(view), std::runtime_error);
+            }
+        }
+    }
+
+    GIVEN("A 2x2 mdspan target where the second row has a mismatched sequence length")
+    {
+        std::array<int, 4> buffer{10, 20, 30, 40};
+        conf::md::mdspan view(buffer.data(), 2, 2);
+
+        InSequence const seq;
+        MockedReadSerialiser<> serialiser;
+        EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(2)));
+        EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(2)));
+        EXPECT_CALL(serialiser.reader(), read(Matcher<int>(_))).WillOnce(Return(1));
+        EXPECT_CALL(serialiser.reader(), read(Matcher<int>(_))).WillOnce(Return(2));
+        EXPECT_CALL(serialiser.reader(), endSequence()).Times(1);
+        EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(3)));
+
+        WHEN("Deserialising into the mdspan")
+        {
+            THEN("A runtime_error is thrown after partially updating earlier rows")
+            {
+                REQUIRE_THROWS_AS(serialiser.deserialise(view), std::runtime_error);
+                REQUIRE(buffer == std::array<int, 4>{1, 2, 30, 40});
+            }
+        }
+    }
+}
+
+TEST_CASE("Verify deserialisation into mdspan with proxy reference accessor", "[morpheus.serialisation.mdspan.deserialise.proxy_accessor]")
+{
+    GIVEN("A 2x2 mdspan using an accessor that returns an assignable proxy by value")
+    {
+        std::array<int, 4> buffer{};
+        conf::md::mdspan<int, conf::md::extents<std::size_t, 2, 2>, conf::md::layout_right, ProxyAccessor> view(buffer.data());
+
+        THEN("Expect nested sequence reads to assign through the proxy reference")
+        {
+            InSequence const seq;
+            MockedReadSerialiser<> serialiser;
+            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(2)));
+            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(2)));
+            EXPECT_CALL(serialiser.reader(), read(Matcher<int>(_))).WillOnce(Return(11));
+            EXPECT_CALL(serialiser.reader(), read(Matcher<int>(_))).WillOnce(Return(22));
+            EXPECT_CALL(serialiser.reader(), endSequence()).Times(1);
+            EXPECT_CALL(serialiser.reader(), beginSequence()).WillOnce(Return(std::optional<std::size_t>(2)));
+            EXPECT_CALL(serialiser.reader(), read(Matcher<int>(_))).WillOnce(Return(33));
+            EXPECT_CALL(serialiser.reader(), read(Matcher<int>(_))).WillOnce(Return(44));
+            EXPECT_CALL(serialiser.reader(), endSequence()).Times(1);
+            EXPECT_CALL(serialiser.reader(), endSequence()).Times(1);
+
+            WHEN("Deserialising into the proxy-backed mdspan")
+            {
+                serialiser.deserialise(view);
+                REQUIRE(buffer == std::array<int, 4>{11, 22, 33, 44});
             }
         }
     }
