@@ -40,8 +40,9 @@ class MorpheusTestPackageConan(ConanFile):
         cmake_layout(self)
 
     def build(self):
+        with_gfx = self.dependencies[self.tested_reference_str].options.get_safe("with_gfx", True)
         cmake = CMake(self)
-        cmake.configure()
+        cmake.configure(variables={"MORPHEUS_BUILD_GFX": "ON" if with_gfx else "OFF"})
         cmake.build()
 
     def test(self):

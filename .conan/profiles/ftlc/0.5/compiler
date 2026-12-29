@@ -1,0 +1,10 @@
+include(../../compiler/ftlc)
+
+[settings]
+compiler.version=0.5.6
+
+[conf]
+tools.build:compiler_executables={"c":"ftlc","cpp":"ftlc"}
+
+[buildenv]
+BOOST_BUILD_PATH+={{ os.path.join(profile_dir, "../../../b2") }}

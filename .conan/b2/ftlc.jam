@@ -1,0 +1,48 @@
+# Boost.Build (B2) toolset definition for FTLC (Faster Than Light Compiler).
+# Inherits compilation, archiving, and linking rules from the GCC toolset.
+
+import common ;
+import feature ;
+import gcc ;
+import toolset ;
+
+feature.extend toolset : ftlc ;
+
+toolset.inherit-generators ftlc : gcc
+    : gcc.cygwin.link gcc.cygwin.link.dll
+    ;
+
+toolset.inherit-rules ftlc : gcc ;
+toolset.inherit-flags ftlc : gcc
+    : <inlining>full
+      <lto>on/<lto-mode>full
+      <lto>on/<lto-mode>fat
+    ;
+
+rule init ( version ? : command * : options * )
+{
+    command = [ common.find-compiler ftlc : ftlc : $(version) : $(command) ] ;
+    local condition = [ common.check-init-parameters ftlc : version $(version) ] ;
+    common.handle-options ftlc : $(condition) : $(command) : $(options) ;
+
+    toolset.flags ftlc.compile.c++ OPTIONS $(condition)/<cxxstd>20 : -std=c++20 ;
+    toolset.flags ftlc.compile.c++ OPTIONS $(condition)/<cxxstd>23 : -std=c++23 ;
+    toolset.flags ftlc.compile.c++ OPTIONS $(condition)/<cxxstd>26 : -std=c++26 ;
+
+    local archiver = [ feature.get-values <archiver> : $(options) ] ;
+    if ! $(archiver)
+    {
+        archiver = [ common.get-invocation-command-nodefault ftlc : ar : : : search-path ] ;
+    }
+    toolset.flags ftlc.archive .AR $(condition) : $(archiver[1]) ;
+    local arflags = [ feature.get-values <arflags> : $(options) ] ;
+    arflags ?= rc ;
+    toolset.flags ftlc.archive .ARFLAGS $(condition) : $(arflags) ;
+}
+
+# Override gcc.jam's compile.c++ action because gcc.jam hardcodes the legacy
+# -ftemplate-depth-<N> spelling, while FTLC only accepts -ftemplate-depth=<N>.
+actions compile.c++ bind PCH_FILE
+{
+    "$(CONFIG_COMMAND)" $(LANG) -ftemplate-depth=$(TEMPLATE_DEPTH) $(OPTIONS) $(USER_OPTIONS) -D$(DEFINES) $(INCLUDE-GCH)$(_)"$(PCH_FILE:S=)" $(INCLUDE-PCH)$(_)"$(PCH_FILE)" -I"$(INCLUDES)" -include$(_)"$(FORCE_INCLUDES)" -c -o "$(<)" "$(>:T)"
+}

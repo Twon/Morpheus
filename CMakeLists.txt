@@ -25,20 +25,6 @@ include(GNUInstallDirs)
 include(CMakeDependentOption)
 include(CMakePackageConfigHelpers)
 
-if(WIN32)
-    option(MORPHEUS_RENDER_SYSTEM_DIRECT_X12 "Build with support for the Dirext X 12 render system" ON)
-endif(WIN32)
-
-if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*")
-    option(MORPHEUS_RENDER_SYSTEM_METAL "Build with support for the Metal render system" ON)
-endif(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*")
-
-cmake_dependent_option(MORPHEUS_RENDER_SYSTEM_OPENGL4 "Build with support for the Open GL 4.0+ render system" ON "NOT \"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"IntelLLVM\"" OFF)
-option(MORPHEUS_RENDER_SYSTEM_VULKAN "Build with support for the Vulkan render system" ON)
-cmake_dependent_option(MORPHEUS_LINK_WITH_MOLD "Enable the mold linker" ON "LINUX" OFF)
-cmake_dependent_option(MORPHEUS_CODE_COVERAGE "Enable code coverage" ON "\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"Clang\" OR \"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"GNU\"" OFF)
-cmake_dependent_option(MORPHEUS_INCLUDE_NATVIS "Enable inclusion of a natvis files for debugging" ON "\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"MSVC\"" OFF)
-
 set(BUILD_SHARED_LIBS NO)
 
 # Include necessary submodules
@@ -51,10 +37,27 @@ list(APPEND CMAKE_MODULE_PATH
 set(CMAKE_FIND_PACKAGE_PREFER_CONFIG ON)
 list(APPEND CMAKE_PREFIX_PATH "${CMAKE_BINARY_DIR}" "${CMAKE_BINARY_DIR}/generators")
 
+include(compiler)
+
+cmake_dependent_option(MORPHEUS_BUILD_GFX "Build graphics, visualisation, and graphics examples" ON "NOT MORPHEUS_COMPILER_IS_FTLC" OFF)
+
+if(WIN32)
+    cmake_dependent_option(MORPHEUS_RENDER_SYSTEM_DIRECT_X12 "Build with support for the Dirext X 12 render system" ON "MORPHEUS_BUILD_GFX" OFF)
+endif(WIN32)
+
+if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*")
+    cmake_dependent_option(MORPHEUS_RENDER_SYSTEM_METAL "Build with support for the Metal render system" ON "MORPHEUS_BUILD_GFX" OFF)
+endif(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES ".*Clang.*")
+
+cmake_dependent_option(MORPHEUS_RENDER_SYSTEM_OPENGL4 "Build with support for the Open GL 4.0+ render system" ON "MORPHEUS_BUILD_GFX;NOT \"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"IntelLLVM\"" OFF)
+cmake_dependent_option(MORPHEUS_RENDER_SYSTEM_VULKAN "Build with support for the Vulkan render system" ON "MORPHEUS_BUILD_GFX" OFF)
+cmake_dependent_option(MORPHEUS_LINK_WITH_MOLD "Enable the mold linker" ON "LINUX;NOT MORPHEUS_COMPILER_IS_FTLC" OFF)
+cmake_dependent_option(MORPHEUS_CODE_COVERAGE "Enable code coverage" ON "NOT MORPHEUS_COMPILER_IS_FTLC;\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"Clang\" OR \"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"GNU\"" OFF)
+cmake_dependent_option(MORPHEUS_INCLUDE_NATVIS "Enable inclusion of a natvis files for debugging" ON "\"${CMAKE_CXX_COMPILER_ID}\" STREQUAL \"MSVC\"" OFF)
+
 #------------------------------------------------------------------------------------------------------------------------------------------
 # Custom CMake Includes
 include(coverage)
-include(compiler)
 include(conformance)
 include(documentation)
 include(fuzzing)
@@ -110,12 +113,14 @@ if(IS_MULTI_CONFIG)
 endif()
 #------------------------------------------------------------------------------------------------------------------------------------------
 
-if(APPLE)
+if(APPLE AND MORPHEUS_BUILD_GFX)
     enable_language(OBJCXX)
 endif()
 
 add_subdirectory(libraries)
-add_subdirectory(examples)
+if(MORPHEUS_BUILD_GFX)
+    add_subdirectory(examples)
+endif()
 
 if (ENABLE_CODE_COVERAGE)
     enable_code_coverage()

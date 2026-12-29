@@ -137,6 +137,19 @@
       "hidden": true
     },
     {
+      "name": "ftlc",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "ftlc",
+        "CMAKE_CXX_COMPILER": "ftlc",
+        "MORPHEUS_BUILD_GFX": "OFF",
+        "MORPHEUS_LINK_WITH_MOLD": "OFF"
+      },
+      "inherits": [
+        "default"
+      ],
+      "hidden": true
+    },
+    {
       "name": "msvc",
       "condition": {
         "type": "equals",
@@ -279,7 +292,12 @@
     { "name": "intel-windows-x64-debug", "displayName": "Intel oneAPI Windows x64 Debug", "description": "Intel oneAPI icx for Windows x64 (Debug)", "inherits": [ "intel-windows", "debug" ] },
     { "name": "intel-windows-x64-release", "displayName": "Intel oneAPI Windows x64 Release", "description": "Intel oneAPI icx for Windows x64 (Release)", "inherits": [ "intel-windows", "release" ] },
     { "name": "intel-windows-x64-rwdi", "displayName": "Intel oneAPI Windows x64 RelWithDebInfo", "description": "Intel oneAPI icx for Windows x64 (RelWithDebInfo)", "inherits": [ "intel-windows", "rwdi" ] },
-    { "name": "intel-windows-x64-msr", "displayName": "Intel oneAPI Windows x64 MinSizeRel", "description": "Intel oneAPI icx for Windows x64 (MinSizeRel)", "inherits": [ "intel-windows", "msr" ] }
+    { "name": "intel-windows-x64-msr", "displayName": "Intel oneAPI Windows x64 MinSizeRel", "description": "Intel oneAPI icx for Windows x64 (MinSizeRel)", "inherits": [ "intel-windows", "msr" ] },
+
+    { "name": "ftlc-x64-debug", "displayName": "ftlc x64 Debug", "description": "ftlc for x64 (Debug)", "inherits": [ "ftlc", "debug" ] },
+    { "name": "ftlc-x64-release", "displayName": "ftlc x64 Release", "description": "ftlc for x64 (Release)", "inherits": [ "ftlc", "release" ] },
+    { "name": "ftlc-x64-rwdi", "displayName": "ftlc x64 RelWithDebInfo", "description": "ftlc for x64 (RelWithDebInfo)", "inherits": [ "ftlc", "rwdi" ] },
+    { "name": "ftlc-x64-msr", "displayName": "ftlc x64 MinSizeRel", "description": "ftlc for x64 (MinSizeRel)", "inherits": [ "ftlc", "msr" ] }
   ],
   "buildPresets": [
     { "name": "msvc-x64-debug", "displayName": "MSVC x64 Debug", "configurePreset": "msvc-x64-debug" },
@@ -345,6 +363,11 @@
     { "name": "intel-windows-x64-debug", "displayName": "Intel oneAPI Windows x64 Debug", "configurePreset": "intel-windows-x64-debug" },
     { "name": "intel-windows-x64-release", "displayName": "Intel oneAPI Windows x64 Release", "configurePreset": "intel-windows-x64-release" },
     { "name": "intel-windows-x64-rwdi", "displayName": "Intel oneAPI Windows x64 RelWithDebInfo", "configurePreset": "intel-windows-x64-rwdi" },
-    { "name": "intel-windows-x64-msr", "displayName": "Intel oneAPI Windows x64 MinSizeRel", "configurePreset": "intel-windows-x64-msr" }
+    { "name": "intel-windows-x64-msr", "displayName": "Intel oneAPI Windows x64 MinSizeRel", "configurePreset": "intel-windows-x64-msr" },
+
+    { "name": "ftlc-x64-debug", "displayName": "ftlc x64 Debug", "configurePreset": "ftlc-x64-debug" },
+    { "name": "ftlc-x64-release", "displayName": "ftlc x64 Release", "configurePreset": "ftlc-x64-release" },
+    { "name": "ftlc-x64-rwdi", "displayName": "ftlc x64 RelWithDebInfo", "configurePreset": "ftlc-x64-rwdi" },
+    { "name": "ftlc-x64-msr", "displayName": "ftlc x64 MinSizeRel", "configurePreset": "ftlc-x64-msr" }
   ]
 }

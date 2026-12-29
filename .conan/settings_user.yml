@@ -1,0 +1,4 @@
+compiler:
+  ftlc:
+    version: ["ANY"]
+    cppstd: [null, "20", "gnu20", "23", "gnu23", "26", "gnu26"]

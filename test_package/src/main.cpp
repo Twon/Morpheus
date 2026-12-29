@@ -5,12 +5,14 @@
 #include <morpheus/core/conformance/print.hpp>
 #include <morpheus/core/serialisation/json_reader.hpp>
 #include <morpheus/core/serialisation/json_writer.hpp>
-#include <morpheus/gfx/platform/concepts/render_system.hpp>
-#include <morpheus/gfx/platform/monitor.hpp>
-#include <morpheus/gfx/platform/vendor.hpp>
-#include <morpheus/vis/render_system_factory.hpp>
-#include <morpheus/vis/tui.hpp>
-#include <morpheus/vis/visualisation.hpp>
+#if defined(MORPHEUS_TEST_PACKAGE_WITH_GFX)
+    #include <morpheus/gfx/platform/concepts/render_system.hpp>
+    #include <morpheus/gfx/platform/monitor.hpp>
+    #include <morpheus/gfx/platform/vendor.hpp>
+    #include <morpheus/vis/render_system_factory.hpp>
+    #include <morpheus/vis/tui.hpp>
+    #include <morpheus/vis/visualisation.hpp>
+#endif
 
 #include <array>
 #include <cstdlib>
@@ -58,6 +60,7 @@ int main(int argc, char* argv[])
             morpheus::application::Application const app(argc, argv);
             (void)app.getConfig();
 
+#if defined(MORPHEUS_TEST_PACKAGE_WITH_GFX)
             // Verify morpheus::gfx::platform.
             auto const vendor = morpheus::gfx::vendorFromPciId(0x106B);
             if (!vendor || *vendor != morpheus::gfx::Vendor::Apple)
@@ -112,6 +115,7 @@ int main(int argc, char* argv[])
                 exitCode = EXIT_FAILURE;
                 return;
             }
+#endif
         });
 
     return exitCode;
