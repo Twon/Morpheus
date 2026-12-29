@@ -401,12 +401,30 @@ void verifyMdspanRoundtrip()
 
 TEST_CASE("Verify mdspan roundtrip across all serialisation formats", "[morpheus.serialisation.mdspan.roundtrip]")
 {
-    SECTION("Binary") { verifyMdspanRoundtrip<BinaryWriteSerialiser, BinaryReadSerialiser>(); }
-    SECTION("Json") { verifyMdspanRoundtrip<JsonWriteSerialiser, JsonReadSerialiser>(); }
-    SECTION("Sexp") { verifyMdspanRoundtrip<SexpWriteSerialiser, SexpReadSerialiser>(); }
-    SECTION("Text") { verifyMdspanRoundtrip<TextWriteSerialiser, TextReadSerialiser>(); }
-    SECTION("Xml") { verifyMdspanRoundtrip<XmlWriteSerialiser, XmlReadSerialiser>(); }
-    SECTION("Yaml") { verifyMdspanRoundtrip<YamlWriteSerialiser, YamlReadSerialiser>(); }
+    SECTION("Binary")
+    {
+        verifyMdspanRoundtrip<BinaryWriteSerialiser, BinaryReadSerialiser>();
+    }
+    SECTION("Json")
+    {
+        verifyMdspanRoundtrip<JsonWriteSerialiser, JsonReadSerialiser>();
+    }
+    SECTION("Sexp")
+    {
+        verifyMdspanRoundtrip<SexpWriteSerialiser, SexpReadSerialiser>();
+    }
+    SECTION("Text")
+    {
+        verifyMdspanRoundtrip<TextWriteSerialiser, TextReadSerialiser>();
+    }
+    SECTION("Xml")
+    {
+        verifyMdspanRoundtrip<XmlWriteSerialiser, XmlReadSerialiser>();
+    }
+    SECTION("Yaml")
+    {
+        verifyMdspanRoundtrip<YamlWriteSerialiser, YamlReadSerialiser>();
+    }
 }
 
 } // namespace morpheus::serialisation

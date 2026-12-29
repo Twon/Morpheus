@@ -19,9 +19,7 @@ template <typename T>
 concept IsStdMdspan = meta::IsSpecialisationOf<conf::md::mdspan, T>;
 
 template <std::size_t Dim, concepts::WriteSerialiser Serialiser, typename Mdspan>
-void serialiseMdspanDimension(Serialiser& serialiser,
-                              Mdspan const& value,
-                              std::array<typename Mdspan::index_type, Mdspan::rank()>& indices)
+void serialiseMdspanDimension(Serialiser& serialiser, Mdspan const& value, std::array<typename Mdspan::index_type, Mdspan::rank()>& indices)
 {
     if constexpr (Dim == Mdspan::rank())
     {
@@ -41,9 +39,7 @@ void serialiseMdspanDimension(Serialiser& serialiser,
 }
 
 template <std::size_t Dim, concepts::ReadSerialiser Serialiser, typename Mdspan>
-void deserialiseMdspanDimension(Serialiser& serialiser,
-                                Mdspan const& value,
-                                std::array<typename Mdspan::index_type, Mdspan::rank()>& indices)
+void deserialiseMdspanDimension(Serialiser& serialiser, Mdspan const& value, std::array<typename Mdspan::index_type, Mdspan::rank()>& indices)
 {
     if constexpr (Dim == Mdspan::rank())
     {
