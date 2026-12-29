@@ -112,6 +112,7 @@ jobs:
               MorpheusCoreSerialisationSexpFuzz \
               MorpheusCoreSerialisationXmlFuzz \
               MorpheusCoreSerialisationYamlFuzz \
+              MorpheusCoreSerialisationMsgPackFuzz \
               MorpheusCoreConversionChronoFuzz \
               MorpheusApplicationVersionFuzz \
               MorpheusApplicationPoFuzz
@@ -160,6 +161,7 @@ jobs:
           run_fuzzer MorpheusCoreSerialisationSexpFuzz libraries/core/fuzz/corpus/serialisation_sexp_reader "-dict=libraries/core/fuzz/dicts/sexp.dict"
           run_fuzzer MorpheusCoreSerialisationXmlFuzz libraries/core/fuzz/corpus/serialisation_xml_reader "-dict=libraries/core/fuzz/dicts/xml.dict"
           run_fuzzer MorpheusCoreSerialisationYamlFuzz libraries/core/fuzz/corpus/serialisation_yaml_reader "-dict=libraries/core/fuzz/dicts/yaml.dict"
+          run_fuzzer MorpheusCoreSerialisationMsgPackFuzz libraries/core/fuzz/corpus/serialisation_msgpack_reader
           run_fuzzer MorpheusCoreConversionChronoFuzz libraries/core/fuzz/corpus/conversion_chrono
           run_fuzzer MorpheusApplicationVersionFuzz libraries/application/fuzz/corpus/version_scan
           run_fuzzer MorpheusApplicationPoFuzz libraries/application/fuzz/corpus/po_options

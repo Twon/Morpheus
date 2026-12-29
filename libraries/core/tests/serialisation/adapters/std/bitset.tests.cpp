@@ -88,7 +88,7 @@ TEST_CASE("Verify serialisation of std::bitset", "[morpheus.serialisation.bitset
             InSequence const seq;
             MockedWriteSerialiser serialiser;
             EXPECT_CALL(serialiser.writer(), isTextual()).WillOnce(Return(false));
-            EXPECT_CALL(serialiser.writer(), beginSequence(std::optional(value.size()))).Times(1);
+            EXPECT_CALL(serialiser.writer(), beginSequence(std::optional(actualValues.size()))).Times(1);
             for (std::size_t i = 0uz; i < actualValues.size(); ++i)
             {
                 EXPECT_CALL(serialiser.writer(), write(Matcher<std::uint64_t>(Eq(actualValues[i])))).Times(1);

@@ -5,6 +5,8 @@
 #include "morpheus/core/serialisation/binary_writer.hpp"
 #include "morpheus/core/serialisation/json_reader.hpp"
 #include "morpheus/core/serialisation/json_writer.hpp"
+#include "morpheus/core/serialisation/msgpack_reader.hpp"
+#include "morpheus/core/serialisation/msgpack_writer.hpp"
 #include "morpheus/core/serialisation/read_serialiser.hpp"
 #include "morpheus/core/serialisation/serialise.hpp"
 #include "morpheus/core/serialisation/sexp_reader.hpp"
@@ -25,6 +27,9 @@ using BinaryReadSerialiser = ReadSerialiser<BinaryReader>;
 
 using JsonWriteSerialiser = WriteSerialiser<JsonWriter>;
 using JsonReadSerialiser = ReadSerialiser<JsonReader>;
+
+using MsgPackWriteSerialiser = WriteSerialiser<MsgPackWriter>;
+using MsgPackReadSerialiser = ReadSerialiser<MsgPackReader>;
 
 using TextWriteSerialiser = WriteSerialiser<TextWriter>;
 using TextReadSerialiser = ReadSerialiser<TextReader>;

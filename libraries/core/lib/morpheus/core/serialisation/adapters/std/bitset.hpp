@@ -27,7 +27,8 @@ void serialise(Serialiser& serialiser, std::bitset<N> const& bits)
     }
     else
     {
-        serialiser.writer().beginSequence(bits.size());
+        static constexpr std::size_t numBlocks = (N + bits_per_uint64 - 1) / bits_per_uint64;
+        serialiser.writer().beginSequence(numBlocks);
         for (std::size_t i = 0; i < bits.size(); i += bits_per_uint64)
         {
             std::uint64_t block = 0;

@@ -12,6 +12,8 @@
 #include "morpheus/core/serialisation/mock/reader.hpp"
 #include "morpheus/core/serialisation/mock/serialisers.hpp"
 #include "morpheus/core/serialisation/mock/writer.hpp"
+#include "morpheus/core/serialisation/msgpack_reader.hpp"
+#include "morpheus/core/serialisation/msgpack_writer.hpp"
 #include "morpheus/core/serialisation/read_serialiser.hpp"
 #include "morpheus/core/serialisation/serialisers.hpp"
 #include "morpheus/core/serialisation/sexp_reader.hpp"
@@ -64,6 +66,11 @@ TEST_CASE("Verify serialisation concepts", "[morpheus.serialisation.concepts.rea
     STATIC_REQUIRE(concepts::Writer<JsonWriter>);
     STATIC_REQUIRE(concepts::ReadSerialiser<JsonReadSerialiser>);
     STATIC_REQUIRE(concepts::WriteSerialiser<JsonWriteSerialiser>);
+
+    STATIC_REQUIRE(concepts::Reader<MsgPackReader>);
+    STATIC_REQUIRE(concepts::Writer<MsgPackWriter>);
+    STATIC_REQUIRE(concepts::ReadSerialiser<MsgPackReadSerialiser>);
+    STATIC_REQUIRE(concepts::WriteSerialiser<MsgPackWriteSerialiser>);
 
     STATIC_REQUIRE(concepts::Reader<TextReader>);
     STATIC_REQUIRE(concepts::Writer<TextWriter>);
