@@ -76,6 +76,19 @@ jobs:
               lib: "libstdc++11"
             }
           - {
+              name: "Ubuntu FTLC 0.5.6",
+              os: ubuntu-24.04,
+              compiler:
+                {
+                  type: FTLC,
+                  version: "0.5.6",
+                  conan: "ftlc",
+                  cc: "ftlc",
+                  cxx: "ftlc",
+                  std: 23
+                }
+            }
+          - {
               name: "Visual Studio 2019",
               os: windows-latest,
               compiler: { type: VISUAL, version: 16, conan: "msvc", cc: "cl", cxx: "cl", std: 23 }
