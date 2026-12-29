@@ -21,7 +21,7 @@ Gate 2: Sanitizers  |  Code Coverage  |  Mutation Testing  |  Documentation
         IWYU        |  Clang-Tidy     |  Verify Headers
                          |
                          v
-Gate 3: CMake (32-job multi-compiler matrix: Release & Debug)
+Gate 3: CMake (34-job multi-compiler matrix: Release & Debug)
                          |
                          v
 Gate 4: Conan Package (conan create + test_package)
@@ -39,15 +39,15 @@ Gate 4: Conan Package (conan create + test_package)
 | 2 | `documentation.yml` | Doxygen + Breathe + Sphinx build & GitHub Pages deploy (`Debug`) | `ubuntu-latest` GCC-15 | Uses `-documentation` suffix with base-key fallback |
 | 2 | `iwyu.yml` | Include What You Use analysis (`Debug`) | `ubuntu-24.04` Clang-19 (`libc++`, C++23) | Shares cache key with `clang-tidy.yml` (separate from `cmake.yml`, which uses C++26) |
 | 2 | `clang-tidy.yml` | Static analysis via `clang-tidy` (`Debug`) | `ubuntu-24.04` Clang-19 (`libc++`, C++23) | Shares cache key with `iwyu.yml` (separate from `cmake.yml`, which uses C++26) |
-| 2 | `verify_headers.yml` | Standalone header self-containment checks (`Debug`) | Ubuntu GCC-16, Ubuntu Clang-22 (`libc++`), macOS Apple Clang 17, Windows MSVC 2019 | Shares base cache keys with `cmake.yml` |
-| 3 | `cmake.yml` | Full CMake configure, build, and CTest matrix (`Release` & `Debug`) | Ubuntu GCC 12–16, Ubuntu Clang 16–22 (`libc++`), Windows MSVC 2019, macOS Apple Clang 16–18 | Populates and reuses all base compiler cache keys |
+| 2 | `verify_headers.yml` | Standalone header self-containment checks (`Debug`) | Ubuntu GCC-16, Ubuntu Clang-22 (`libc++`), Ubuntu FTLC 0.5.6, macOS Apple Clang 17, Windows MSVC 2019 | Shares base cache keys with `cmake.yml` |
+| 3 | `cmake.yml` | Full CMake configure, build, and CTest matrix (`Release` & `Debug`) | Ubuntu GCC 12–16, Ubuntu Clang 16–22 (`libc++`), Ubuntu FTLC 0.5.6 (core + application), Windows MSVC 2019, macOS Apple Clang 16–18 | Populates and reuses all base compiler cache keys |
 | 4 | `conan.yml` | `conan create` and `test_package` verification (`Release` & `Debug`) | Ubuntu GCC-15, Ubuntu Clang-20 (`libc++`), Windows MSVC 2019, macOS Apple Clang 17 | Shares base cache keys with `cmake.yml` |
 
 ## Shared Composite Actions
 
 Common CI setup lives under `.github/actions/` so all workflows behave consistently:
 
-- **`setup-compiler`**: Installs the requested GCC, Clang (+ `libc++`), MSVC MSBuild, or selects the Xcode version on macOS.
+- **`setup-compiler`**: Installs the requested GCC, Clang (+ `libc++`), FTLC, MSVC MSBuild, or selects the Xcode version on macOS.
 - **`setup-python`**: Installs Python 3.13 and `requirements.txt` (including Conan).
 - **`setup-conan`**: Detects and configures `.conan2/profiles/default`, `.conan2/global.conf`, and exports `CONAN_CONFIGURE_PRESET` / `CONAN_BUILD_PRESET`.
 - **`conan-cache-restore`**: Computes the cache key, restores `conan_cache_save.tgz` via `actions/cache/restore`, unpacks it with `conan cache restore`, and snapshots restored package references.

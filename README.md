@@ -29,6 +29,7 @@ The build uses CMake for build system generation and Conan 2 for dependency mana
    * Clang, 16.x and later
    * MSVC, 2022 and later
    * Intel oneAPI DPC++/C++ Compiler (`icx`/`icpx`), 2024.0 and later
+   * FTLC, 0.5.x and later (Linux x86-64; builds `MorpheusCore` and `MorpheusApplication` — see [Building with FTLC](docs/development/ftlc.md))
  - Python
  - Git
 
