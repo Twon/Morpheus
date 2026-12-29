@@ -4,14 +4,17 @@
 #include "morpheus/core/base/compiler.hpp"
 #include "morpheus/core/conformance/date.hpp"
 #include "morpheus/core/conformance/format.hpp"
+#include "morpheus/core/conformance/scan.hpp"
 #include "morpheus/core/conversion/string.hpp"
 
 #include <ctll.hpp>
 #include <ctre.hpp>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstdint>
+#include <iterator>
 #include <string_view>
 #include <system_error>
 
@@ -95,7 +98,7 @@ struct morpheus::conf::fmt::formatter<morpheus::conf::date::month>
         using namespace std::literals;
         if (monthAsDecimal)
         {
-            return morpheus::conf::fmt::format_to(ctx.out(), "{}"sv, static_cast<unsigned>(month));
+            return morpheus::conf::fmt::format_to(ctx.out(), "{:02d}"sv, static_cast<unsigned>(month));
         }
         return morpheus::conf::fmt::format_to(ctx.out(), "{}"sv, months[static_cast<unsigned>(month) - 1]);
     }
@@ -219,6 +222,54 @@ struct morpheus::conf::fmt::formatter<morpheus::conf::date::month_day_last> : mo
     }
 };
 
+/// Specialisation of the formatter for std::chrono::month_weekday.
+template <>
+struct morpheus::conf::fmt::formatter<morpheus::conf::date::month_weekday> : morpheus::conf::fmt::formatter<morpheus::conf::date::month>
+{
+    /// Parse the format specifier for month_weekday.
+    /// \param ctx The format parse context.
+    /// \return An iterator to the end of the parsed format specifier.
+    constexpr auto parse(format_parse_context& ctx) -> format_parse_context::iterator { return std::begin(ctx); }
+
+    /// Format the month_weekday as a string.
+    /// \param month_weekday The month_weekday to format.
+    /// \param ctx The format context.
+    /// \return An iterator to the end of the formatted output.
+    auto format(morpheus::conf::date::month_weekday const& month_weekday, format_context& ctx) const -> format_context::iterator
+    {
+        using namespace std::literals;
+        if (!month_weekday.ok())
+        {
+            throw morpheus::conf::fmt::format_error("Invalid month_weekday");
+        }
+        return morpheus::conf::fmt::format_to(ctx.out(), "{}/{}"sv, months[static_cast<unsigned>(month_weekday.month()) - 1], month_weekday.weekday_indexed());
+    }
+};
+
+/// Specialisation of the formatter for std::chrono::month_weekday_last.
+template <>
+struct morpheus::conf::fmt::formatter<morpheus::conf::date::month_weekday_last> : morpheus::conf::fmt::formatter<morpheus::conf::date::month>
+{
+    /// Parse the format specifier for month_weekday_last.
+    /// \param ctx The format parse context.
+    /// \return An iterator to the end of the parsed format specifier.
+    constexpr auto parse(format_parse_context& ctx) -> format_parse_context::iterator { return std::begin(ctx); }
+
+    /// Format the month_weekday_last as a string.
+    /// \param month_weekday The month_weekday_last to format.
+    /// \param ctx The format context.
+    /// \return An iterator to the end of the formatted output.
+    auto format(morpheus::conf::date::month_weekday_last const& month_weekday, format_context& ctx) const -> format_context::iterator
+    {
+        using namespace std::literals;
+        if (!month_weekday.ok())
+        {
+            throw morpheus::conf::fmt::format_error("Invalid month_weekday_last");
+        }
+        return morpheus::conf::fmt::format_to(ctx.out(), "{}/{}"sv, months[static_cast<unsigned>(month_weekday.month()) - 1], month_weekday.weekday_last());
+    }
+};
+
 /// Specialisation of the formatter for std::chrono::year_month.
 template <>
 struct morpheus::conf::fmt::formatter<morpheus::conf::date::year_month> : morpheus::conf::fmt::formatter<morpheus::conf::date::month>
@@ -295,6 +346,10 @@ struct morpheus::conf::fmt::formatter<morpheus::conf::date::year_month_weekday> 
     auto format(morpheus::conf::date::year_month_weekday const& year_month_weekday, format_context& ctx) const -> format_context::iterator
     {
         using namespace std::literals;
+        if (!year_month_weekday.ok())
+        {
+            throw morpheus::conf::fmt::format_error("Invalid year_month_weekday");
+        }
         return morpheus::conf::fmt::format_to(ctx.out(),
                                               "{}/{}/{}"sv,
                                               year_month_weekday.year(),
@@ -479,6 +534,421 @@ struct StringConverter<conf::date::time_zone>
         {
             return conf::exp::unexpected(conf::fmt::format("Unable to locate timezone, encountered error: {}", e.what()));
         }
+    }
+};
+
+namespace detail
+{
+
+inline constexpr std::array<std::string_view, 12> kMonthNames = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+inline constexpr std::array<std::string_view, 7> kWeekdayNames = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+
+inline std::string formatYear(conf::date::year const value)
+{
+    auto const y = static_cast<int>(value);
+    if (y < 0)
+    {
+        return conf::fmt::format("-{:04d}", -y);
+    }
+    return conf::fmt::format("{:04d}", y);
+}
+
+inline std::string formatMonth(conf::date::month const value)
+{
+    if (value.ok())
+    {
+        return std::string(kMonthNames[static_cast<unsigned>(value) - 1U]);
+    }
+    return conf::fmt::format("{:02d}", static_cast<unsigned>(value));
+}
+
+inline std::string formatDay(conf::date::day const value)
+{
+    return conf::fmt::format("{:02d}", static_cast<unsigned>(value));
+}
+
+inline std::string formatWeekday(conf::date::weekday const value)
+{
+    if (value.ok())
+    {
+        return std::string(kWeekdayNames[value.c_encoding()]);
+    }
+    return conf::fmt::format("{}", value.c_encoding());
+}
+
+} // namespace detail
+
+/// StringConverter specialisation for conf::date::day.
+template <>
+struct StringConverter<conf::date::day>
+{
+    static std::string toString(conf::date::day const value) { return detail::formatDay(value); }
+
+    static conf::exp::expected<conf::date::day, std::string_view> fromString(std::string_view const value)
+    {
+        auto const result = conf::scan::scan<unsigned>(value, "{}");
+        if (!result || !result->range().empty() || result->value() < 1U || result->value() > 31U)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::day"});
+        }
+        return conf::date::day{result->value()};
+    }
+};
+
+/// StringConverter specialisation for conf::date::month.
+template <>
+struct StringConverter<conf::date::month>
+{
+    static std::string toString(conf::date::month const value) { return detail::formatMonth(value); }
+
+    static constexpr conf::exp::expected<conf::date::month, std::string_view> fromString(std::string_view const value)
+    {
+        if (auto const it = std::ranges::find(detail::kMonthNames, value); it != detail::kMonthNames.end())
+        {
+            return conf::date::month{static_cast<unsigned>(std::distance(detail::kMonthNames.begin(), it) + 1)};
+        }
+        return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month"});
+    }
+};
+
+/// StringConverter specialisation for conf::date::year.
+template <>
+struct StringConverter<conf::date::year>
+{
+    static std::string toString(conf::date::year const value) { return detail::formatYear(value); }
+
+    static conf::exp::expected<conf::date::year, std::string_view> fromString(std::string_view const value)
+    {
+        auto const result = conf::scan::scan<int>(value, "{}");
+        if (!result || !result->range().empty() || result->value() < static_cast<int>(conf::date::year::min()) ||
+            result->value() > static_cast<int>(conf::date::year::max()))
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year"});
+        }
+        return conf::date::year{result->value()};
+    }
+};
+
+/// StringConverter specialisation for conf::date::weekday.
+template <>
+struct StringConverter<conf::date::weekday>
+{
+    static std::string toString(conf::date::weekday const value) { return detail::formatWeekday(value); }
+
+    static constexpr conf::exp::expected<conf::date::weekday, std::string_view> fromString(std::string_view const value)
+    {
+        if (auto const it = std::ranges::find(detail::kWeekdayNames, value); it != detail::kWeekdayNames.end())
+        {
+            return conf::date::weekday{static_cast<unsigned>(std::distance(detail::kWeekdayNames.begin(), it))};
+        }
+        return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday"});
+    }
+};
+
+/// StringConverter specialisation for conf::date::weekday_indexed.
+template <>
+struct StringConverter<conf::date::weekday_indexed>
+{
+    static std::string toString(conf::date::weekday_indexed const value)
+    {
+        return conf::fmt::format("{}[{}]", detail::formatWeekday(value.weekday()), value.index());
+    }
+
+    static conf::exp::expected<conf::date::weekday_indexed, std::string_view> fromString(std::string_view const value)
+    {
+        if (!value.ends_with(']'))
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_indexed"});
+        }
+        auto const openBracket = value.find('[');
+        if (openBracket == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_indexed"});
+        }
+        auto const wd = StringConverter<conf::date::weekday>::fromString(value.substr(0, openBracket));
+        if (!wd)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_indexed"});
+        }
+        auto const idx = conf::scan::scan<unsigned>(value.substr(openBracket + 1, value.size() - openBracket - 2), "{}");
+        if (!idx || !idx->range().empty() || idx->value() < 1U || idx->value() > 5U)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_indexed"});
+        }
+        return conf::date::weekday_indexed{*wd, idx->value()};
+    }
+};
+
+/// StringConverter specialisation for conf::date::weekday_last.
+template <>
+struct StringConverter<conf::date::weekday_last>
+{
+    static std::string toString(conf::date::weekday_last const value) { return conf::fmt::format("{}[last]", detail::formatWeekday(value.weekday())); }
+
+    static constexpr conf::exp::expected<conf::date::weekday_last, std::string_view> fromString(std::string_view const value)
+    {
+        constexpr std::string_view suffix = "[last]";
+        if (!value.ends_with(suffix))
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_last"});
+        }
+        auto const wd = StringConverter<conf::date::weekday>::fromString(value.substr(0, value.size() - suffix.size()));
+        if (!wd)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::weekday_last"});
+        }
+        return conf::date::weekday_last{*wd};
+    }
+};
+
+/// StringConverter specialisation for conf::date::month_day.
+template <>
+struct StringConverter<conf::date::month_day>
+{
+    static std::string toString(conf::date::month_day const value)
+    {
+        return conf::fmt::format("{}/{}", detail::formatMonth(value.month()), detail::formatDay(value.day()));
+    }
+
+    static conf::exp::expected<conf::date::month_day, std::string_view> fromString(std::string_view const value)
+    {
+        auto const sep = value.find('/');
+        if (sep == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_day"});
+        }
+        auto const m = StringConverter<conf::date::month>::fromString(value.substr(0, sep));
+        auto const d = StringConverter<conf::date::day>::fromString(value.substr(sep + 1));
+        if (!m || !d)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_day"});
+        }
+        auto const result = conf::date::month_day{*m, *d};
+        if (!result.ok())
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_day"});
+        }
+        return result;
+    }
+};
+
+/// StringConverter specialisation for conf::date::month_day_last.
+template <>
+struct StringConverter<conf::date::month_day_last>
+{
+    static std::string toString(conf::date::month_day_last const value) { return conf::fmt::format("{}/last", detail::formatMonth(value.month())); }
+
+    static constexpr conf::exp::expected<conf::date::month_day_last, std::string_view> fromString(std::string_view const value)
+    {
+        constexpr std::string_view suffix = "/last";
+        if (!value.ends_with(suffix))
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_day_last"});
+        }
+        auto const m = StringConverter<conf::date::month>::fromString(value.substr(0, value.size() - suffix.size()));
+        if (!m)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_day_last"});
+        }
+        return conf::date::month_day_last{*m};
+    }
+};
+
+/// StringConverter specialisation for conf::date::month_weekday.
+template <>
+struct StringConverter<conf::date::month_weekday>
+{
+    static std::string toString(conf::date::month_weekday const value)
+    {
+        return conf::fmt::format("{}/{}", detail::formatMonth(value.month()), StringConverter<conf::date::weekday_indexed>::toString(value.weekday_indexed()));
+    }
+
+    static conf::exp::expected<conf::date::month_weekday, std::string_view> fromString(std::string_view const value)
+    {
+        auto const sep = value.find('/');
+        if (sep == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_weekday"});
+        }
+        auto const m = StringConverter<conf::date::month>::fromString(value.substr(0, sep));
+        auto const wi = StringConverter<conf::date::weekday_indexed>::fromString(value.substr(sep + 1));
+        if (!m || !wi)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_weekday"});
+        }
+        return conf::date::month_weekday{*m, *wi};
+    }
+};
+
+/// StringConverter specialisation for conf::date::month_weekday_last.
+template <>
+struct StringConverter<conf::date::month_weekday_last>
+{
+    static std::string toString(conf::date::month_weekday_last const value)
+    {
+        return conf::fmt::format("{}/{}", detail::formatMonth(value.month()), StringConverter<conf::date::weekday_last>::toString(value.weekday_last()));
+    }
+
+    static constexpr conf::exp::expected<conf::date::month_weekday_last, std::string_view> fromString(std::string_view const value)
+    {
+        auto const sep = value.find('/');
+        if (sep == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_weekday_last"});
+        }
+        auto const m = StringConverter<conf::date::month>::fromString(value.substr(0, sep));
+        auto const wl = StringConverter<conf::date::weekday_last>::fromString(value.substr(sep + 1));
+        if (!m || !wl)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::month_weekday_last"});
+        }
+        return conf::date::month_weekday_last{*m, *wl};
+    }
+};
+
+/// StringConverter specialisation for conf::date::year_month.
+template <>
+struct StringConverter<conf::date::year_month>
+{
+    static std::string toString(conf::date::year_month const value)
+    {
+        return conf::fmt::format("{}/{}", detail::formatYear(value.year()), detail::formatMonth(value.month()));
+    }
+
+    static conf::exp::expected<conf::date::year_month, std::string_view> fromString(std::string_view const value)
+    {
+        auto const sep = value.find('/');
+        if (sep == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month"});
+        }
+        auto const y = StringConverter<conf::date::year>::fromString(value.substr(0, sep));
+        auto const m = StringConverter<conf::date::month>::fromString(value.substr(sep + 1));
+        if (!y || !m)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month"});
+        }
+        return conf::date::year_month{*y, *m};
+    }
+};
+
+/// StringConverter specialisation for conf::date::year_month_day.
+template <>
+struct StringConverter<conf::date::year_month_day>
+{
+    static std::string toString(conf::date::year_month_day const value)
+    {
+        return conf::fmt::format("{}-{:02d}-{}", detail::formatYear(value.year()), static_cast<unsigned>(value.month()), detail::formatDay(value.day()));
+    }
+
+    static conf::exp::expected<conf::date::year_month_day, std::string_view> fromString(std::string_view const value)
+    {
+        auto const result = conf::scan::scan<int, unsigned, unsigned>(value, "{}-{}-{}");
+        if (!result || !result->range().empty())
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
+        }
+        auto const [yVal, mVal, dVal] = result->values();
+        if (yVal < static_cast<int>(conf::date::year::min()) || yVal > static_cast<int>(conf::date::year::max()) || mVal < 1U || mVal > 12U || dVal < 1U ||
+            dVal > 31U)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
+        }
+        auto const ymd = conf::date::year_month_day{conf::date::year{yVal}, conf::date::month{mVal}, conf::date::day{dVal}};
+        if (!ymd.ok())
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day"});
+        }
+        return ymd;
+    }
+};
+
+/// StringConverter specialisation for conf::date::year_month_day_last.
+template <>
+struct StringConverter<conf::date::year_month_day_last>
+{
+    static std::string toString(conf::date::year_month_day_last const value)
+    {
+        return conf::fmt::format("{}/{}", detail::formatYear(value.year()), StringConverter<conf::date::month_day_last>::toString(value.month_day_last()));
+    }
+
+    static conf::exp::expected<conf::date::year_month_day_last, std::string_view> fromString(std::string_view const value)
+    {
+        auto const sep = value.find('/');
+        if (sep == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day_last"});
+        }
+        auto const y = StringConverter<conf::date::year>::fromString(value.substr(0, sep));
+        auto const mdl = StringConverter<conf::date::month_day_last>::fromString(value.substr(sep + 1));
+        if (!y || !mdl)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_day_last"});
+        }
+        return conf::date::year_month_day_last{*y, *mdl};
+    }
+};
+
+/// StringConverter specialisation for conf::date::year_month_weekday.
+template <>
+struct StringConverter<conf::date::year_month_weekday>
+{
+    static std::string toString(conf::date::year_month_weekday const value)
+    {
+        return conf::fmt::format("{}/{}/{}",
+                                 detail::formatYear(value.year()),
+                                 detail::formatMonth(value.month()),
+                                 StringConverter<conf::date::weekday_indexed>::toString(value.weekday_indexed()));
+    }
+
+    static conf::exp::expected<conf::date::year_month_weekday, std::string_view> fromString(std::string_view const value)
+    {
+        auto const sep = value.find('/');
+        if (sep == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_weekday"});
+        }
+        auto const y = StringConverter<conf::date::year>::fromString(value.substr(0, sep));
+        auto const mw = StringConverter<conf::date::month_weekday>::fromString(value.substr(sep + 1));
+        if (!y || !mw)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_weekday"});
+        }
+        auto const result = conf::date::year_month_weekday{*y, mw->month(), mw->weekday_indexed()};
+        if (!result.ok())
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_weekday"});
+        }
+        return result;
+    }
+};
+
+/// StringConverter specialisation for conf::date::year_month_weekday_last.
+template <>
+struct StringConverter<conf::date::year_month_weekday_last>
+{
+    static std::string toString(conf::date::year_month_weekday_last const value)
+    {
+        return conf::fmt::format("{}/{}/{}",
+                                 detail::formatYear(value.year()),
+                                 detail::formatMonth(value.month()),
+                                 StringConverter<conf::date::weekday_last>::toString(value.weekday_last()));
+    }
+
+    static conf::exp::expected<conf::date::year_month_weekday_last, std::string_view> fromString(std::string_view const value)
+    {
+        auto const sep = value.find('/');
+        if (sep == std::string_view::npos)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_weekday_last"});
+        }
+        auto const y = StringConverter<conf::date::year>::fromString(value.substr(0, sep));
+        auto const mwl = StringConverter<conf::date::month_weekday_last>::fromString(value.substr(sep + 1));
+        if (!y || !mwl)
+        {
+            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year_month_weekday_last"});
+        }
+        return conf::date::year_month_weekday_last{*y, mwl->month(), mwl->weekday_last()};
     }
 };
 

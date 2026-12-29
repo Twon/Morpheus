@@ -55,6 +55,25 @@ TEST_CASE("Binary serialisation can roundtrip standard library types to binary a
         REQUIRE(binaryRoundtrip(std::chrono::weeks{52}) == std::chrono::weeks{52});
         REQUIRE(binaryRoundtrip(std::chrono::years{100}) == std::chrono::years{100});
         REQUIRE(binaryRoundtrip(std::chrono::months{12}) == std::chrono::months{12});
+
+        using namespace conf::date;
+        REQUIRE(binaryRoundtrip(day{8}) == day{8});
+        REQUIRE(binaryRoundtrip(month{10}) == month{10});
+        REQUIRE(binaryRoundtrip(year{1980}) == year{1980});
+        REQUIRE(binaryRoundtrip(year{-44}) == year{-44});
+        REQUIRE(binaryRoundtrip(weekday{3}) == weekday{3});
+        REQUIRE(binaryRoundtrip(weekday_indexed{Wednesday[2]}) == weekday_indexed{Wednesday[2]});
+        REQUIRE(binaryRoundtrip(weekday_last{Monday[last]}) == weekday_last{Monday[last]});
+        REQUIRE(binaryRoundtrip(month_day{month{10}, day{8}}) == month_day{month{10}, day{8}});
+        REQUIRE(binaryRoundtrip(month_day_last{month{10}}) == month_day_last{month{10}});
+        REQUIRE(binaryRoundtrip(month_weekday{month{10}, Wednesday[2]}) == month_weekday{month{10}, Wednesday[2]});
+        REQUIRE(binaryRoundtrip(month_weekday_last{month{10}, Monday[last]}) == month_weekday_last{month{10}, Monday[last]});
+        REQUIRE(binaryRoundtrip(year_month{year{1980}, month{10}}) == year_month{year{1980}, month{10}});
+        REQUIRE(binaryRoundtrip(year_month_day{year{1980}, month{10}, day{8}}) == year_month_day{year{1980}, month{10}, day{8}});
+        REQUIRE(binaryRoundtrip(year_month_day{year{-44}, month{3}, day{15}}) == year_month_day{year{-44}, month{3}, day{15}});
+        REQUIRE(binaryRoundtrip(year_month_day_last{year{1980}, month_day_last{month{10}}}) == year_month_day_last{year{1980}, month_day_last{month{10}}});
+        REQUIRE(binaryRoundtrip(year_month_weekday{year{1980}, month{10}, Wednesday[2]}) == year_month_weekday{year{1980}, month{10}, Wednesday[2]});
+        REQUIRE(binaryRoundtrip(year_month_weekday_last{year{1980}, month{10}, Monday[last]}) == year_month_weekday_last{year{1980}, month{10}, Monday[last]});
     }
     REQUIRE(binaryRoundtrip(std::bitset<4>{"1101"}) == std::bitset<4>{"1101"});
     REQUIRE(binaryRoundtrip(conf::vt::indirect<int>{42}) == conf::vt::indirect<int>{42});

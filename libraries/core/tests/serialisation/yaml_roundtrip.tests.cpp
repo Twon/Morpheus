@@ -103,6 +103,27 @@ TEST_CASE("YAML serialisation roundtrips standard library and Boost types", "[mo
         REQUIRE(yamlRoundtrip(std::chrono::years{100}, encoding) == std::chrono::years{100});
         REQUIRE(yamlRoundtrip(std::chrono::months{12}, encoding) == std::chrono::months{12});
 
+        using namespace conf::date;
+        REQUIRE(yamlRoundtrip(day{8}, encoding) == day{8});
+        REQUIRE(yamlRoundtrip(month{10}, encoding) == month{10});
+        REQUIRE(yamlRoundtrip(year{1980}, encoding) == year{1980});
+        REQUIRE(yamlRoundtrip(year{-44}, encoding) == year{-44});
+        REQUIRE(yamlRoundtrip(weekday{3}, encoding) == weekday{3});
+        REQUIRE(yamlRoundtrip(weekday_indexed{Wednesday[2]}, encoding) == weekday_indexed{Wednesday[2]});
+        REQUIRE(yamlRoundtrip(weekday_last{Monday[last]}, encoding) == weekday_last{Monday[last]});
+        REQUIRE(yamlRoundtrip(month_day{month{10}, day{8}}, encoding) == month_day{month{10}, day{8}});
+        REQUIRE(yamlRoundtrip(month_day_last{month{10}}, encoding) == month_day_last{month{10}});
+        REQUIRE(yamlRoundtrip(month_weekday{month{10}, Wednesday[2]}, encoding) == month_weekday{month{10}, Wednesday[2]});
+        REQUIRE(yamlRoundtrip(month_weekday_last{month{10}, Monday[last]}, encoding) == month_weekday_last{month{10}, Monday[last]});
+        REQUIRE(yamlRoundtrip(year_month{year{1980}, month{10}}, encoding) == year_month{year{1980}, month{10}});
+        REQUIRE(yamlRoundtrip(year_month_day{year{1980}, month{10}, day{8}}, encoding) == year_month_day{year{1980}, month{10}, day{8}});
+        REQUIRE(yamlRoundtrip(year_month_day{year{-44}, month{3}, day{15}}, encoding) == year_month_day{year{-44}, month{3}, day{15}});
+        REQUIRE(yamlRoundtrip(year_month_day_last{year{1980}, month_day_last{month{10}}}, encoding) ==
+                year_month_day_last{year{1980}, month_day_last{month{10}}});
+        REQUIRE(yamlRoundtrip(year_month_weekday{year{1980}, month{10}, Wednesday[2]}, encoding) == year_month_weekday{year{1980}, month{10}, Wednesday[2]});
+        REQUIRE(yamlRoundtrip(year_month_weekday_last{year{1980}, month{10}, Monday[last]}, encoding) ==
+                year_month_weekday_last{year{1980}, month{10}, Monday[last]});
+
         REQUIRE(yamlRoundtrip(std::bitset<4>{"1101"}, encoding) == std::bitset<4>{"1101"});
         REQUIRE(yamlRoundtrip(conf::vt::indirect<int>{42}, encoding) == conf::vt::indirect<int>{42});
         REQUIRE(yamlRoundtrip(std::monostate{}, encoding) == std::monostate{});
