@@ -84,6 +84,8 @@ TEST_CASE("Verify toString handling for std::chrono date types", "[morpheus.conv
     REQUIRE(toString(month{1}) == "Jan");
     REQUIRE(toString(month{10}) == "Oct");
     REQUIRE(toString(month{12}) == "Dec");
+    REQUIRE(toString(month{0}) == "00");
+    REQUIRE(toString(month{13}) == "13");
     REQUIRE(toString(year{1980}) == "1980");
     REQUIRE(toString(year{5}) == "0005");
     REQUIRE(toString(year{0}) == "0000");
@@ -91,6 +93,7 @@ TEST_CASE("Verify toString handling for std::chrono date types", "[morpheus.conv
     REQUIRE(toString(weekday{0}) == "Sun");
     REQUIRE(toString(weekday{3}) == "Wed");
     REQUIRE(toString(weekday{6}) == "Sat");
+    REQUIRE(toString(weekday{8}) == "8");
     REQUIRE(toString(weekday_indexed{Wednesday[2]}) == "Wed[2]");
     REQUIRE(toString(weekday_last{Monday[last]}) == "Mon[last]");
     REQUIRE(toString(month_day{month{10}, day{8}}) == "Oct/08");
@@ -146,6 +149,7 @@ TEST_CASE("Verify fromString handling for std::chrono date types", "[morpheus.co
     REQUIRE(fromString<weekday_indexed>("Wed[1]").value() == weekday_indexed{Wednesday[1]});
     REQUIRE(fromString<weekday_indexed>("Wed[2]").value() == weekday_indexed{Wednesday[2]});
     REQUIRE(fromString<weekday_indexed>("Wed[5]").value() == weekday_indexed{Wednesday[5]});
+    REQUIRE_FALSE(fromString<weekday_indexed>("Foo[2]").has_value());
     REQUIRE_FALSE(fromString<weekday_indexed>("Wed[0]").has_value());
     REQUIRE_FALSE(fromString<weekday_indexed>("Wed[6]").has_value());
     REQUIRE_FALSE(fromString<weekday_indexed>("Wed[258]").has_value());
@@ -158,6 +162,8 @@ TEST_CASE("Verify fromString handling for std::chrono date types", "[morpheus.co
     REQUIRE_FALSE(fromString<weekday_last>("Foo[last]").has_value());
 
     REQUIRE(fromString<month_day>("Oct/08").value() == month_day{month{10}, day{8}});
+    REQUIRE_FALSE(fromString<month_day>("Foo/08").has_value());
+    REQUIRE_FALSE(fromString<month_day>("Oct/99").has_value());
     REQUIRE_FALSE(fromString<month_day>("Feb/30").has_value());
     REQUIRE_FALSE(fromString<month_day>("Oct-08").has_value());
 
@@ -166,15 +172,18 @@ TEST_CASE("Verify fromString handling for std::chrono date types", "[morpheus.co
     REQUIRE_FALSE(fromString<month_day_last>("Foo/last").has_value());
 
     REQUIRE(fromString<month_weekday>("Oct/Wed[2]").value() == month_weekday{month{10}, Wednesday[2]});
+    REQUIRE_FALSE(fromString<month_weekday>("Foo/Wed[2]").has_value());
     REQUIRE_FALSE(fromString<month_weekday>("Oct/Wed[9]").has_value());
     REQUIRE_FALSE(fromString<month_weekday>("Oct-Wed[2]").has_value());
 
     REQUIRE(fromString<month_weekday_last>("Oct/Mon[last]").value() == month_weekday_last{month{10}, Monday[last]});
+    REQUIRE_FALSE(fromString<month_weekday_last>("Foo/Mon[last]").has_value());
     REQUIRE_FALSE(fromString<month_weekday_last>("Oct/Mon[1]").has_value());
     REQUIRE_FALSE(fromString<month_weekday_last>("Oct-Mon[last]").has_value());
 
     REQUIRE(fromString<year_month>("1980/Oct").value() == year_month{year{1980}, month{10}});
     REQUIRE_FALSE(fromString<year_month>("1980-Oct").has_value());
+    REQUIRE_FALSE(fromString<year_month>("abc/Oct").has_value());
     REQUIRE_FALSE(fromString<year_month>("1980/Foo").has_value());
 
     REQUIRE(fromString<year_month_day>("1980-10-08").value() == year_month_day{year{1980}, month{10}, day{8}});
@@ -200,15 +209,18 @@ TEST_CASE("Verify fromString handling for std::chrono date types", "[morpheus.co
 
     REQUIRE(fromString<year_month_day_last>("1980/Oct/last").value() == year_month_day_last{year{1980}, month_day_last{month{10}}});
     REQUIRE_FALSE(fromString<year_month_day_last>("1980-Oct-last").has_value());
+    REQUIRE_FALSE(fromString<year_month_day_last>("abc/Oct/last").has_value());
     REQUIRE_FALSE(fromString<year_month_day_last>("1980/Oct/first").has_value());
 
     REQUIRE(fromString<year_month_weekday>("1980/Oct/Wed[2]").value() == year_month_weekday{year{1980}, month{10}, Wednesday[2]});
     REQUIRE(fromString<year_month_weekday>("2024/Jan/Mon[5]").value() == year_month_weekday{year{2024}, month{1}, Monday[5]});
     REQUIRE_FALSE(fromString<year_month_weekday>("2023/Feb/Mon[5]").has_value());
+    REQUIRE_FALSE(fromString<year_month_weekday>("abc/Oct/Wed[2]").has_value());
     REQUIRE_FALSE(fromString<year_month_weekday>("1980/Oct/Wed[0]").has_value());
     REQUIRE_FALSE(fromString<year_month_weekday>("1980-Oct-Wed[2]").has_value());
 
     REQUIRE(fromString<year_month_weekday_last>("1980/Oct/Mon[last]").value() == year_month_weekday_last{year{1980}, month{10}, Monday[last]});
+    REQUIRE_FALSE(fromString<year_month_weekday_last>("abc/Oct/Mon[last]").has_value());
     REQUIRE_FALSE(fromString<year_month_weekday_last>("1980/Oct/Mon[1]").has_value());
     REQUIRE_FALSE(fromString<year_month_weekday_last>("1980-Oct-Mon[last]").has_value());
 }

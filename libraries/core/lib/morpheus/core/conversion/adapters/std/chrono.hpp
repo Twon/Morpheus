@@ -625,12 +625,7 @@ struct StringConverter<conf::date::year>
         {
             return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year"});
         }
-        auto const y = conf::date::year{result->value()};
-        if (!y.ok())
-        {
-            return conf::exp::unexpected(std::string_view{"Unable to parse std::chrono::year"});
-        }
-        return y;
+        return conf::date::year{result->value()};
     }
 };
 
