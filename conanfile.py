@@ -175,7 +175,7 @@ class Morpheus(ConanFile):
             self.build_requires("mold/2.42.0")
 
     def requirements(self):
-        self.requires("boost/1.91.0", transitive_headers=True, transitive_libs=True)
+        self.requires("boost/1.93.0", transitive_headers=True, transitive_libs=True)
         self.requires("ctre/3.10.0", transitive_headers=True)
         self.requires("ftxui/7.0.3")
         self.requires("libassert/2.2.1", transitive_headers=True, transitive_libs=True)
