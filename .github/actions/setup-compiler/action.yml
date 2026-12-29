@@ -82,7 +82,7 @@ runs:
         path: |
           C:\Program Files (x86)\Intel\oneAPI\setvars-vcvarsall.bat
           C:\Program Files (x86)\Intel\oneAPI\compiler
-        key: intel-oneapi-win-${{ inputs.compiler-version }}-v1
+        key: intel-oneapi-win-${{ inputs.compiler-version }}-v2
 
     - name: Install Intel oneAPI C++ Compiler (Windows)
       if: inputs.compiler-type == 'INTEL' && runner.os == 'Windows' && steps.cache-intel-windows.outputs.cache-hit != 'true'
@@ -97,6 +97,35 @@ runs:
         set "INSTALL_EXIT=%ERRORLEVEL%"
         rd /s /q "%TEMP%\oneapi_extracted"
         exit /b %INSTALL_EXIT%
+
+    - name: Trim Unused Intel oneAPI Files Before Caching (Windows)
+      if: inputs.compiler-type == 'INTEL' && runner.os == 'Windows' && steps.cache-intel-windows.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $compilerRoot = "C:\Program Files (x86)\Intel\oneAPI\compiler\${{ inputs.compiler-version }}"
+        $unusedDirs = @(
+          "bin32",
+          "lib32",
+          "lib\ia32_win",
+          "lib\emu",
+          "lib\oclfpga",
+          "lib\ocloc",
+          "lib\x86",
+          "opt\oclfpga",
+          "share\doc",
+          "windows\bin\intel64_ia32",
+          "windows\compiler\lib\ia32_win",
+          "windows\lib\emu",
+          "windows\lib\oclfpga",
+          "windows\lib\ocloc",
+          "windows\lib\x86"
+        )
+        foreach ($rel in $unusedDirs) {
+          $full = Join-Path $compilerRoot $rel
+          if (Test-Path $full) {
+            Remove-Item -LiteralPath $full -Recurse -Force
+          }
+        }
 
     - name: Activate Intel oneAPI Environment (Windows)
       if: inputs.compiler-type == 'INTEL' && runner.os == 'Windows'
