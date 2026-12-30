@@ -36,9 +36,9 @@ struct YamlNode
     };
 
     YamlNode() = default;
-    YamlNode(YamlNode const&);
+    YamlNode(YamlNode const&) = delete;
     YamlNode(YamlNode&&) noexcept;
-    YamlNode& operator=(YamlNode const&);
+    YamlNode& operator=(YamlNode const&) = delete;
     YamlNode& operator=(YamlNode&&) noexcept;
     ~YamlNode();
 
@@ -57,9 +57,7 @@ struct YamlMappingEntry
     YamlNode second;
 };
 
-YamlNode::YamlNode(YamlNode const&) = default;
 YamlNode::YamlNode(YamlNode&&) noexcept = default;
-YamlNode& YamlNode::operator=(YamlNode const&) = default;
 YamlNode& YamlNode::operator=(YamlNode&&) noexcept = default;
 YamlNode::~YamlNode() = default;
 

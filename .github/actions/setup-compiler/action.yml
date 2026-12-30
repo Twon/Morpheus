@@ -64,8 +64,18 @@ runs:
           | sudo tee /etc/apt/sources.list.d/oneAPI.list > /dev/null
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends "intel-oneapi-compiler-dpcpp-cpp-${{ inputs.compiler-version }}"
+        OLD_PATH="${PATH}"
         source "/opt/intel/oneapi/compiler/${{ inputs.compiler-version }}/env/vars.sh"
-        echo "${PATH}" | tr ':' '\n' >> "$GITHUB_PATH"
+        NEW_PATHS=()
+        IFS=':' read -ra CUR_PATHS <<< "${PATH}"
+        for p in "${CUR_PATHS[@]}"; do
+          if [ -n "$p" ] && [[ ":${OLD_PATH}:" != *":${p}:"* ]]; then
+            NEW_PATHS+=("$p")
+          fi
+        done
+        for (( i=${#NEW_PATHS[@]}-1; i>=0; i-- )); do
+          echo "${NEW_PATHS[$i]}" >> "$GITHUB_PATH"
+        done
         for var in CMPLR_ROOT ONEAPI_ROOT LD_LIBRARY_PATH LIBRARY_PATH CPATH PKG_CONFIG_PATH; do
           if [ -n "${!var:-}" ]; then
             echo "${var}=${!var}" >> "$GITHUB_ENV"
@@ -149,7 +159,9 @@ runs:
             $name = $matches[1]
             $value = $matches[2]
             if ($name -ieq 'PATH') {
-              $value -split ';' | Where-Object { $_ -ne '' -and ($existingPath -notcontains $_.TrimEnd('\').ToLowerInvariant()) } | ForEach-Object { $_ | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+              $newPaths = @($value -split ';' | Where-Object { $_ -ne '' -and ($existingPath -notcontains $_.TrimEnd('\').ToLowerInvariant()) })
+              [array]::Reverse($newPaths)
+              $newPaths | ForEach-Object { $_ | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
             } elseif ($name -notmatch '^(PROMPT|_|SHLVL)$' -and $value -notmatch '[\r\n]') {
               "$name=$value" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             }
