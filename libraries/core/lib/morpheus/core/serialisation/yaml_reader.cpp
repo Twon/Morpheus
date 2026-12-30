@@ -23,6 +23,8 @@ namespace morpheus::serialisation
 namespace detail
 {
 
+struct YamlMappingEntry;
+
 struct YamlNode
 {
     enum class Kind : std::uint8_t
@@ -33,14 +35,31 @@ struct YamlNode
         Sequence
     };
 
+    YamlNode() = default;
+    YamlNode(YamlNode const&) = delete;
+    YamlNode(YamlNode&&) noexcept;
+    YamlNode& operator=(YamlNode const&) = delete;
+    YamlNode& operator=(YamlNode&&) noexcept;
+    ~YamlNode();
+
     Kind kind = Kind::Null;
     bool isQuoted = false;
     std::size_t someDepth = 0;
     std::string scalar;
-    std::vector<std::pair<std::string, YamlNode>> mapping;
+    std::vector<YamlMappingEntry> mapping;
     std::unordered_set<std::string> mappingKeys;
     std::vector<YamlNode> sequence;
 };
+
+struct YamlMappingEntry
+{
+    std::string first;
+    YamlNode second;
+};
+
+YamlNode::YamlNode(YamlNode&&) noexcept = default;
+YamlNode& YamlNode::operator=(YamlNode&&) noexcept = default;
+YamlNode::~YamlNode() = default;
 
 } // namespace detail
 
