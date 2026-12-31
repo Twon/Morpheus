@@ -16,7 +16,7 @@
 # OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #
 
-"""Convert a ClangBuildAnalyzer --analyze text report into Bencher Metric Format (BMF) JSON."""
+"""Convert compile-time trace reports (ClangBuildAnalyzer or GCC Externis) into Bencher Metric Format (BMF) JSON."""
 
 from __future__ import annotations
 
@@ -37,9 +37,33 @@ COMPILATION_RE = re.compile(r"Compilation\s*\((\d+)\s+times?\):")
 PARSING_RE = re.compile(r"Parsing\s*\(frontend\):\s*([\d.]+)\s*(s|ms|us|ns)\b")
 CODEGEN_RE = re.compile(r"Codegen\s*&\s*opts\s*\(backend\):\s*([\d.]+)\s*(s|ms|us|ns)\b")
 
+EXTERNIS_BACKEND_CATEGORIES = frozenset(
+    {"GIMPLE_PASS", "RTL_PASS", "SIMPLE_IPA_PASS", "IPA_PASS"}
+)
+
 
 def to_nanoseconds(value: str, unit: str) -> float:
     return float(value) * UNIT_TO_NS[unit]
+
+
+def build_bmf(
+    parsing_ns: float,
+    codegen_ns: float,
+    tu_count: int | None = None,
+) -> dict[str, list[dict[str, object]]]:
+    total_ns = parsing_ns + codegen_ns
+
+    bmf: dict[str, list[dict[str, object]]] = {
+        "compile_time/total": [{"measures": {"latency": {"value": round(total_ns, 2)}}}],
+        "compile_time/parsing_frontend": [{"measures": {"latency": {"value": round(parsing_ns, 2)}}}],
+        "compile_time/codegen_backend": [{"measures": {"latency": {"value": round(codegen_ns, 2)}}}],
+    }
+
+    if tu_count is not None and tu_count > 0:
+        avg_ns = total_ns / tu_count
+        bmf["compile_time/avg_per_tu"] = [{"measures": {"latency": {"value": round(avg_ns, 2)}}}]
+
+    return bmf
 
 
 def parse_clang_build_analyzer_report(report_text: str) -> dict[str, list[dict[str, object]]]:
@@ -54,33 +78,139 @@ def parse_clang_build_analyzer_report(report_text: str) -> dict[str, list[dict[s
 
     parsing_ns = to_nanoseconds(parsing_match.group(1), parsing_match.group(2))
     codegen_ns = to_nanoseconds(codegen_match.group(1), codegen_match.group(2))
-    total_ns = parsing_ns + codegen_ns
-
-    bmf: dict[str, list[dict[str, object]]] = {
-        "compile_time/total": [{"measures": {"latency": {"value": round(total_ns, 2)}}}],
-        "compile_time/parsing_frontend": [{"measures": {"latency": {"value": round(parsing_ns, 2)}}}],
-        "compile_time/codegen_backend": [{"measures": {"latency": {"value": round(codegen_ns, 2)}}}],
-    }
 
     compilation_match = COMPILATION_RE.search(report_text)
-    if compilation_match:
-        tu_count = int(compilation_match.group(1))
-        if tu_count > 0:
-            avg_ns = total_ns / tu_count
-            bmf["compile_time/avg_per_tu"] = [{"measures": {"latency": {"value": round(avg_ns, 2)}}}]
+    tu_count = int(compilation_match.group(1)) if compilation_match else None
 
-    return bmf
+    return build_bmf(parsing_ns, codegen_ns, tu_count)
+
+
+def _merge_intervals(intervals: list[tuple[float, float]]) -> float:
+    if not intervals:
+        return 0.0
+    sorted_intervals = sorted(intervals)
+    total = 0.0
+    cur_start, cur_end = sorted_intervals[0]
+    for start, end in sorted_intervals[1:]:
+        if start <= cur_end:
+            if end > cur_end:
+                cur_end = end
+        else:
+            total += cur_end - cur_start
+            cur_start, cur_end = start, end
+    total += cur_end - cur_start
+    return total
+
+
+def _parse_single_externis_trace(trace_path: Path) -> tuple[float, float]:
+    """Return (parsing_ns, codegen_ns) for a single Externis JSON trace file."""
+    data = json.loads(trace_path.read_text(encoding="utf-8"))
+    events = data.get("traceEvents", [])
+    if not events:
+        return 0.0, 0.0
+
+    # Externis writes timestamps in nanoseconds ("displayTimeUnit": "ns").
+    unit_scale = 1.0 if data.get("displayTimeUnit", "ns") == "ns" else 1_000.0
+
+    starts_by_uid: dict[object, tuple[str, float]] = {}
+    tu_intervals: list[tuple[float, float]] = []
+    backend_intervals: list[tuple[float, float]] = []
+    min_ts: float | None = None
+    max_ts: float | None = None
+
+    for event in events:
+        ts_raw = event.get("ts")
+        if ts_raw is None:
+            continue
+        ts = float(ts_raw) * unit_scale
+        min_ts = ts if min_ts is None else min(min_ts, ts)
+        max_ts = ts if max_ts is None else max(max_ts, ts)
+
+        ph = event.get("ph")
+        cat = str(event.get("cat", ""))
+        args = event.get("args") or {}
+        uid = args.get("UID")
+
+        if ph == "X" and "dur" in event:
+            dur = float(event["dur"]) * unit_scale
+            if dur > 0:
+                if cat == "TU":
+                    tu_intervals.append((ts, ts + dur))
+                elif cat in EXTERNIS_BACKEND_CATEGORIES:
+                    backend_intervals.append((ts, ts + dur))
+        elif ph == "B" and uid is not None:
+            starts_by_uid[uid] = (cat, ts)
+        elif ph == "E" and uid is not None and uid in starts_by_uid:
+            start_cat, start_ts = starts_by_uid.pop(uid)
+            if ts > start_ts:
+                if start_cat == "TU":
+                    tu_intervals.append((start_ts, ts))
+                elif start_cat in EXTERNIS_BACKEND_CATEGORIES:
+                    backend_intervals.append((start_ts, ts))
+
+    if tu_intervals:
+        tu_ns = _merge_intervals(tu_intervals)
+    elif min_ts is not None and max_ts is not None:
+        tu_ns = max(0.0, max_ts - min_ts)
+    else:
+        tu_ns = 0.0
+
+    backend_ns = min(tu_ns, _merge_intervals(backend_intervals))
+    frontend_ns = max(0.0, tu_ns - backend_ns)
+    return frontend_ns, backend_ns
+
+
+def parse_externis_directory(externis_dir: Path) -> tuple[dict[str, list[dict[str, object]]], str]:
+    trace_files = sorted(externis_dir.glob("*.json"))
+    if not trace_files:
+        raise ValueError(f"No Externis .json trace files found in '{externis_dir}'.")
+
+    total_frontend_ns = 0.0
+    total_backend_ns = 0.0
+    parsed_count = 0
+
+    for trace_file in trace_files:
+        frontend_ns, backend_ns = _parse_single_externis_trace(trace_file)
+        if frontend_ns + backend_ns > 0:
+            total_frontend_ns += frontend_ns
+            total_backend_ns += backend_ns
+            parsed_count += 1
+
+    if parsed_count == 0:
+        raise ValueError(f"Externis .json trace files in '{externis_dir}' contained no timing events.")
+
+    bmf = build_bmf(total_frontend_ns, total_backend_ns, parsed_count)
+    total_s = (total_frontend_ns + total_backend_ns) / 1e9
+    frontend_s = total_frontend_ns / 1e9
+    backend_s = total_backend_ns / 1e9
+    avg_ms = ((total_frontend_ns + total_backend_ns) / parsed_count) / 1e6
+
+    summary = (
+        f"Externis trace summary ({parsed_count} translation units):\n"
+        f"  Parsing / Frontend:      {frontend_s:.2f} s\n"
+        f"  Codegen & Opts (Passes): {backend_s:.2f} s\n"
+        f"  Total Compile Time:      {total_s:.2f} s\n"
+        f"  Average per TU:          {avg_ms:.1f} ms\n"
+    )
+    return bmf, summary
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Convert ClangBuildAnalyzer --analyze output into Bencher Metric Format (BMF) JSON."
+        description="Convert compile-time trace reports into Bencher Metric Format (BMF) JSON."
     )
-    parser.add_argument(
+    source_group = parser.add_mutually_exclusive_group()
+    source_group.add_argument(
         "--input",
         type=Path,
         default=None,
-        help="Path to ClangBuildAnalyzer text report (defaults to stdin).",
+        help="Path to ClangBuildAnalyzer text report (defaults to stdin when --externis-dir is not set).",
+    )
+    source_group.add_argument(
+        "--externis-dir",
+        type=Path,
+        default=None,
+        help="Directory containing GCC Externis .json trace files.",
     )
     parser.add_argument(
         "--output",
@@ -88,14 +218,24 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional output path for BMF JSON (defaults to stdout).",
     )
+    parser.add_argument(
+        "--summary-output",
+        type=Path,
+        default=None,
+        help="Optional path to write a human-readable summary report (supported with --externis-dir).",
+    )
     args = parser.parse_args(argv)
 
-    if args.input is not None:
+    summary_text: str | None = None
+    if args.externis_dir is not None:
+        bmf, summary_text = parse_externis_directory(args.externis_dir)
+    elif args.input is not None:
         report_text = args.input.read_text(encoding="utf-8")
+        bmf = parse_clang_build_analyzer_report(report_text)
     else:
         report_text = sys.stdin.read()
+        bmf = parse_clang_build_analyzer_report(report_text)
 
-    bmf = parse_clang_build_analyzer_report(report_text)
     serialized = json.dumps(bmf, indent=2) + "\n"
 
     if args.output is not None:
@@ -103,6 +243,10 @@ def main(argv: list[str] | None = None) -> int:
         args.output.write_text(serialized, encoding="utf-8")
     else:
         sys.stdout.write(serialized)
+
+    if args.summary_output is not None and summary_text is not None:
+        args.summary_output.parent.mkdir(parents=True, exist_ok=True)
+        args.summary_output.write_text(summary_text, encoding="utf-8")
 
     return 0
 

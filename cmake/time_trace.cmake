@@ -26,6 +26,125 @@ set(TIME_TRACE_GRANULARITY "" CACHE STRING "Optional minimum event duration in m
 mark_as_advanced(TIME_TRACE_GRANULARITY)
 option(TIME_TRACE_VERBOSE "Enable verbose compile-time tracing (-ftime-trace-verbose) when supported." OFF)
 mark_as_advanced(TIME_TRACE_VERBOSE)
+set(EXTERNIS_PLUGIN_PATH "" CACHE FILEPATH "Optional path to a pre-built Externis GCC plugin (.so). If empty, Externis is fetched and built automatically.")
+mark_as_advanced(EXTERNIS_PLUGIN_PATH)
+set(EXTERNIS_GIT_REPOSITORY "https://github.com/royjacobson/externis.git" CACHE STRING "Git repository URL for the Externis GCC plugin.")
+mark_as_advanced(EXTERNIS_GIT_REPOSITORY)
+set(EXTERNIS_GIT_TAG "8183b75fee573b6ab013485846c58a4546f15491" CACHE STRING "Git commit or tag to check out for the Externis GCC plugin.")
+mark_as_advanced(EXTERNIS_GIT_TAG)
+
+
+#[=======================================================================[.rst:
+time_trace_prepare_externis
+---------------------------
+
+Overview
+^^^^^^^^
+
+Locates a pre-built Externis GCC plugin or fetches and builds it against
+the active GCC compiler's plugin headers.
+
+.. code-block:: cmake
+
+  time_trace_prepare_externis(
+      OUT_PLUGIN_PATH <var>
+      [QUIET]
+  )
+
+#]=======================================================================]
+function(time_trace_prepare_externis)
+    set(options QUIET)
+    set(oneValueArgs OUT_PLUGIN_PATH)
+    set(multiValueArgs)
+    cmake_parse_arguments(ARGS "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+
+    if (NOT ARGS_OUT_PLUGIN_PATH)
+        message(FATAL_ERROR "OUT_PLUGIN_PATH parameter must be supplied")
+    endif()
+
+    if (NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        message(FATAL_ERROR
+            "Externis is a GCC plugin and requires GCC (CMAKE_CXX_COMPILER_ID=${CMAKE_CXX_COMPILER_ID}).")
+    endif()
+
+    if (NOT "${EXTERNIS_PLUGIN_PATH}" STREQUAL "")
+        if (NOT EXISTS "${EXTERNIS_PLUGIN_PATH}")
+            message(FATAL_ERROR "EXTERNIS_PLUGIN_PATH does not exist: '${EXTERNIS_PLUGIN_PATH}'.")
+        endif()
+        if (NOT ARGS_QUIET)
+            message(STATUS "Externis: Using pre-built plugin at ${EXTERNIS_PLUGIN_PATH}")
+        endif()
+        set(${ARGS_OUT_PLUGIN_PATH} "${EXTERNIS_PLUGIN_PATH}" PARENT_SCOPE)
+        return()
+    endif()
+
+    execute_process(
+        COMMAND "${CMAKE_CXX_COMPILER}" -print-file-name=plugin
+        OUTPUT_VARIABLE _gcc_plugin_dir
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _gcc_plugin_dir_rc
+    )
+    if (NOT _gcc_plugin_dir_rc EQUAL 0 OR NOT EXISTS "${_gcc_plugin_dir}/include/gcc-plugin.h")
+        message(FATAL_ERROR
+            "GCC plugin headers (gcc-plugin.h) not found under '${_gcc_plugin_dir}/include'. "
+            "Install the GCC plugin development package (e.g., gcc-<version>-plugin-dev on Ubuntu/Debian "
+            "or gcc-plugin-devel on Fedora/RHEL) to use ENABLE_TIME_TRACE with GCC.")
+    endif()
+
+    set(_externis_dir "${CMAKE_BINARY_DIR}/_deps/externis")
+    set(_externis_src_dir "${_externis_dir}/src")
+    set(_externis_build_dir "${_externis_dir}/build")
+    set(_externis_binary_path "${_externis_build_dir}/externis.so")
+
+    if (NOT EXISTS "${_externis_binary_path}")
+        find_program(GIT_EXECUTABLE git REQUIRED)
+
+        if (NOT EXISTS "${_externis_src_dir}/.git")
+            file(REMOVE_RECURSE "${_externis_src_dir}")
+            if (NOT ARGS_QUIET)
+                message(STATUS "Externis: Cloning ${EXTERNIS_GIT_REPOSITORY} (${EXTERNIS_GIT_TAG})...")
+            endif()
+            execute_process(
+                COMMAND "${GIT_EXECUTABLE}" clone "${EXTERNIS_GIT_REPOSITORY}" "${_externis_src_dir}"
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+            execute_process(
+                COMMAND "${GIT_EXECUTABLE}" -C "${_externis_src_dir}" checkout --detach "${EXTERNIS_GIT_TAG}"
+                COMMAND_ERROR_IS_FATAL ANY
+            )
+        endif()
+
+        if (NOT ARGS_QUIET)
+            message(STATUS "Externis: Building GCC plugin against ${_gcc_plugin_dir}...")
+        endif()
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}"
+                -S "${_externis_src_dir}"
+                -B "${_externis_build_dir}"
+                -DCMAKE_BUILD_TYPE=Release
+                "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+                "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+                "-DEXTERNIS_GCC_PLUGIN_DIR=${_gcc_plugin_dir}"
+                -DEXTERNIS_BUILD_TEST=OFF
+                -DCMAKE_DISABLE_FIND_PACKAGE_fmt=ON
+            COMMAND_ERROR_IS_FATAL ANY
+        )
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" --build "${_externis_build_dir}" --target externis
+            COMMAND_ERROR_IS_FATAL ANY
+        )
+    endif()
+
+    if (NOT EXISTS "${_externis_binary_path}")
+        message(FATAL_ERROR "Externis plugin was expected to be built at '${_externis_binary_path}'.")
+    endif()
+
+    if (NOT ARGS_QUIET)
+        message(STATUS "Externis: Shared object file at ${_externis_binary_path}")
+    endif()
+
+    set(${ARGS_OUT_PLUGIN_PATH} "${_externis_binary_path}" PARENT_SCOPE)
+endfunction()
 
 
 #[=======================================================================[.rst:
@@ -109,10 +228,41 @@ function(time_trace_detect_compiler_flags)
                     "-ftime-trace-verbose; ignoring TIME_TRACE_VERBOSE.")
             endif()
         endif()
+    elseif (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        set(_prepare_args OUT_PLUGIN_PATH _externis_plugin_path)
+        if (ARGS_QUIET)
+            list(APPEND _prepare_args QUIET)
+        endif()
+        time_trace_prepare_externis(${_prepare_args})
+
+        set(_externis_trace_dir "${CMAKE_BINARY_DIR}/time_trace/gcc")
+        file(MAKE_DIRECTORY "${_externis_trace_dir}")
+
+        set(_externis_probe_flags
+            "-fplugin=${_externis_plugin_path} -fplugin-arg-externis-trace-dir=${_externis_trace_dir}"
+        )
+        check_cxx_compiler_flag("${_externis_probe_flags}" TIME_TRACE_HAS_EXTERNIS)
+        if (NOT TIME_TRACE_HAS_EXTERNIS)
+            message(FATAL_ERROR
+                "ENABLE_TIME_TRACE is ON, but GCC (${CMAKE_CXX_COMPILER_VERSION}) failed to load "
+                "Externis plugin '${_externis_plugin_path}'.")
+        endif()
+
+        # Remove any trace file emitted by the compiler flag probe itself.
+        file(GLOB _probe_traces "${_externis_trace_dir}/trace_*.json")
+        if (_probe_traces)
+            file(REMOVE ${_probe_traces})
+        endif()
+
+        set(detectedBackend "gcc-externis")
+        list(APPEND detectedFlags
+            "-fplugin=${_externis_plugin_path}"
+            "-fplugin-arg-externis-trace-dir=${_externis_trace_dir}"
+        )
     else()
         message(FATAL_ERROR
             "ENABLE_TIME_TRACE is not yet supported for compiler '${CMAKE_CXX_COMPILER_ID}'. "
-            "Currently supported compilers: Clang, AppleClang, IntelLLVM (-ftime-trace).")
+            "Currently supported compilers: Clang, AppleClang, IntelLLVM (-ftime-trace), GNU (Externis).")
     endif()
 
     if (NOT ARGS_QUIET)
@@ -262,8 +412,10 @@ function(enable_time_trace)
     set(allTraceFiles)
     foreach (target IN LISTS targetsWithSource)
         target_link_libraries(${target} PRIVATE $<BUILD_INTERFACE:morpheus::time_trace>)
-        time_trace_target_clean_intermediate_file(TARGET_NAME ${target} RETURN_TRACE_FILES targetTraceFiles)
-        list(APPEND allTraceFiles ${targetTraceFiles})
+        if (TIME_TRACE_BACKEND STREQUAL "clang-time-trace")
+            time_trace_target_clean_intermediate_file(TARGET_NAME ${target} RETURN_TRACE_FILES targetTraceFiles)
+            list(APPEND allTraceFiles ${targetTraceFiles})
+        endif()
     endforeach()
 
     if (allTraceFiles)
@@ -275,7 +427,11 @@ function(enable_time_trace)
     set(_time_trace_clean_commands
         COMMAND ${CMAKE_COMMAND} -E rm -rf "${TIME_TRACE_REPORT_DIR}"
     )
-    if (CMAKE_GENERATOR STREQUAL "Xcode")
+    if (TIME_TRACE_BACKEND STREQUAL "gcc-externis")
+        list(APPEND _time_trace_clean_commands
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${TIME_TRACE_REPORT_DIR}/gcc"
+        )
+    elseif (CMAKE_GENERATOR STREQUAL "Xcode")
         set(_xcode_clean_script "${CMAKE_BINARY_DIR}/CMakeFiles/time_trace_clean_xcode.cmake")
         file(WRITE "${_xcode_clean_script}"
             "file(GLOB_RECURSE _xcode_json_files \"\${BINARY_DIR}/*.json\")\n"
