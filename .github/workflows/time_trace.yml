@@ -143,7 +143,11 @@ jobs:
 
           python3 .github/scripts/time_trace_to_bencher.py \
             --input "${REPORT_DIR}/time_trace_report.txt" \
-            --output "${REPORT_DIR}/bencher_results.json"
+            --clang-build-dir "${BUILD_DIR}" \
+            --compiler-label "Clang ${COMPILER_VERSION}" \
+            --build-type "${BUILD_TYPE}" \
+            --output "${REPORT_DIR}/bencher_results.json" \
+            --profile-output "${REPORT_DIR}/profile_summary.json"
 
           # Bundle per-translation-unit .json traces for inspection in https://ui.perfetto.dev/
           TRACE_LIST="$(mktemp)"
@@ -310,8 +314,12 @@ jobs:
 
           python3 .github/scripts/time_trace_to_bencher.py \
             --externis-dir "${EXTERNIS_DIR}" \
+            --repo-root "${{ github.workspace }}" \
+            --compiler-label "GCC ${GCC_COMPILER_VERSION}" \
+            --build-type "${BUILD_TYPE}" \
             --output "${REPORT_DIR}/bencher_results.json" \
-            --summary-output "${REPORT_DIR}/time_trace_report.txt"
+            --summary-output "${REPORT_DIR}/time_trace_report.txt" \
+            --profile-output "${REPORT_DIR}/profile_summary.json"
 
           cat "${REPORT_DIR}/time_trace_report.txt"
 
@@ -388,6 +396,7 @@ jobs:
           name: time-trace-gcc-${{ env.GCC_COMPILER_VERSION }}-${{ env.BUILD_TYPE }}
           path: |
             build/${{ env.BUILD_TYPE }}/time_trace/bencher_results.json
+            build/${{ env.BUILD_TYPE }}/time_trace/profile_summary.json
             build/${{ env.BUILD_TYPE }}/time_trace/time_trace_report.txt
             build/${{ env.BUILD_TYPE }}/time_trace/time_trace_json.tar.gz
           if-no-files-found: warn
@@ -482,8 +491,12 @@ jobs:
 
           python .github/scripts/time_trace_to_bencher.py \
             --msvc-log "${REPORT_DIR}/msvc_build.log" \
+            --repo-root "${{ github.workspace }}" \
+            --compiler-label "MSVC ${DETECTED_MSVC_VERSION}" \
+            --build-type "${BUILD_TYPE}" \
             --output "${REPORT_DIR}/bencher_results.json" \
-            --summary-output "${REPORT_DIR}/time_trace_report.txt"
+            --summary-output "${REPORT_DIR}/time_trace_report.txt" \
+            --profile-output "${REPORT_DIR}/profile_summary.json"
 
           cat "${REPORT_DIR}/time_trace_report.txt"
 
@@ -555,3 +568,60 @@ jobs:
 
       - name: Cache Conan Save
         uses: ./.github/actions/conan-cache-save
+
+  time-trace-report:
+    name: Compile-Time PR Breakdown Report
+    needs: [clang-time-trace, gcc-time-trace, msvc-time-trace]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Download Current Time Trace Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: time-trace-*
+          path: current_artifacts
+
+      - name: Download Main Baseline Artifacts
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p baseline_artifacts
+          BASE_RUN_ID="$(gh run list --workflow ci.yml --branch "${GITHUB_BASE_REF:-main}" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
+          if [ -n "${BASE_RUN_ID}" ]; then
+            gh run download "${BASE_RUN_ID}" --pattern 'time-trace-*' --dir baseline_artifacts || true
+          fi
+
+      - name: Generate Compile-Time Breakdown Report
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/time_trace_report.py \
+            --current-dir current_artifacts \
+            --baseline-dir baseline_artifacts \
+            --output time_trace_report.md
+          cat time_trace_report.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Post or Update Sticky PR Comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          COMMENT_ID="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq '.[] | select(.body | contains("<!-- morpheus-time-trace-report -->")) | .id' | head -n 1 || true)"
+
+          if [ -n "${COMMENT_ID}" ]; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" \
+              -F body=@time_trace_report.md >/dev/null
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+              -F body=@time_trace_report.md >/dev/null
+          fi
