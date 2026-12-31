@@ -105,10 +105,17 @@ jobs:
       contents: read
     uses: ./.github/workflows/verify_headers.yml
 
+  time-trace:
+    name: Time Trace
+    needs: [pre-commit, integrity-checks]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/time_trace.yml
+
   # Gate 3: CMake build across all compilers
   cmake:
     name: CMake
-    needs: [sanitizers, code-coverage, mutation-testing, documentation, iwyu, clang-tidy, verify-headers]
+    needs: [sanitizers, code-coverage, mutation-testing, documentation, iwyu, clang-tidy, verify-headers, time-trace]
     permissions:
       contents: read
     uses: ./.github/workflows/cmake.yml

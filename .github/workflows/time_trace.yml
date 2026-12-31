@@ -1,0 +1,170 @@
+#
+# Copyright 2026 Antony Peacock
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+# documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+# rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+# persons to whom the Software is furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+# Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+# WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+# COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+
+name: Time Trace
+
+on:
+  workflow_call:
+    inputs:
+      build_type:
+        description: "CMake build configuration to profile (Release or Debug)"
+        required: false
+        type: string
+        default: "Release"
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "CMake build configuration to profile (Release or Debug)"
+        required: false
+        type: choice
+        default: "Release"
+        options:
+          - Release
+          - Debug
+
+permissions:
+  contents: read
+
+env:
+  COMPILER_VERSION: 22
+  CPPSTD: "26"
+  STDLIB: libc++
+  CLANG_BUILD_ANALYZER_VERSION: v1.6.0
+
+jobs:
+  clang-time-trace:
+    name: Clang 22 Time Trace (${{ inputs.build_type || 'Release' }})
+    runs-on: ubuntu-24.04 # Matches cmake.yml Clang-22 cache key and avoids ubuntu-26.04 CMake/libc++ issues.
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: CLANG
+          compiler-version: ${{ env.COMPILER_VERSION }}
+          stdlib: ${{ env.STDLIB }}
+          os: Linux
+
+      - name: Install ClangBuildAnalyzer
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            "https://github.com/aras-p/ClangBuildAnalyzer/releases/download/${CLANG_BUILD_ANALYZER_VERSION}/ClangBuildAnalyzer-linux" \
+            -o /tmp/ClangBuildAnalyzer
+          chmod +x /tmp/ClangBuildAnalyzer
+          sudo mv /tmp/ClangBuildAnalyzer /usr/local/bin/ClangBuildAnalyzer
+          test -x /usr/local/bin/ClangBuildAnalyzer
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Cache Conan Restore
+        uses: ./.github/actions/conan-cache-restore
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          conan-compiler: clang
+          compiler-version: ${{ env.COMPILER_VERSION }}
+          cppstd: ${{ env.CPPSTD }}
+          stdlib: ${{ env.STDLIB }}
+
+      - name: Setup Conan
+        uses: ./.github/actions/setup-conan
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          compiler-type: CLANG
+          compiler-version: ${{ env.COMPILER_VERSION }}
+          conan-compiler: clang
+          stdlib: ${{ env.STDLIB }}
+          cppstd: ${{ env.CPPSTD }}
+
+      - name: Conan Install
+        shell: bash
+        run: |
+          conan install "${{ github.workspace }}" --build missing
+
+      - name: Configure CMake
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f "build/${BUILD_TYPE}/generators/conanbuild.sh" ]; then
+            source "build/${BUILD_TYPE}/generators/conanbuild.sh"
+          fi
+          cmake --preset "${{ env.CONAN_CONFIGURE_PRESET }}" -DENABLE_TIME_TRACE=ON
+
+      - name: Build
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f "build/${BUILD_TYPE}/generators/conanbuild.sh" ]; then
+            source "build/${BUILD_TYPE}/generators/conanbuild.sh"
+          fi
+          cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}"
+
+      - name: Capture and Analyze Time Traces
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f "build/${BUILD_TYPE}/generators/conanbuild.sh" ]; then
+            source "build/${BUILD_TYPE}/generators/conanbuild.sh"
+          fi
+
+          BUILD_DIR="build/${BUILD_TYPE}"
+          REPORT_DIR="${BUILD_DIR}/time_trace"
+
+          cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}" --target time-trace-capture
+
+          ClangBuildAnalyzer --analyze "${REPORT_DIR}/time_trace.bin" | tee "${REPORT_DIR}/time_trace_report.txt"
+
+          # Bundle per-translation-unit .json traces for inspection in https://ui.perfetto.dev/
+          TRACE_LIST="$(mktemp)"
+          find "${BUILD_DIR}" -path '*/CMakeFiles/*.dir/*.json' -print0 > "${TRACE_LIST}"
+          if [ -s "${TRACE_LIST}" ]; then
+            tar -czf "${REPORT_DIR}/time_trace_json.tar.gz" --null -T "${TRACE_LIST}"
+          fi
+          rm -f "${TRACE_LIST}"
+
+          {
+            echo "## Compile-Time Profile (Clang ${COMPILER_VERSION}, ${BUILD_TYPE})"
+            echo ""
+            echo "<details>"
+            echo "<summary>ClangBuildAnalyzer Report</summary>"
+            echo ""
+            echo '```text'
+            cat "${REPORT_DIR}/time_trace_report.txt"
+            echo '```'
+            echo "</details>"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload Time Trace Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-trace-clang-${{ env.COMPILER_VERSION }}-${{ env.BUILD_TYPE }}
+          path: build/${{ env.BUILD_TYPE }}/time_trace
+          if-no-files-found: warn
+
+      - name: Cache Conan Save
+        uses: ./.github/actions/conan-cache-save
