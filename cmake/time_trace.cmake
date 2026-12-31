@@ -117,6 +117,10 @@ function(time_trace_prepare_externis)
         if (NOT ARGS_QUIET)
             message(STATUS "Externis: Building GCC plugin against ${_gcc_plugin_dir}...")
         endif()
+        # Externis includes <gcc-plugin.h> (which pulls in safe-ctype.h poison macros for
+        # isspace/toupper/isalnum) before <chrono>. Under GCC 15+ C++20, <chrono> pulls in
+        # <bits/chrono_io.h> and <format> which call two-argument std::isspace/toupper/isalnum.
+        # Pre-including <chrono> ensures the standard library headers are parsed before safe-ctype.h.
         execute_process(
             COMMAND "${CMAKE_COMMAND}"
                 -S "${_externis_src_dir}"
@@ -124,6 +128,7 @@ function(time_trace_prepare_externis)
                 -DCMAKE_BUILD_TYPE=Release
                 "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
                 "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+                "-DCMAKE_CXX_FLAGS=-include chrono"
                 "-DEXTERNIS_GCC_PLUGIN_DIR=${_gcc_plugin_dir}"
                 -DEXTERNIS_BUILD_TEST=OFF
                 -DCMAKE_DISABLE_FIND_PACKAGE_fmt=ON
