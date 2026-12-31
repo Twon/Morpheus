@@ -134,6 +134,12 @@ Overview
 Registers generated per-translation-unit ``.json`` trace files for a target
 in ``ADDITIONAL_CLEAN_FILES`` and optionally returns the file list.
 
+Includes C++, C, Objective-C, and Objective-C++ translation units (without
+modifying ``targets_get_translation_units`` used by coverage). For the Xcode
+generator, per-file traces are written inside ``Objects-normal/<arch>/`` and
+are cleaned by ``time-trace-clean`` directly rather than via ``CMakeFiles``
+paths.
+
 #]=======================================================================]
 function(time_trace_target_clean_intermediate_file)
     set(options QUIET)
@@ -145,15 +151,54 @@ function(time_trace_target_clean_intermediate_file)
         message(FATAL_ERROR "TARGET_NAME parameter must be supplied")
     endif()
 
-    targets_get_translation_units(TARGET ${ARGS_TARGET_NAME} RESULT targetSources)
-
     set(traceFiles)
-    foreach (file IN LISTS targetSources)
-        list(APPEND traceFiles "${file}.json")
-    endforeach()
+    if (NOT CMAKE_GENERATOR STREQUAL "Xcode")
+        targets_get_translation_units(TARGET ${ARGS_TARGET_NAME} RESULT targetSources)
 
-    if (traceFiles)
-        set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_CLEAN_FILES ${traceFiles})
+        set(extraExtensions)
+        foreach (extVar IN ITEMS CMAKE_C_SOURCE_FILE_EXTENSIONS CMAKE_OBJC_SOURCE_FILE_EXTENSIONS CMAKE_OBJCXX_SOURCE_FILE_EXTENSIONS)
+            if (DEFINED ${extVar})
+                list(APPEND extraExtensions ${${extVar}})
+            endif()
+        endforeach()
+
+        if (extraExtensions)
+            list(REMOVE_DUPLICATES extraExtensions)
+            get_target_property(targetAllSources ${ARGS_TARGET_NAME} SOURCES)
+            set(extraTranslationUnits)
+            foreach (srcExt IN LISTS extraExtensions)
+                set(filteredTargetSource "${targetAllSources}")
+                string(REGEX REPLACE "([][+.*()^])" "\\\\\\1" escapedExt "${srcExt}")
+                list(FILTER filteredTargetSource INCLUDE REGEX ".*\\.${escapedExt}$")
+                list(APPEND extraTranslationUnits ${filteredTargetSource})
+            endforeach()
+
+            if (extraTranslationUnits)
+                list(REMOVE_DUPLICATES extraTranslationUnits)
+                get_property(isMultiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+                get_target_property(targetBinaryDir ${ARGS_TARGET_NAME} BINARY_DIR)
+                foreach (file IN LISTS extraTranslationUnits)
+                    targets_relative_path_of_source(TARGET_NAME ${ARGS_TARGET_NAME} RESULT relFile SOURCE_FILE ${file})
+                    if (isMultiConfig)
+                        list(APPEND targetSources "${targetBinaryDir}/CMakeFiles/${ARGS_TARGET_NAME}.dir/$<CONFIG>/${relFile}")
+                    else()
+                        list(APPEND targetSources "${targetBinaryDir}/CMakeFiles/${ARGS_TARGET_NAME}.dir/${relFile}")
+                    endif()
+                endforeach()
+            endif()
+        endif()
+
+        if (targetSources)
+            list(REMOVE_DUPLICATES targetSources)
+        endif()
+
+        foreach (file IN LISTS targetSources)
+            list(APPEND traceFiles "${file}.json")
+        endforeach()
+
+        if (traceFiles)
+            set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_CLEAN_FILES ${traceFiles})
+        endif()
     endif()
 
     if (ARGS_RETURN_TRACE_FILES)
@@ -227,9 +272,30 @@ function(enable_time_trace)
 
     file(MAKE_DIRECTORY "${TIME_TRACE_REPORT_DIR}")
 
-    add_custom_target(time-trace-clean
+    set(_time_trace_clean_commands
         COMMAND ${CMAKE_COMMAND} -E rm -rf "${TIME_TRACE_REPORT_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E rm -f ${allTraceFiles}
+    )
+    if (CMAKE_GENERATOR STREQUAL "Xcode")
+        set(_xcode_clean_script "${CMAKE_BINARY_DIR}/CMakeFiles/time_trace_clean_xcode.cmake")
+        file(WRITE "${_xcode_clean_script}"
+            "file(GLOB_RECURSE _xcode_json_files \"\${BINARY_DIR}/*.json\")\n"
+            "foreach(_json IN LISTS _xcode_json_files)\n"
+            "    if(_json MATCHES \"\\\\.build/.*/Objects-normal/[^/]+/[^/]+\\\\.json$\")\n"
+            "        file(REMOVE \"\${_json}\")\n"
+            "    endif()\n"
+            "endforeach()\n"
+        )
+        list(APPEND _time_trace_clean_commands
+            COMMAND ${CMAKE_COMMAND} "-DBINARY_DIR=${CMAKE_BINARY_DIR}" -P "${_xcode_clean_script}"
+        )
+    elseif (allTraceFiles)
+        list(APPEND _time_trace_clean_commands
+            COMMAND ${CMAKE_COMMAND} -E rm -f ${allTraceFiles}
+        )
+    endif()
+
+    add_custom_target(time-trace-clean
+        ${_time_trace_clean_commands}
         WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
         COMMENT "Remove generated compile-time trace files and reports"
     )
