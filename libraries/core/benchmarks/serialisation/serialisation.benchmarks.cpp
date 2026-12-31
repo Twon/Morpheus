@@ -1,3 +1,4 @@
+#include "morpheus/core/conformance/print.hpp"
 #include "morpheus/core/serialisation/adapters/std/vector.hpp"
 #include "morpheus/core/serialisation/serialisers.hpp"
 
@@ -6,7 +7,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <iostream>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -149,7 +149,7 @@ void benchmarkFormat(std::string const& label, Monster const& monster, Args... e
         REQUIRE(reader.template deserialise<Monster>() == monster);
     }
 
-    std::cout << label << " payload size: " << encoded.size() << " bytes\n";
+    conf::print::print("{} payload size: {} bytes\n", label, encoded.size());
 
     BENCHMARK(label + " serialise")
     {
