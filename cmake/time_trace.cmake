@@ -135,10 +135,10 @@ Registers generated per-translation-unit ``.json`` trace files for a target
 in ``ADDITIONAL_CLEAN_FILES`` and optionally returns the file list.
 
 Includes C++, C, Objective-C, and Objective-C++ translation units (without
-modifying ``targets_get_translation_units`` used by coverage). For the Xcode
-generator, per-file traces are written inside ``Objects-normal/<arch>/`` and
-are cleaned by ``time-trace-clean`` directly rather than via ``CMakeFiles``
-paths.
+modifying ``targets_get_translation_units`` used by coverage). For Xcode and
+Visual Studio generators, per-file traces are written inside generator-specific
+object directories and are cleaned by ``time-trace-clean`` directly rather than
+via ``CMakeFiles`` paths.
 
 #]=======================================================================]
 function(time_trace_target_clean_intermediate_file)
@@ -152,7 +152,7 @@ function(time_trace_target_clean_intermediate_file)
     endif()
 
     set(traceFiles)
-    if (NOT CMAKE_GENERATOR STREQUAL "Xcode")
+    if (NOT CMAKE_GENERATOR STREQUAL "Xcode" AND NOT CMAKE_GENERATOR MATCHES "^Visual Studio")
         targets_get_translation_units(TARGET ${ARGS_TARGET_NAME} RESULT targetSources)
 
         set(extraExtensions)
@@ -288,9 +288,40 @@ function(enable_time_trace)
         list(APPEND _time_trace_clean_commands
             COMMAND ${CMAKE_COMMAND} "-DBINARY_DIR=${CMAKE_BINARY_DIR}" -P "${_xcode_clean_script}"
         )
-    elseif (allTraceFiles)
+    elseif (CMAKE_GENERATOR MATCHES "^Visual Studio" AND targetsWithSource)
+        set(_vs_target_dirs "")
+        foreach (target IN LISTS targetsWithSource)
+            get_target_property(targetBinaryDir ${target} BINARY_DIR)
+            string(APPEND _vs_target_dirs "    \"${targetBinaryDir}/${target}.dir/$<CONFIG>\"\n")
+        endforeach()
+        set(_vs_clean_script "${CMAKE_BINARY_DIR}/CMakeFiles/time_trace_clean_$<CONFIG>.cmake")
+        file(GENERATE
+            OUTPUT "${_vs_clean_script}"
+            CONTENT
+                "foreach(_dir IN ITEMS\n${_vs_target_dirs})\n"
+                "    if(EXISTS \"\${_dir}\")\n"
+                "        file(GLOB_RECURSE _vs_json_files \"\${_dir}/*.json\")\n"
+                "        if(_vs_json_files)\n"
+                "            file(REMOVE \${_vs_json_files})\n"
+                "        endif()\n"
+                "    endif()\n"
+                "endforeach()\n"
+        )
         list(APPEND _time_trace_clean_commands
-            COMMAND ${CMAKE_COMMAND} -E rm -f ${allTraceFiles}
+            COMMAND ${CMAKE_COMMAND} -P "${_vs_clean_script}"
+        )
+    elseif (allTraceFiles)
+        set(_trace_files_quoted "")
+        foreach (_trace_file IN LISTS allTraceFiles)
+            string(APPEND _trace_files_quoted "    \"${_trace_file}\"\n")
+        endforeach()
+        set(_time_trace_clean_script "${CMAKE_BINARY_DIR}/CMakeFiles/time_trace_clean_$<CONFIG>.cmake")
+        file(GENERATE
+            OUTPUT "${_time_trace_clean_script}"
+            CONTENT "file(REMOVE\n${_trace_files_quoted})\n"
+        )
+        list(APPEND _time_trace_clean_commands
+            COMMAND ${CMAKE_COMMAND} -P "${_time_trace_clean_script}"
         )
     endif()
 
