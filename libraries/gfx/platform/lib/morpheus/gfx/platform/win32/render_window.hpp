@@ -18,10 +18,13 @@ namespace morpheus::gfx::win32
 namespace detail
 {
 
-/// Unregisters a Win32 window class atom owned by the current module.
-void unregisterWindowClass(ATOM classAtom) noexcept;
+/// Shared Win32 window class name used by all Morpheus-owned render windows.
+inline constexpr char const* kWindowClassName = "MorpheusRenderWindow";
 
-using UniqueWindowClass = wil::unique_any<ATOM, decltype(&unregisterWindowClass), unregisterWindowClass, wil::details::pointer_access_all, ATOM, ATOM, 0, ATOM>;
+/// Releases a shared reference to the Morpheus Win32 window class atom, unregistering it when the last owner closes.
+void releaseWindowClass(ATOM classAtom) noexcept;
+
+using SharedWindowClass = wil::unique_any<ATOM, decltype(&releaseWindowClass), releaseWindowClass, wil::details::pointer_access_all, ATOM, ATOM, 0, ATOM>;
 
 /// Holds either an owned Win32 window handle (destroyed on teardown) or a borrowed external handle.
 using MaybeOwnedHwnd = std::variant<wil::unique_hwnd, HWND>;
@@ -51,7 +54,7 @@ public:
     explicit RenderWindow(RenderWindow&&) noexcept;
     RenderWindow& operator=(RenderWindow&&) noexcept;
 
-    ~RenderWindow() = default;
+    ~RenderWindow() noexcept;
 
     /// Creates a render window or returns an error if creation failed.
     /// \param[in] config
@@ -123,8 +126,11 @@ public:
 
     /// Completes a close request for this window.
     /// \details
-    ///     For owned windows created via create(), destroys the underlying Win32 HWND immediately
-    ///     and clears the handle so teardown does not repeat destruction.
+    ///     For owned windows created via create():
+    ///     - When called on the thread that created the HWND, destroys the underlying Win32 HWND immediately
+    ///       and clears the handle so teardown does not repeat destruction.
+    ///     - When called from another thread, posts WM_CLOSE asynchronously to the creating thread and
+    ///       retains the HWND (returned by getHandle()) and shared class reference until WM_CLOSE is processed.
     ///     For externally attached windows created via attach(), this is a no-op so the
     ///     caller's borrowed handle remains intact.
     void close() noexcept;
@@ -158,15 +164,17 @@ private:
 
     /// Invoked when the native window is destroyed, clearing the window handle.
     void onNativeWindowDestroyed(HWND hWnd) noexcept;
+    /// Destroys or schedules destruction of an owned HWND and updates shared class ownership.
+    void destroyOwnedWindow(bool isDestructor) noexcept;
     /// If its an owned window then set the window long ptr to the render window.
     void setWindowLongPtrIfOwned() noexcept;
     /// Required friend declaration for Win32 message loop.
     friend LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
     // Declaration order guarantees reverse-order teardown:
-    // mResizeCallback -> mWindow (DestroyWindow if owned) -> mWindowClass (UnregisterClass) -> mHInstance.
+    // mResizeCallback -> mWindow (DestroyWindow if owned) -> mWindowClass (UnregisterClass when last window closes) -> mHInstance.
     std::optional<HINSTANCE> mHInstance;           ///< HInstance of initiating module.
-    detail::UniqueWindowClass mWindowClass;        ///< RAII handle unregistering the Win32 window class atom.
+    detail::SharedWindowClass mWindowClass;        ///< Shared RAII handle unregistering the Win32 window class atom when the last window closes.
     detail::MaybeOwnedHwnd mWindow;                ///< Owned or borrowed OS window handle.
     std::optional<ResizeCallback> mResizeCallback; ///< Optional callback invoked when the client area resizes.
 };

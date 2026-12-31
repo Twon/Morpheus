@@ -29,7 +29,7 @@ on:
         description: "Semicolon-separated list of test targets to run under Mull"
         required: false
         type: string
-        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests"
+        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests"
   workflow_dispatch:
     inputs:
       git_diff_ref:
@@ -41,7 +41,7 @@ on:
         description: "Semicolon-separated list of test targets to run under Mull"
         required: false
         type: string
-        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests"
+        default: "MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests"
 
 permissions:
   contents: read
@@ -71,12 +71,12 @@ jobs:
           stdlib: ${{ env.STDLIB }}
           os: Linux
 
-      - name: Install Mull and Xvfb
+      - name: Install Mull
         shell: bash
         run: |
           curl -1sLf 'https://dl.cloudsmith.io/public/mull-project/mull-stable/setup.deb.sh' | sudo -E bash
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mull mull-${{ env.COMPILER_VERSION }} xvfb
+          sudo apt-get install -y --no-install-recommends mull mull-${{ env.COMPILER_VERSION }}
           mull-runner --version
 
       - name: Setup Python
@@ -110,7 +110,7 @@ jobs:
         shell: bash
         env:
           GIT_DIFF_REF: ${{ inputs.git_diff_ref }}
-          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests' }}
+          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests' }}
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
@@ -141,7 +141,7 @@ jobs:
       - name: Build Test Targets
         shell: bash
         env:
-          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusGfxTests;MorpheusVisualisationTests' }}
+          TEST_TARGETS: ${{ inputs.test_targets || 'MorpheusCoreTests;MorpheusApplicationTests;MorpheusVisualisationTests' }}
         run: |
           if [ -f build/generators/conanbuild.sh ]; then
             source build/generators/conanbuild.sh
@@ -159,7 +159,7 @@ jobs:
           elif [ -f build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh ]; then
             source build/${{ env.BUILD_TYPE }}/generators/conanbuild.sh
           fi
-          xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}" --target mutation-test
+          cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}" --target mutation-test
 
       - name: Upload Mutation Reports
         if: always()

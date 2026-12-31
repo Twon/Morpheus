@@ -9,24 +9,111 @@
 #include <wil/win32_helpers.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <limits>
+#include <mutex>
 #include <tuple>
 #include <utility>
 
 namespace morpheus::gfx::win32
 {
 
+LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
+
 namespace detail
 {
 
-void unregisterWindowClass(ATOM const classAtom) noexcept
+namespace
 {
-    ::UnregisterClass(MAKEINTATOM(classAtom), wil::GetModuleInstanceHandle());
+
+struct SharedWindowClassState
+{
+    std::mutex mutex;
+    ATOM atom = 0;
+    HINSTANCE hInstance = nullptr;
+    std::size_t refCount = 0u;
+};
+
+[[nodiscard]] auto sharedWindowClassState() noexcept -> SharedWindowClassState&
+{
+    static SharedWindowClassState state;
+    return state;
+}
+
+} // namespace
+
+auto acquireWindowClass(HINSTANCE const hInstance) -> conf::exp::expected<SharedWindowClass, DWORD>
+{
+    auto& state = sharedWindowClassState();
+    std::scoped_lock const lock{state.mutex};
+    if (state.atom == 0)
+    {
+        ::WNDCLASS const wcex{.style = CS_OWNDC,
+                              .lpfnWndProc = WndProc,
+                              .cbClsExtra = 0,
+                              .cbWndExtra = sizeof(RenderWindow*), // Reserve space for the Window pointer returned by GetWindowLong
+                              .hInstance = hInstance,
+                              .hIcon = ::LoadIcon(nullptr, IDI_APPLICATION),
+                              .hCursor = ::LoadCursor(nullptr, IDC_ARROW),
+                              .hbrBackground = (HBRUSH)(COLOR_WINDOW + 1),
+                              .lpszMenuName = nullptr,
+                              .lpszClassName = kWindowClassName};
+
+        ATOM const classAtom = ::RegisterClass(&wcex);
+        if (classAtom == 0)
+        {
+            return conf::exp::unexpected(::GetLastError());
+        }
+        state.atom = classAtom;
+        state.hInstance = hInstance;
+    }
+    ++state.refCount;
+    return SharedWindowClass{state.atom};
+}
+
+void tryUnregisterWindowClassIfUnused() noexcept
+{
+    auto& state = sharedWindowClassState();
+    std::scoped_lock const lock{state.mutex};
+    if (state.refCount == 0u && state.atom != 0)
+    {
+        if (::UnregisterClass(MAKEINTATOM(state.atom), state.hInstance) != FALSE || ::GetLastError() == ERROR_CLASS_DOES_NOT_EXIST)
+        {
+            state.atom = 0;
+            state.hInstance = nullptr;
+        }
+    }
+}
+
+void releaseWindowClass(ATOM const classAtom) noexcept
+{
+    if (classAtom == 0)
+    {
+        return;
+    }
+
+    auto& state = sharedWindowClassState();
+    std::scoped_lock const lock{state.mutex};
+    if (state.refCount == 0u || state.atom != classAtom)
+    {
+        return;
+    }
+
+    --state.refCount;
+    if (state.refCount == 0u)
+    {
+        // Only clear the cached registration if UnregisterClass actually succeeded (or the class is already gone).
+        // If another HWND of this class is still alive (ERROR_CLASS_HAS_WINDOWS, e.g. pending cross-thread teardown),
+        // retain state.atom so subsequent acquireWindowClass() calls reuse it instead of failing with ERROR_CLASS_ALREADY_EXISTS.
+        if (::UnregisterClass(MAKEINTATOM(state.atom), state.hInstance) != FALSE || ::GetLastError() == ERROR_CLASS_DOES_NOT_EXIST)
+        {
+            state.atom = 0;
+            state.hInstance = nullptr;
+        }
+    }
 }
 
 } // namespace detail
-
-LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
 
 namespace
 {
@@ -94,19 +181,23 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     ///    Handle activation or deactivation of the window
     case WM_ACTIVATE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_ACTIVATE");
-
-        // Check if the window is active
-        // thisWindow->SetActive( WA_ACTIVE == LOWORD(wParam) );
+        // thisWindow may be null after detachment during teardown; tolerate detached windows cleanly.
+        if (thisWindow != nullptr)
+        {
+            // Check if the window is active
+            // thisWindow->SetActive( WA_ACTIVE == LOWORD(wParam) );
+        }
     }
     break;
 
     case WM_PAINT:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_PAINT");
-        //            if ( pThisWindow->IsActive() )
+        if (thisWindow != nullptr)
         {
-            //                    thisWindow->PresentBackBuffer();
+            // if ( thisWindow->IsActive() )
+            {
+                // thisWindow->PresentBackBuffer();
+            }
         }
     }
     break;
@@ -144,26 +235,35 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
     case WM_ENTERSIZEMOVE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_ENTERSIZEMOVE");
-        //            thisWindow->SetActive( false );
+        if (thisWindow != nullptr)
+        {
+            // thisWindow->SetActive( false );
+        }
     }
     break;
 
     case WM_EXITSIZEMOVE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_EXITSIZEMOVE");
-        //            pThisWindow->SetActive( true );
+        if (thisWindow != nullptr)
+        {
+            // thisWindow->SetActive( true );
 
-        //! @todo    Temp measure, find a better solution
-        //            pThisWindow->ResizeWindow();
+            //! @todo    Temp measure, find a better solution
+            // thisWindow->ResizeWindow();
+        }
     }
     break;
 
     case WM_CLOSE:
     {
-        DEBUG_ASSERT(thisWindow, "Window32::WndProc() - Failed to get active window - WM_CLOSE");
-        // Shut down the relevant window
-        //            pThisWindow->Destroy();
+        // If the RenderWindow was already detached (e.g. cross-thread destructor), destroy the HWND
+        // synchronously here and retry unregistering the shared class once DestroyWindow completes.
+        if (thisWindow == nullptr)
+        {
+            ::DestroyWindow(hWnd);
+            detail::tryUnregisterWindowClassIfUnused();
+            return 0;
+        }
     }
     break;
 
@@ -193,7 +293,7 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         case SC_MAXIMIZE:
         case SC_KEYMENU:
         case SC_MONITORPOWER:
-            if (thisWindow->fullScreen())
+            if (thisWindow != nullptr && thisWindow->fullScreen())
                 return 1;
             break;
         }
@@ -225,28 +325,6 @@ LRESULT WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 namespace
 {
 
-auto registerClass(HINSTANCE hInstance, std::string const& windowName) -> conf::exp::expected<detail::UniqueWindowClass, DWORD>
-{
-    ::WNDCLASS const wcex{.style = CS_OWNDC,
-                          .lpfnWndProc = WndProc,
-                          .cbClsExtra = 0,
-                          .cbWndExtra = sizeof(RenderWindow*), // Reserve space for the Window pointer returned by GetWindowLong
-                          .hInstance = hInstance,
-                          .hIcon = ::LoadIcon(nullptr, IDI_APPLICATION),
-                          .hCursor = ::LoadCursor(nullptr, IDC_ARROW),
-                          .hbrBackground = (HBRUSH)(COLOR_WINDOW + 1),
-                          .lpszMenuName = nullptr,
-                          .lpszClassName = windowName.c_str()};
-
-    // Register class with the game application details
-    ATOM const classAtom = ::RegisterClass(&wcex);
-    if (classAtom == 0)
-    {
-        return conf::exp::unexpected(GetLastError());
-    }
-    return detail::UniqueWindowClass{classAtom};
-}
-
 struct WindowPlacement
 {
     Monitor::PixelDiff x = 0;
@@ -260,7 +338,7 @@ struct WindowPlacement
 auto createWindow(RenderWindow::Config const& config, RenderWindow& window, WindowPlacement const& placement, HINSTANCE hInstance)
     -> conf::exp::expected<HWND, std::string>
 {
-    auto const windowHandle = ::CreateWindow(config.windowName.c_str(),
+    auto const windowHandle = ::CreateWindow(detail::kWindowClassName,
                                              config.windowName.c_str(),
                                              placement.style,
                                              placement.x,
@@ -350,7 +428,8 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
     if (this != &rhs)
     {
         mResizeCallback.reset();
-        // Replace mWindow before mWindowClass so any previously owned HWND is destroyed before its class is unregistered.
+        // Destroy any previously owned HWND before replacing mWindowClass so the window is torn down before its class is unregistered.
+        destroyOwnedWindow(true);
         mWindow = std::exchange(rhs.mWindow, detail::MaybeOwnedHwnd{});
         mWindowClass = std::move(rhs.mWindowClass);
         mHInstance = std::exchange(rhs.mHInstance, std::nullopt);
@@ -359,6 +438,11 @@ RenderWindow& RenderWindow::operator=(RenderWindow&& rhs) noexcept
         setWindowLongPtrIfOwned();
     }
     return *this;
+}
+
+RenderWindow::~RenderWindow() noexcept
+{
+    destroyOwnedWindow(true);
 }
 
 void RenderWindow::setWindowLongPtrIfOwned() noexcept
@@ -379,27 +463,19 @@ void RenderWindow::onNativeWindowDestroyed(HWND const hWnd) noexcept
 
 auto RenderWindow::create(Config const& config) -> Expected
 {
-    using RegisteredComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass>;
-    using CreatedComponents = std::tuple<WindowPlacement, detail::UniqueWindowClass, HWND>;
+    using RegisteredComponents = std::tuple<WindowPlacement, detail::SharedWindowClass>;
+    using CreatedComponents = std::tuple<WindowPlacement, detail::SharedWindowClass, HWND>;
 
     HINSTANCE const hInstance = wil::GetModuleInstanceHandle();
     RenderWindow thisWindow(config);
 
-    auto const registerClassAndIgnoreDuplicates = [&config, hInstance](WindowPlacement placement) -> conf::exp::expected<RegisteredComponents, std::string>
+    auto const acquireSharedClass = [hInstance](WindowPlacement placement) -> conf::exp::expected<RegisteredComponents, std::string>
     {
-        auto const makeTuple = [&placement](detail::UniqueWindowClass classAtom) -> RegisteredComponents
+        auto const makeTuple = [&placement](detail::SharedWindowClass classAtom) -> RegisteredComponents
         { return RegisteredComponents{std::move(placement), std::move(classAtom)}; };
-        auto const ignoreAlreadyRegistered = [&placement](DWORD error) -> conf::exp::expected<RegisteredComponents, DWORD>
-        {
-            if (error == ERROR_CLASS_ALREADY_EXISTS)
-            {
-                return RegisteredComponents{std::move(placement), detail::UniqueWindowClass{}};
-            }
-            return conf::exp::unexpected(error);
-        };
-        auto const toString = [](DWORD error) -> std::string { return GetLastErrorString(error); };
+        auto const toString = [](DWORD const error) -> std::string { return GetLastErrorString(error); };
 
-        return registerClass(hInstance, config.windowName).transform(makeTuple).or_else(ignoreAlreadyRegistered).transform_error(toString);
+        return detail::acquireWindowClass(hInstance).transform(makeTuple).transform_error(toString);
     };
 
     auto const constructWindow = [&config, &thisWindow, hInstance](RegisteredComponents&& registered) -> conf::exp::expected<CreatedComponents, std::string>
@@ -413,7 +489,7 @@ auto RenderWindow::create(Config const& config) -> Expected
         return CreatedComponents{std::move(placement), std::move(classAtom), windowResult.value()};
     };
 
-    auto components = resolveWindowPlacement(config).and_then(registerClassAndIgnoreDuplicates).and_then(constructWindow);
+    auto components = resolveWindowPlacement(config).and_then(acquireSharedClass).and_then(constructWindow);
 
     if (!components)
     {
@@ -605,16 +681,55 @@ void RenderWindow::resize()
     }
 }
 
-void RenderWindow::close() noexcept
+void RenderWindow::destroyOwnedWindow(bool const isDestructor) noexcept
 {
     auto* const owned = std::get_if<wil::unique_hwnd>(&mWindow);
-    if (bool const hasOwnedWindow = owned != nullptr && static_cast<bool>(*owned); !hasOwnedWindow)
+    if (owned == nullptr)
     {
         return;
     }
 
-    wil::unique_hwnd localWindow{owned->release()};
-    ::SetWindowLongPtr(localWindow.get(), 0, 0);
+    if (HWND const hWnd = owned->get(); hWnd != nullptr)
+    {
+        DWORD const ownerThreadId = ::GetWindowThreadProcessId(hWnd, nullptr);
+        if (ownerThreadId == ::GetCurrentThreadId())
+        {
+            ::SetWindowLongPtr(hWnd, 0, 0);
+            if (::DestroyWindow(hWnd) != FALSE || ::IsWindow(hWnd) == FALSE)
+            {
+                (void)owned->release();
+                mWindowClass.reset();
+            }
+            else if (isDestructor)
+            {
+                (void)owned->release();
+                mWindowClass.reset();
+            }
+            return;
+        }
+
+        // Win32 rejects DestroyWindow from a non-owning thread; schedule closure on the creating thread instead.
+        if (isDestructor)
+        {
+            ::SetWindowLongPtr(hWnd, 0, 0);
+            (void)owned->release();
+            (void)::PostMessage(hWnd, WM_CLOSE, 0, 0);
+            mWindowClass.reset();
+        }
+        else
+        {
+            // Retain ownership and the class reference until the creating thread processes WM_CLOSE / WM_NCDESTROY.
+            (void)::PostMessage(hWnd, WM_CLOSE, 0, 0);
+        }
+        return;
+    }
+
+    mWindowClass.reset();
+}
+
+void RenderWindow::close() noexcept
+{
+    destroyOwnedWindow(false);
 }
 
 } // namespace morpheus::gfx::win32
