@@ -32,6 +32,8 @@ set(EXTERNIS_GIT_REPOSITORY "https://github.com/royjacobson/externis.git" CACHE 
 mark_as_advanced(EXTERNIS_GIT_REPOSITORY)
 set(EXTERNIS_GIT_TAG "8183b75fee573b6ab013485846c58a4546f15491" CACHE STRING "Git commit or tag to check out for the Externis GCC plugin.")
 mark_as_advanced(EXTERNIS_GIT_TAG)
+option(TIME_TRACE_MSVC_DETAILED "Enable detailed MSVC compile-time diagnostics (/d1reportTime and /d2cgsummary) when supported." OFF)
+mark_as_advanced(TIME_TRACE_MSVC_DETAILED)
 
 
 #[=======================================================================[.rst:
@@ -282,10 +284,37 @@ function(time_trace_detect_compiler_flags)
             "-fplugin=${_externis_plugin_path}"
             "-fplugin-arg-externis-trace-dir=${_externis_trace_dir}"
         )
+    elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+        check_cxx_compiler_flag("/Bt+" TIME_TRACE_HAS_MSVC_BT)
+        if (NOT TIME_TRACE_HAS_MSVC_BT)
+            message(FATAL_ERROR
+                "ENABLE_TIME_TRACE is ON, but MSVC (${CMAKE_CXX_COMPILER_VERSION}) does not support /Bt+.")
+        endif()
+
+        set(detectedBackend "msvc-bt")
+        list(APPEND detectedFlags "/Bt+")
+
+        if (TIME_TRACE_MSVC_DETAILED)
+            check_cxx_compiler_flag("/d1reportTime" TIME_TRACE_HAS_MSVC_D1_REPORT_TIME)
+            if (TIME_TRACE_HAS_MSVC_D1_REPORT_TIME)
+                list(APPEND detectedFlags "/d1reportTime")
+            else()
+                message(WARNING
+                    "MSVC (${CMAKE_CXX_COMPILER_VERSION}) does not support /d1reportTime; ignoring.")
+            endif()
+
+            check_cxx_compiler_flag("/d2cgsummary" TIME_TRACE_HAS_MSVC_D2_CGSUMMARY)
+            if (TIME_TRACE_HAS_MSVC_D2_CGSUMMARY)
+                list(APPEND detectedFlags "/d2cgsummary")
+            else()
+                message(WARNING
+                    "MSVC (${CMAKE_CXX_COMPILER_VERSION}) does not support /d2cgsummary; ignoring.")
+            endif()
+        endif()
     else()
         message(FATAL_ERROR
             "ENABLE_TIME_TRACE is not yet supported for compiler '${CMAKE_CXX_COMPILER_ID}'. "
-            "Currently supported compilers: Clang, AppleClang, IntelLLVM (-ftime-trace), GNU (Externis).")
+            "Currently supported compilers: Clang, AppleClang, IntelLLVM (-ftime-trace), GNU (Externis), MSVC (/Bt+).")
     endif()
 
     if (NOT ARGS_QUIET)

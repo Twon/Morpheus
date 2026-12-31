@@ -16,7 +16,7 @@
 # OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #
 
-"""Convert compile-time trace reports (ClangBuildAnalyzer or GCC Externis) into Bencher Metric Format (BMF) JSON."""
+"""Convert compile-time trace reports (ClangBuildAnalyzer, GCC Externis, or MSVC /Bt+) into Bencher Metric Format (BMF) JSON."""
 
 from __future__ import annotations
 
@@ -40,6 +40,8 @@ CODEGEN_RE = re.compile(r"Codegen\s*&\s*opts\s*\(backend\):\s*([\d.]+)\s*(s|ms|u
 EXTERNIS_BACKEND_CATEGORIES = frozenset(
     {"GIMPLE_PASS", "RTL_PASS", "SIMPLE_IPA_PASS", "IPA_PASS", "IPA_PAS"}
 )
+
+MSVC_BT_RE = re.compile(r"time\([^)]*?(c1xx|c1|c2)\.dll\)=([\d.]+)s\b", re.IGNORECASE)
 
 
 def to_nanoseconds(value: str, unit: str) -> float:
@@ -196,6 +198,44 @@ def parse_externis_directory(externis_dir: Path) -> tuple[dict[str, list[dict[st
     return bmf, summary
 
 
+def parse_msvc_bt_log(log_text: str) -> tuple[dict[str, list[dict[str, object]]], str]:
+    total_frontend_ns = 0.0
+    total_backend_ns = 0.0
+    frontend_count = 0
+    backend_count = 0
+
+    for match in MSVC_BT_RE.finditer(log_text):
+        dll = match.group(1).lower()
+        duration_ns = float(match.group(2)) * 1_000_000_000.0
+        if dll in ("c1xx", "c1"):
+            total_frontend_ns += duration_ns
+            frontend_count += 1
+        elif dll == "c2":
+            total_backend_ns += duration_ns
+            backend_count += 1
+
+    tu_count = max(frontend_count, backend_count)
+    if tu_count == 0:
+        raise ValueError(
+            "Could not find any MSVC /Bt+ timing lines (time(...c1xx.dll)=...s / c2.dll) in build log."
+        )
+
+    bmf = build_bmf(total_frontend_ns, total_backend_ns, tu_count)
+    total_s = (total_frontend_ns + total_backend_ns) / 1e9
+    frontend_s = total_frontend_ns / 1e9
+    backend_s = total_backend_ns / 1e9
+    avg_ms = ((total_frontend_ns + total_backend_ns) / tu_count) / 1e6
+
+    summary = (
+        f"MSVC /Bt+ trace summary ({tu_count} translation units):\n"
+        f"  Parsing / Frontend (c1xx/c1): {frontend_s:.2f} s\n"
+        f"  Codegen & Opts (c2):          {backend_s:.2f} s\n"
+        f"  Total Compile Time:           {total_s:.2f} s\n"
+        f"  Average per TU:               {avg_ms:.1f} ms\n"
+    )
+    return bmf, summary
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Convert compile-time trace reports into Bencher Metric Format (BMF) JSON."
@@ -205,13 +245,19 @@ def main(argv: list[str] | None = None) -> int:
         "--input",
         type=Path,
         default=None,
-        help="Path to ClangBuildAnalyzer text report (defaults to stdin when --externis-dir is not set).",
+        help="Path to ClangBuildAnalyzer text report (defaults to stdin when no other source flag is set).",
     )
     source_group.add_argument(
         "--externis-dir",
         type=Path,
         default=None,
         help="Directory containing GCC Externis .json trace files.",
+    )
+    source_group.add_argument(
+        "--msvc-log",
+        type=Path,
+        default=None,
+        help="Path to MSVC build log containing /Bt+ timing output.",
     )
     parser.add_argument(
         "--output",
@@ -223,13 +269,16 @@ def main(argv: list[str] | None = None) -> int:
         "--summary-output",
         type=Path,
         default=None,
-        help="Optional path to write a human-readable summary report (supported with --externis-dir).",
+        help="Optional path to write a human-readable summary report (supported with --externis-dir and --msvc-log).",
     )
     args = parser.parse_args(argv)
 
     summary_text: str | None = None
     if args.externis_dir is not None:
         bmf, summary_text = parse_externis_directory(args.externis_dir)
+    elif args.msvc_log is not None:
+        log_text = args.msvc_log.read_text(encoding="utf-8", errors="replace")
+        bmf, summary_text = parse_msvc_bt_log(log_text)
     elif args.input is not None:
         report_text = args.input.read_text(encoding="utf-8")
         bmf = parse_clang_build_analyzer_report(report_text)
