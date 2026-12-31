@@ -45,11 +45,16 @@
      */
     #define MORPHEUS_VISUALSTUDIO_COMPILER                        7
 
+    /*! \def MORPHEUS_FTLC_COMPILER
+            This token is used to signify the use of the FTLC C++ compiler.
+     */
+    #define MORPHEUS_FTLC_COMPILER                                8
+
     /*! \def MORPHEUS_UNKNOWN_COMPILER
             This token is used to signify the use of the current compiler is unknown and as
             such is not supported.
      */
-    #define MORPHEUS_UNKNOWN_COMPILER                             8
+    #define MORPHEUS_UNKNOWN_COMPILER                             9
 
     /*! \def MORPHEUS_COMPILER_VERSION_NUMBER
             This is a macro which can be used to generate a compiler number composed of the
@@ -65,7 +70,15 @@
             This token is used to numerate the version of the current compiler
             (denoted by MORPHEUS_COMPILER)
      */
-    #if defined(__INTEL_COMPILER)
+    #if defined(__FTLC__)
+
+        #define MORPHEUS_COMPILER MORPHEUS_FTLC_COMPILER
+        #define MORPHEUS_COMP_VER                                                                                      \
+            MORPHEUS_COMPILER_VERSION_NUMBER(__FTLC_MAJOR__, __FTLC_MINOR__, __FTLC_PATCHLEVEL__)
+        #define MORPHEUS_INTEL_COMPILER_FOR_WINDOWS 0
+        #define MORPHEUS_INTEL_COMPILER_FOR_LINUX   0
+
+    #elif defined(__INTEL_COMPILER)
 
         #define MORPHEUS_COMPILER MORPHEUS_ICC_COMPILER
         #if defined(__ICL)
@@ -162,8 +175,8 @@
             GCC compiler.
      */
     #define MORPHEUS_IS_GCC_COMPATIBLE_COMPILER                                                                        \
-        ((MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER) || MORPHEUS_IS_CLANG_COMPILER ||                                \
-            (MORPHEUS_INTEL_COMPILER_FOR_LINUX))
+        ((MORPHEUS_COMPILER == MORPHEUS_GNUC_COMPILER) || (MORPHEUS_COMPILER == MORPHEUS_FTLC_COMPILER) ||             \
+            MORPHEUS_IS_CLANG_COMPILER || (MORPHEUS_INTEL_COMPILER_FOR_LINUX))
 
     /*! \def MORPHEUS_IS_VISUALSTUDIO_COMPATIBLE_COMPILER
             This is a macro which can be used with preprocessor directives to conditionally

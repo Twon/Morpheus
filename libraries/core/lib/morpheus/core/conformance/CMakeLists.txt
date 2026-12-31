@@ -35,6 +35,7 @@ morpheus_conformance_check(
     MSVC_VERSION "19.26"
     GNU_VERSION "14"
     ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
+    FTLC_VERSION "0.5"
 )
 
 morpheus_conformance_check(
@@ -44,6 +45,7 @@ morpheus_conformance_check(
     CLANG_VERSION "17"
     APPLECLANG_VERSION "15"
     ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
+    FTLC_VERSION "0.5"
 )
 
 # Used for <format> and <print> support, so take the greatest version of both from https://en.cppreference.com/w/cpp/compiler_support
@@ -53,6 +55,7 @@ morpheus_conformance_check(
     GNU_VERSION "14"
     CLANG_VERSION "19"
     ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
+    FTLC_VERSION "0.5"
 )
 
 morpheus_conformance_check(
@@ -61,6 +64,7 @@ morpheus_conformance_check(
     GNU_VERSION "16"
     CLANG_VERSION "18"
     APPLECLANG_VERSION "15"
+    FTLC_VERSION "0.5"
 )
 
 morpheus_conformance_check(
@@ -69,6 +73,7 @@ morpheus_conformance_check(
     GNU_VERSION "14"
     CLANG_VERSION "19"
     ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
+    FTLC_VERSION "0.5"
 )
 
 morpheus_conformance_check(
@@ -78,6 +83,7 @@ morpheus_conformance_check(
     CLANG_VERSION "16"
     APPLECLANG_VERSION "15"
     ${MORPHEUS_INTELLLVM_WINDOWS_CONFORMANCE_ARGS}
+    FTLC_VERSION "0.5"
 )
 
 morpheus_conformance_check(
@@ -123,7 +129,7 @@ endif (NOT ${VALUE_TYPES_SUPPORTED})
 find_package(scn REQUIRED)
 
 # GCC 12 and later (and IntelLLVM using libstdc++ on Linux) must be compiled with support for stacktrace for it to be usable: https://stackoverflow.com/questions/72341483/how-can-i-generate-a-c23-stacktrace-with-gcc-12-1
-if((${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" AND ${CMAKE_CXX_COMPILER_VERSION} VERSION_GREATER_EQUAL 12) OR
+if((${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" AND NOT MORPHEUS_COMPILER_IS_FTLC AND ${CMAKE_CXX_COMPILER_VERSION} VERSION_GREATER_EQUAL 12) OR
    (${CMAKE_CXX_COMPILER_ID} STREQUAL "IntelLLVM" AND LINUX))
     include(CheckCXXSymbolExists)
     check_cxx_symbol_exists(_GLIBCXX_HAVE_STACKTRACE "version" GCC_STACKTRACE_SUPPORTED)

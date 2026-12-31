@@ -13,7 +13,10 @@ TEST_CASE("Explicitly check compiler detection macros", "[morpheus.base.compiler
     STATIC_REQUIRE(MORPHEUS_COMPILER != MORPHEUS_UNKNOWN_COMPILER);
     STATIC_REQUIRE(MORPHEUS_COMP_VER > 0);
     STATIC_REQUIRE((MORPHEUS_IS_GCC_COMPATIBLE_COMPILER) || (MORPHEUS_IS_VISUALSTUDIO_COMPATIBLE_COMPILER));
-#if defined(__INTEL_LLVM_COMPILER)
+#if defined(__FTLC__)
+    STATIC_REQUIRE(MORPHEUS_COMPILER == MORPHEUS_FTLC_COMPILER);
+    STATIC_REQUIRE(MORPHEUS_IS_GCC_COMPATIBLE_COMPILER);
+#elif defined(__INTEL_LLVM_COMPILER)
     STATIC_REQUIRE(MORPHEUS_IS_INTEL_COMPILER);
     STATIC_REQUIRE(MORPHEUS_IS_INTEL_LLVM_COMPILER);
     STATIC_REQUIRE(!MORPHEUS_IS_CLANG_COMPILER);
@@ -22,7 +25,6 @@ TEST_CASE("Explicitly check compiler detection macros", "[morpheus.base.compiler
     STATIC_REQUIRE(MORPHEUS_COMPILER == MORPHEUS_ICC_COMPILER);
 #endif
 }
-
 TEST_CASE("Explicitly check compiler feature flags requirements for language features", "[morpheus.base.compilers.features.language]")
 {
     STATIC_REQUIRE(__cpp_attributes >= 200809L); // attribute support.
