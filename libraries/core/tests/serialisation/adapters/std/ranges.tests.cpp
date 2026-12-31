@@ -1,7 +1,9 @@
+#include "morpheus/core/conformance/hive.hpp"
 #include "morpheus/core/conformance/ranges.hpp"
 #include "morpheus/core/serialisation/adapters/std/array.hpp"
 #include "morpheus/core/serialisation/adapters/std/deque.hpp"
 #include "morpheus/core/serialisation/adapters/std/forward_list.hpp"
+#include "morpheus/core/serialisation/adapters/std/hive.hpp"
 #include "morpheus/core/serialisation/adapters/std/list.hpp"
 #include "morpheus/core/serialisation/adapters/std/ranges.hpp"
 #include "morpheus/core/serialisation/adapters/std/set.hpp"
@@ -36,6 +38,7 @@ TEMPLATE_TEST_CASE("Verify serialisation of sequence containers std::ranges",
                    "[morpheus.serialisation.ranges.serialise.sequence_containers]",
                    (std::array<int, 5>),
                    std::deque<int>,
+                   conf::hv::hive<int>,
                    std::list<int>,
                    std::set<int>,
                    std::unordered_set<int>,
