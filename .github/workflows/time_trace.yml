@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-24.04 # Matches cmake.yml Clang-22 cache key and avoids ubuntu-26.04 CMake/libc++ issues.
     env:
       BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
-      BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY || secrets.BENCHER_API_TOKEN }}
+      BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
@@ -167,7 +167,7 @@ jobs:
 
       - name: Install Bencher
         if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: bencherdev/bencher@main
+        uses: bencherdev/bencher@v0.6.24
 
       - name: Report Compile Times to Bencher
         if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
