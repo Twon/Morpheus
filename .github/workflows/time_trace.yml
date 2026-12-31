@@ -47,7 +47,7 @@ env:
 
 jobs:
   clang-time-trace:
-    name: Clang ${{ env.COMPILER_VERSION }} Time Trace (${{ inputs.build_type || 'Release' }})
+    name: Clang 22 Time Trace (${{ inputs.build_type || 'Release' }})
     runs-on: ubuntu-24.04 # Matches cmake.yml Clang-22 cache key and avoids ubuntu-26.04 CMake/libc++ issues.
     env:
       BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
