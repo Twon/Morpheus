@@ -110,7 +110,10 @@ jobs:
     needs: [pre-commit, integrity-checks]
     permissions:
       contents: read
+      checks: write
+      pull-requests: write
     uses: ./.github/workflows/time_trace.yml
+    secrets: inherit
 
   # Gate 3: CMake build across all compilers
   cmake:
