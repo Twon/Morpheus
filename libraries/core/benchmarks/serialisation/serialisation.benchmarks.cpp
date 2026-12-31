@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -148,7 +149,7 @@ void benchmarkFormat(std::string const& label, Monster const& monster, Args... e
         REQUIRE(reader.template deserialise<Monster>() == monster);
     }
 
-    INFO(label << " payload size: " << encoded.size() << " bytes");
+    std::cout << label << " payload size: " << encoded.size() << " bytes\n";
 
     BENCHMARK(label + " serialise")
     {
