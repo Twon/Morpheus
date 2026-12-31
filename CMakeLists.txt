@@ -71,6 +71,7 @@ include(morpheus_add_tests)
 include(mutation)
 include(sanitisers)
 include(third_party)
+include(time_trace)
 
 find_package(ClangTidy)
 find_package(IWYU)
@@ -136,4 +137,8 @@ endif()
 
 if (ENABLE_FUZZING)
     enable_fuzzing()
+endif()
+
+if (ENABLE_TIME_TRACE)
+    enable_time_trace()
 endif()
