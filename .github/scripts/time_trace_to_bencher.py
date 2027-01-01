@@ -41,7 +41,7 @@ EXTERNIS_BACKEND_CATEGORIES = frozenset(
     {"GIMPLE_PASS", "RTL_PASS", "SIMPLE_IPA_PASS", "IPA_PASS", "IPA_PAS"}
 )
 
-MSVC_BT_RE = re.compile(r"time\([^)]*?(c1xx|c1|c2)\.dll\)=([\d.]+)s\b", re.IGNORECASE)
+MSVC_BT_RE = re.compile(r"time\([^\r\n]*?(c1xx|c1|c2)\.dll\)=([\d.]+)s\b", re.IGNORECASE)
 
 
 def to_nanoseconds(value: str, unit: str) -> float:

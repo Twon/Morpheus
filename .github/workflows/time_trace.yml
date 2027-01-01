@@ -394,8 +394,8 @@ jobs:
         uses: ./.github/actions/conan-cache-save
 
   msvc-time-trace:
-    name: MSVC 2019 Time Trace (${{ inputs.build_type || 'Release' }})
-    runs-on: windows-latest # Matches cmake.yml Visual Studio 2019 cache key.
+    name: MSVC Time Trace (${{ inputs.build_type || 'Release' }})
+    runs-on: windows-latest # Matches cmake.yml Windows MSVC cache key.
     env:
       BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
       MSVC_COMPILER_VERSION: 16
@@ -432,6 +432,17 @@ jobs:
           conan-compiler: msvc
           cppstd: ${{ env.MSVC_CPPSTD }}
           generator: "Ninja Multi-Config"
+
+      - name: Detect Active MSVC Version
+        shell: bash
+        run: |
+          set -euo pipefail
+          DETECTED="$(grep -E '^compiler\.version=' .conan2/profiles/default 2>/dev/null | head -n 1 | cut -d= -f2 | tr -d '\r ' || true)"
+          if [ -z "${DETECTED}" ]; then
+            DETECTED="${MSVC_COMPILER_VERSION}"
+          fi
+          echo "Detected MSVC version: ${DETECTED}"
+          echo "DETECTED_MSVC_VERSION=${DETECTED}" >> "${GITHUB_ENV}"
 
       - name: Conan Install
         shell: bash
@@ -475,7 +486,7 @@ jobs:
           cat "${REPORT_DIR}/time_trace_report.txt"
 
           {
-            echo "## Compile-Time Profile (MSVC 2019 /Bt+ & vcperf, ${BUILD_TYPE})"
+            echo "## Compile-Time Profile (MSVC ${DETECTED_MSVC_VERSION} /Bt+ & vcperf, ${BUILD_TYPE})"
             echo ""
             echo '```text'
             cat "${REPORT_DIR}/time_trace_report.txt"
@@ -497,7 +508,7 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_TYPE_LOWER="$(echo "${BUILD_TYPE}" | tr '[:upper:]' '[:lower:]')"
-          TESTBED="windows-latest-msvc-${MSVC_COMPILER_VERSION}-${BUILD_TYPE_LOWER}"
+          TESTBED="windows-latest-msvc-${DETECTED_MSVC_VERSION}-${BUILD_TYPE_LOWER}"
           BMF_FILE="build/time_trace/bencher_results.json"
 
           BENCHER_ARGS=(
@@ -535,7 +546,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: time-trace-msvc-${{ env.MSVC_COMPILER_VERSION }}-${{ env.BUILD_TYPE }}
+          name: time-trace-msvc-${{ env.DETECTED_MSVC_VERSION || env.MSVC_COMPILER_VERSION }}-${{ env.BUILD_TYPE }}
           path: build/time_trace
           if-no-files-found: warn
 
