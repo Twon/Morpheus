@@ -38,6 +38,8 @@ on:
 
 permissions:
   contents: read
+  checks: write
+  pull-requests: write
 
 env:
   COMPILER_VERSION: 22
@@ -51,6 +53,7 @@ jobs:
     runs-on: ubuntu-24.04 # Matches cmake.yml Clang-22 cache key and avoids ubuntu-26.04 CMake/libc++ issues.
     env:
       BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
+      BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
@@ -138,6 +141,10 @@ jobs:
 
           ClangBuildAnalyzer --analyze "${REPORT_DIR}/time_trace.bin" | tee "${REPORT_DIR}/time_trace_report.txt"
 
+          python3 .github/scripts/time_trace_to_bencher.py \
+            --input "${REPORT_DIR}/time_trace_report.txt" \
+            --output "${REPORT_DIR}/bencher_results.json"
+
           # Bundle per-translation-unit .json traces for inspection in https://ui.perfetto.dev/
           TRACE_LIST="$(mktemp)"
           find "${BUILD_DIR}" -path '*/CMakeFiles/*.dir/*.json' -print0 > "${TRACE_LIST}"
@@ -157,6 +164,55 @@ jobs:
             echo '```'
             echo "</details>"
           } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Install Bencher
+        if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: bencherdev/bencher@v0.6.24
+
+      - name: Report Compile Times to Bencher
+        if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        env:
+          BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT || 'morpheus' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          BUILD_TYPE_LOWER="$(echo "${BUILD_TYPE}" | tr '[:upper:]' '[:lower:]')"
+          TESTBED="ubuntu-24.04-clang-${COMPILER_VERSION}-${BUILD_TYPE_LOWER}"
+          BMF_FILE="build/${BUILD_TYPE}/time_trace/bencher_results.json"
+
+          BENCHER_ARGS=(
+            --project "${BENCHER_PROJECT}"
+            --key "${BENCHER_API_KEY}"
+            --testbed "${TESTBED}"
+            --threshold-measure latency
+            --threshold-metric value
+            --threshold-test percentage
+            --threshold-max-sample-size 30
+            --threshold-upper-boundary 0.15
+            --adapter json
+            --file "${BMF_FILE}"
+            --github-actions "${GITHUB_TOKEN}"
+          )
+
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            BENCHER_ARGS+=(
+              --branch "${GITHUB_HEAD_REF}"
+              --hash "${PR_HEAD_SHA}"
+              --start-point "${GITHUB_BASE_REF}"
+              --start-point-hash "${PR_BASE_SHA}"
+              --start-point-reset
+            )
+          else
+            BENCHER_ARGS+=(
+              --branch "${GITHUB_REF_NAME}"
+              --hash "${GITHUB_SHA}"
+            )
+          fi
+
+          bencher run "${BENCHER_ARGS[@]}"
 
       - name: Upload Time Trace Artifacts
         if: always()
