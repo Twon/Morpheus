@@ -95,24 +95,32 @@ function(time_trace_prepare_externis)
     set(_externis_src_dir "${_externis_dir}/src")
     set(_externis_build_dir "${_externis_dir}/build")
     set(_externis_binary_path "${_externis_build_dir}/externis.so")
+    set(_externis_stamp_file "${_externis_dir}/source_stamp.txt")
+    set(_externis_expected_stamp "${EXTERNIS_GIT_REPOSITORY}\n${EXTERNIS_GIT_TAG}\n")
 
-    if (NOT EXISTS "${_externis_binary_path}")
+    set(_externis_needs_build TRUE)
+    if (EXISTS "${_externis_binary_path}" AND EXISTS "${_externis_stamp_file}")
+        file(READ "${_externis_stamp_file}" _externis_recorded_stamp)
+        if (_externis_recorded_stamp STREQUAL "${_externis_expected_stamp}")
+            set(_externis_needs_build FALSE)
+        endif()
+    endif()
+
+    if (_externis_needs_build)
         find_program(GIT_EXECUTABLE git REQUIRED)
 
-        if (NOT EXISTS "${_externis_src_dir}/.git")
-            file(REMOVE_RECURSE "${_externis_src_dir}")
-            if (NOT ARGS_QUIET)
-                message(STATUS "Externis: Cloning ${EXTERNIS_GIT_REPOSITORY} (${EXTERNIS_GIT_TAG})...")
-            endif()
-            execute_process(
-                COMMAND "${GIT_EXECUTABLE}" clone "${EXTERNIS_GIT_REPOSITORY}" "${_externis_src_dir}"
-                COMMAND_ERROR_IS_FATAL ANY
-            )
-            execute_process(
-                COMMAND "${GIT_EXECUTABLE}" -C "${_externis_src_dir}" checkout --detach "${EXTERNIS_GIT_TAG}"
-                COMMAND_ERROR_IS_FATAL ANY
-            )
+        file(REMOVE_RECURSE "${_externis_src_dir}" "${_externis_build_dir}")
+        if (NOT ARGS_QUIET)
+            message(STATUS "Externis: Cloning ${EXTERNIS_GIT_REPOSITORY} (${EXTERNIS_GIT_TAG})...")
         endif()
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" clone "${EXTERNIS_GIT_REPOSITORY}" "${_externis_src_dir}"
+            COMMAND_ERROR_IS_FATAL ANY
+        )
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" -C "${_externis_src_dir}" checkout --detach "${EXTERNIS_GIT_TAG}"
+            COMMAND_ERROR_IS_FATAL ANY
+        )
 
         if (NOT ARGS_QUIET)
             message(STATUS "Externis: Building GCC plugin against ${_gcc_plugin_dir}...")
@@ -138,6 +146,7 @@ function(time_trace_prepare_externis)
             COMMAND "${CMAKE_COMMAND}" --build "${_externis_build_dir}" --target externis
             COMMAND_ERROR_IS_FATAL ANY
         )
+        file(WRITE "${_externis_stamp_file}" "${_externis_expected_stamp}")
     endif()
 
     if (NOT EXISTS "${_externis_binary_path}")
@@ -243,22 +252,31 @@ function(time_trace_detect_compiler_flags)
         set(_externis_trace_dir "${CMAKE_BINARY_DIR}/time_trace/gcc")
         file(MAKE_DIRECTORY "${_externis_trace_dir}")
 
+        # Probe in a dedicated scratch directory so reconfiguring never deletes real build traces,
+        # and invalidate the cached probe result whenever the plugin path changes.
+        if (NOT "${_TIME_TRACE_PROBED_EXTERNIS_PLUGIN}" STREQUAL "${_externis_plugin_path}")
+            unset(TIME_TRACE_HAS_EXTERNIS CACHE)
+        endif()
+
+        set(_externis_probe_dir "${CMAKE_BINARY_DIR}/CMakeFiles/externis_probe")
+        file(MAKE_DIRECTORY "${_externis_probe_dir}")
         set(_externis_probe_flags
-            "-fplugin=${_externis_plugin_path} -fplugin-arg-externis-trace-dir=${_externis_trace_dir}"
+            "-fplugin=${_externis_plugin_path} -fplugin-arg-externis-trace-dir=${_externis_probe_dir}"
         )
         check_cxx_compiler_flag("${_externis_probe_flags}" TIME_TRACE_HAS_EXTERNIS)
+        file(REMOVE_RECURSE "${_externis_probe_dir}")
+
         if (NOT TIME_TRACE_HAS_EXTERNIS)
             message(FATAL_ERROR
                 "ENABLE_TIME_TRACE is ON, but GCC (${CMAKE_CXX_COMPILER_VERSION}) failed to load "
                 "Externis plugin '${_externis_plugin_path}'.")
         endif()
+        set(_TIME_TRACE_PROBED_EXTERNIS_PLUGIN "${_externis_plugin_path}" CACHE INTERNAL
+            "Externis plugin path validated by TIME_TRACE_HAS_EXTERNIS.")
 
-        # Remove any trace file emitted by the compiler flag probe itself.
-        file(GLOB _probe_traces "${_externis_trace_dir}/trace_*.json")
-        if (_probe_traces)
-            file(REMOVE ${_probe_traces})
-        endif()
-
+        # Note: Externis writes random trace_XXXXXX.json filenames into time_trace/gcc, so
+        # incremental rebuilds accumulate superseded traces. Run the `time-trace-clean` target
+        # followed by a full rebuild when capturing clean profiles locally.
         set(detectedBackend "gcc-externis")
         list(APPEND detectedFlags
             "-fplugin=${_externis_plugin_path}"

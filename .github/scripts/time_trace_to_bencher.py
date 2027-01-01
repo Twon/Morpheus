@@ -38,7 +38,7 @@ PARSING_RE = re.compile(r"Parsing\s*\(frontend\):\s*([\d.]+)\s*(s|ms|us|ns)\b")
 CODEGEN_RE = re.compile(r"Codegen\s*&\s*opts\s*\(backend\):\s*([\d.]+)\s*(s|ms|us|ns)\b")
 
 EXTERNIS_BACKEND_CATEGORIES = frozenset(
-    {"GIMPLE_PASS", "RTL_PASS", "SIMPLE_IPA_PASS", "IPA_PASS"}
+    {"GIMPLE_PASS", "RTL_PASS", "SIMPLE_IPA_PASS", "IPA_PASS", "IPA_PAS"}
 )
 
 
@@ -109,8 +109,9 @@ def _parse_single_externis_trace(trace_path: Path) -> tuple[float, float]:
     if not events:
         return 0.0, 0.0
 
-    # Externis writes timestamps in nanoseconds ("displayTimeUnit": "ns").
-    unit_scale = 1.0 if data.get("displayTimeUnit", "ns") == "ns" else 1_000.0
+    # Chrome Trace Event Format always encodes `ts` in microseconds (Externis output.cc
+    # multiplies nanosecond timestamps by 0.001 even though displayTimeUnit is "ns").
+    unit_scale = 1_000.0
 
     starts_by_uid: dict[object, tuple[str, float]] = {}
     tu_intervals: list[tuple[float, float]] = []
@@ -187,10 +188,10 @@ def parse_externis_directory(externis_dir: Path) -> tuple[dict[str, list[dict[st
 
     summary = (
         f"Externis trace summary ({parsed_count} translation units):\n"
-        f"  Parsing / Frontend:      {frontend_s:.2f} s\n"
-        f"  Codegen & Opts (Passes): {backend_s:.2f} s\n"
-        f"  Total Compile Time:      {total_s:.2f} s\n"
-        f"  Average per TU:          {avg_ms:.1f} ms\n"
+        f"  Frontend / Remainder:           {frontend_s:.2f} s\n"
+        f"  Codegen & Opts (passes >= 1ms): {backend_s:.2f} s\n"
+        f"  Total Compile Time:             {total_s:.2f} s\n"
+        f"  Average per TU:                 {avg_ms:.1f} ms\n"
     )
     return bmf, summary
 
