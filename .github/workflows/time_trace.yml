@@ -37,7 +37,7 @@ on:
           - Debug
 
 permissions:
-  contents: read
+  contents: write
   checks: write
   pull-requests: write
 
@@ -597,14 +597,59 @@ jobs:
             gh run download "${BASE_RUN_ID}" --pattern 'time-trace-*' --dir baseline_artifacts || true
           fi
 
-      - name: Generate Compile-Time Breakdown Report
+      - name: Stage Per-TU Flame Graphs for GitHub Pages
+        if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/time_trace_report.py \
-            --current-dir current_artifacts \
-            --baseline-dir baseline_artifacts \
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            RUN_SLUG="pr-${PR_NUMBER}"
+          else
+            RUN_SLUG="main"
+          fi
+          OWNER="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          REPO_NAME="${GITHUB_REPOSITORY#*/}"
+          PAGES_BASE_URL="https://${OWNER}.github.io/${REPO_NAME}/traces"
+
+          python3 .github/scripts/time_trace_publish.py \
+            --artifacts-dir current_artifacts \
+            --output-dir gh_pages_traces \
+            --run-slug "${RUN_SLUG}"
+
+          echo "TRACE_RUN_SLUG=${RUN_SLUG}" >> "${GITHUB_ENV}"
+          echo "TRACE_PAGES_BASE_URL=${PAGES_BASE_URL}" >> "${GITHUB_ENV}"
+
+      - name: Deploy Flame Graphs to GitHub Pages
+        if: env.TRACE_RUN_SLUG != '' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        uses: peaceiris/actions-gh-pages@v3.9.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./gh_pages_traces
+          destination_dir: traces
+          keep_files: true
+          commit_message: "Update compile-time traces (${{ env.TRACE_RUN_SLUG }})"
+
+      - name: Generate Compile-Time Breakdown Report
+        shell: bash
+        env:
+          RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          set -euo pipefail
+          REPORT_ARGS=(
+            --current-dir current_artifacts
+            --baseline-dir baseline_artifacts
+            --run-url "${RUN_URL}"
             --output time_trace_report.md
+          )
+          if [ -n "${TRACE_PAGES_BASE_URL:-}" ] && [ -n "${TRACE_RUN_SLUG:-}" ]; then
+            REPORT_ARGS+=(
+              --pages-base-url "${TRACE_PAGES_BASE_URL}"
+              --run-slug "${TRACE_RUN_SLUG}"
+            )
+          fi
+          python3 .github/scripts/time_trace_report.py "${REPORT_ARGS[@]}"
           cat time_trace_report.md >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Post or Update Sticky PR Comment

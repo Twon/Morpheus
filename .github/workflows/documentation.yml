@@ -91,6 +91,7 @@ jobs:
         with:
           github_token: ${{ github.token }}
           publish_dir: "./build/documentation/sphinx"
+          exclude_assets: "traces"
 
       - name: Cache Conan Save
         uses: ./.github/actions/conan-cache-save

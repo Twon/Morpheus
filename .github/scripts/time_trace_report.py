@@ -22,9 +22,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 STICKY_MARKER = "<!-- morpheus-time-trace-report -->"
 
@@ -97,18 +99,58 @@ def compute_runner_scale_factor(
     return scale if scale > 0.0 else 1.0
 
 
+def _slugify_compiler(label: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+    return slug or "compiler"
+
+
+def _safe_tu_rel_path(tu_path: str) -> str:
+    cleaned = tu_path.replace("\\", "/").lstrip("/")
+    parts = [p for p in cleaned.split("/") if p not in ("", ".", "..")]
+    return "/".join(parts) or "unknown"
+
+
+def _profile_link_cell(
+    label: str,
+    tu: str,
+    stats: dict[str, object],
+    pages_base_url: str | None,
+    run_slug: str | None,
+    run_url: str | None,
+) -> str:
+    if pages_base_url and run_slug and stats.get("trace_file"):
+        compiler_slug = _slugify_compiler(label)
+        rel_trace = f"{run_slug}/{compiler_slug}/{_safe_tu_rel_path(tu)}.json.gz"
+        viewer_url = (
+            f"{pages_base_url.rstrip('/')}/viewer.html"
+            f"?trace={quote(rel_trace, safe='/')}&title={quote(f'{label}: {tu}', safe='')}"
+        )
+        return f"[Flame Graph]({viewer_url})"
+    if run_url and "msvc" in label.lower():
+        return f"[WPA .etl]({run_url})"
+    return "—"
+
+
 def render_report(
     current: dict[str, dict[str, object]],
     baseline: dict[str, dict[str, object]],
     top_n: int = 10,
     min_delta_ms: float = 100.0,
     min_delta_pct: float = 5.0,
+    pages_base_url: str | None = None,
+    run_slug: str | None = None,
+    run_url: str | None = None,
 ) -> str:
     lines: list[str] = [
         STICKY_MARKER,
         "## Compile-Time Profile Report",
         "",
     ]
+
+    if pages_base_url and run_slug:
+        manifest_url = f"{pages_base_url.rstrip('/')}/viewer.html?manifest={quote(f'{run_slug}/manifest.json', safe='/')}"
+        lines.append(f"🔍 **[Browse all per-TU flame graphs for `{run_slug}` in Perfetto]({manifest_url})**")
+        lines.append("")
 
     if not current:
         lines.append("_No compile-time profile summaries were produced in this run._")
@@ -198,24 +240,43 @@ def render_report(
             slowdowns.sort(key=lambda x: x[0], reverse=True)
             speedups.sort(key=lambda x: x[0])
 
+            show_profile_col = bool((pages_base_url and run_slug) or run_url)
             if slowdowns:
                 lines.append(f"#### Top Slowdowns vs `main` (normalized ≥ +{min_delta_ms:.0f} ms & ≥ +{min_delta_pct:.0f}%)")
-                lines.append("| Translation Unit | `main` | PR (raw) | Normalized Δ |")
-                lines.append("| :--- | ---: | ---: | ---: |")
-                for _, tu, base_t, cur_t, norm_cur_t in slowdowns[:top_n]:
-                    lines.append(
-                        f"| `{_escape_md(tu)}` | {fmt_duration(base_t)} | {fmt_duration(cur_t)} | {fmt_delta(norm_cur_t, base_t)} |"
-                    )
+                if show_profile_col:
+                    lines.append("| Translation Unit | `main` | PR (raw) | Normalized Δ | Profile |")
+                    lines.append("| :--- | ---: | ---: | ---: | :--- |")
+                    for _, tu, base_t, cur_t, norm_cur_t in slowdowns[:top_n]:
+                        link = _profile_link_cell(label, tu, cur_tus[tu], pages_base_url, run_slug, run_url)
+                        lines.append(
+                            f"| `{_escape_md(tu)}` | {fmt_duration(base_t)} | {fmt_duration(cur_t)} | {fmt_delta(norm_cur_t, base_t)} | {link} |"
+                        )
+                else:
+                    lines.append("| Translation Unit | `main` | PR (raw) | Normalized Δ |")
+                    lines.append("| :--- | ---: | ---: | ---: |")
+                    for _, tu, base_t, cur_t, norm_cur_t in slowdowns[:top_n]:
+                        lines.append(
+                            f"| `{_escape_md(tu)}` | {fmt_duration(base_t)} | {fmt_duration(cur_t)} | {fmt_delta(norm_cur_t, base_t)} |"
+                        )
                 lines.append("")
 
             if speedups:
                 lines.append(f"#### Top Speedups vs `main` (normalized ≤ -{min_delta_ms:.0f} ms & ≤ -{min_delta_pct:.0f}%)")
-                lines.append("| Translation Unit | `main` | PR (raw) | Normalized Δ |")
-                lines.append("| :--- | ---: | ---: | ---: |")
-                for _, tu, base_t, cur_t, norm_cur_t in speedups[:top_n]:
-                    lines.append(
-                        f"| `{_escape_md(tu)}` | {fmt_duration(base_t)} | {fmt_duration(cur_t)} | {fmt_delta(norm_cur_t, base_t)} |"
-                    )
+                if show_profile_col:
+                    lines.append("| Translation Unit | `main` | PR (raw) | Normalized Δ | Profile |")
+                    lines.append("| :--- | ---: | ---: | ---: | :--- |")
+                    for _, tu, base_t, cur_t, norm_cur_t in speedups[:top_n]:
+                        link = _profile_link_cell(label, tu, cur_tus[tu], pages_base_url, run_slug, run_url)
+                        lines.append(
+                            f"| `{_escape_md(tu)}` | {fmt_duration(base_t)} | {fmt_duration(cur_t)} | {fmt_delta(norm_cur_t, base_t)} | {link} |"
+                        )
+                else:
+                    lines.append("| Translation Unit | `main` | PR (raw) | Normalized Δ |")
+                    lines.append("| :--- | ---: | ---: | ---: |")
+                    for _, tu, base_t, cur_t, norm_cur_t in speedups[:top_n]:
+                        lines.append(
+                            f"| `{_escape_md(tu)}` | {fmt_duration(base_t)} | {fmt_duration(cur_t)} | {fmt_delta(norm_cur_t, base_t)} |"
+                        )
                 lines.append("")
 
             if not slowdowns and not speedups:
@@ -226,19 +287,30 @@ def render_report(
 
         # 2b. Slowest TUs overall
         if cur_tus:
+            show_profile_col = bool((pages_base_url and run_slug) or run_url)
             slowest_tus = sorted(
                 cur_tus.items(),
                 key=lambda kv: float(kv[1]["total_ns"]),
                 reverse=True,
             )[:top_n]
             lines.append(f"#### Top {len(slowest_tus)} Slowest Translation Units")
-            lines.append("| Translation Unit | Frontend | Backend | Total |")
-            lines.append("| :--- | ---: | ---: | ---: |")
-            for tu, stats in slowest_tus:
-                lines.append(
-                    f"| `{_escape_md(tu)}` | {fmt_duration(float(stats['frontend_ns']))} | "
-                    f"{fmt_duration(float(stats['backend_ns']))} | {fmt_duration(float(stats['total_ns']))} |"
-                )
+            if show_profile_col:
+                lines.append("| Translation Unit | Frontend | Backend | Total | Profile |")
+                lines.append("| :--- | ---: | ---: | ---: | :--- |")
+                for tu, stats in slowest_tus:
+                    link = _profile_link_cell(label, tu, stats, pages_base_url, run_slug, run_url)
+                    lines.append(
+                        f"| `{_escape_md(tu)}` | {fmt_duration(float(stats['frontend_ns']))} | "
+                        f"{fmt_duration(float(stats['backend_ns']))} | {fmt_duration(float(stats['total_ns']))} | {link} |"
+                    )
+            else:
+                lines.append("| Translation Unit | Frontend | Backend | Total |")
+                lines.append("| :--- | ---: | ---: | ---: |")
+                for tu, stats in slowest_tus:
+                    lines.append(
+                        f"| `{_escape_md(tu)}` | {fmt_duration(float(stats['frontend_ns']))} | "
+                        f"{fmt_duration(float(stats['backend_ns']))} | {fmt_duration(float(stats['total_ns']))} |"
+                    )
             lines.append("")
 
         # 2c. Highlights (headers, templates, functions, passes)
@@ -299,6 +371,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Maximum rows per breakdown table (default: 10).",
     )
     parser.add_argument(
+        "--pages-base-url",
+        type=str,
+        default=None,
+        help="Optional GitHub Pages base URL for hosted flame-graph viewer (e.g. https://twon.github.io/Morpheus/traces).",
+    )
+    parser.add_argument(
+        "--run-slug",
+        type=str,
+        default=None,
+        help="Optional run slug under traces/ (e.g. pr-641 or main).",
+    )
+    parser.add_argument(
+        "--run-url",
+        type=str,
+        default=None,
+        help="Optional GitHub Actions run URL for MSVC WPA .etl artifact links.",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=None,
@@ -308,7 +398,14 @@ def main(argv: list[str] | None = None) -> int:
 
     current = load_profiles(args.current_dir)
     baseline = load_profiles(args.baseline_dir)
-    markdown = render_report(current, baseline, top_n=args.top)
+    markdown = render_report(
+        current,
+        baseline,
+        top_n=args.top,
+        pages_base_url=args.pages_base_url,
+        run_slug=args.run_slug,
+        run_url=args.run_url,
+    )
 
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
