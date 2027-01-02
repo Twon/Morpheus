@@ -1,9 +1,9 @@
 name: 'Install Compiler'
-description: 'Installs GCC, Clang, MSVC, Apple Clang, or Intel oneAPI based on inputs'
+description: 'Installs GCC, Clang, FTLC, MSVC, Apple Clang, or Intel oneAPI based on inputs'
 
 inputs:
   compiler-type:
-    description: 'GCC, CLANG, APPLE_CLANG, VISUAL, or INTEL'
+    description: 'GCC, CLANG, FTLC, APPLE_CLANG, VISUAL, or INTEL'
     required: true
   compiler-version:
     description: 'Version of the compiler'
@@ -169,6 +169,17 @@ runs:
         }
         Remove-Item $envFile -Force
 
+    - name: Install FTLC
+      if: inputs.compiler-type == 'FTLC' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        curl -fsSL https://ftlc.sh | bash
+        echo "$HOME/.ftlc/bin" >> "$GITHUB_PATH"
+        export PATH="$HOME/.ftlc/bin:$PATH"
+        if [ -n "${{ inputs.compiler-version }}" ]; then
+          ftlc upgrade "${{ inputs.compiler-version }}" --force
+        fi
+        ftlc --version
     - name: Select Xcode
       if: inputs.compiler-type == 'APPLE_CLANG' && runner.os == 'macOS'
       uses: maxim-lobanov/setup-xcode@v1.7.0
