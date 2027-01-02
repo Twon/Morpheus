@@ -570,6 +570,71 @@ def parse_msvc_bt_log(
     return bmf, summary, profile
 
 
+def parse_cmake_instrumentation_trace(
+    trace_path: Path,
+    highlight_limit: int = 15,
+) -> tuple[dict[str, float], list[dict[str, object]], float | None]:
+    """Parse a CMake Instrumentation v1 Google Trace JSON file.
+
+    Returns (phase_ns_by_name, top_link_targets, avg_cpu_load).
+    """
+    raw = json.loads(trace_path.read_text(encoding="utf-8"))
+    events = raw if isinstance(raw, list) else raw.get("traceEvents", [])
+
+    configure_ns = 0.0
+    generate_ns = 0.0
+    link_ns = 0.0
+    wall_build_ns = 0.0
+    link_targets: dict[str, float] = defaultdict(float)
+    load_samples: list[float] = []
+
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        dur_us = event.get("dur")
+        if dur_us is None:
+            continue
+        dur_ns = float(dur_us) * 1_000.0
+        cat = str(event.get("cat", ""))
+        args = event.get("args") or {}
+
+        dyn = args.get("dynamicSystemInformation") or {}
+        for load_key in ("beforeCPULoadAverage", "afterCPULoadAverage"):
+            val = dyn.get(load_key)
+            if isinstance(val, (int, float)) and val >= 0:
+                load_samples.append(float(val))
+
+        if cat == "configure":
+            configure_ns += dur_ns
+        elif cat == "generate":
+            generate_ns += dur_ns
+        elif cat == "cmakeBuild":
+            wall_build_ns += dur_ns
+        elif cat == "link":
+            link_ns += dur_ns
+            target = str(args.get("target") or event.get("name") or "unknown")
+            link_targets[target] += dur_ns
+
+    phases: dict[str, float] = {}
+    if configure_ns > 0:
+        phases["cmake_configure"] = round(configure_ns, 2)
+    if generate_ns > 0:
+        phases["cmake_generate"] = round(generate_ns, 2)
+    if link_ns > 0:
+        phases["linking"] = round(link_ns, 2)
+    if wall_build_ns > 0:
+        phases["wall_build"] = round(wall_build_ns, 2)
+
+    top_links = [
+        {"name": name, "total_ns": round(dur, 2)}
+        for name, dur in sorted(link_targets.items(), key=lambda kv: kv[1], reverse=True)[
+            :highlight_limit
+        ]
+    ]
+    avg_load = round(sum(load_samples) / len(load_samples), 2) if load_samples else None
+    return phases, top_links, avg_load
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Convert compile-time trace reports into Bencher Metric Format (BMF) JSON and profile summaries."
@@ -630,6 +695,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional path to write a human-readable summary report (supported with --externis-dir and --msvc-log).",
     )
     parser.add_argument(
+        "--cmake-trace",
+        type=Path,
+        default=None,
+        help="Optional path to CMake Instrumentation Google Trace JSON file (trace-*.json).",
+    )
+    parser.add_argument(
         "--profile-output",
         type=Path,
         default=None,
@@ -669,6 +740,20 @@ def main(argv: list[str] | None = None) -> int:
             compiler_label=args.compiler_label or "Clang",
             build_type=args.build_type,
         )
+
+    if args.cmake_trace is not None and args.cmake_trace.is_file():
+        phases, top_links, avg_load = parse_cmake_instrumentation_trace(args.cmake_trace)
+        for phase_key, dur_ns in phases.items():
+            bmf[f"compile_time/{phase_key}"] = [{"measures": {"latency": {"value": dur_ns}}}]
+        build_metrics: dict[str, object] = dict(phases)
+        if avg_load is not None:
+            build_metrics["avg_cpu_load"] = avg_load
+        if build_metrics:
+            profile["build_metrics"] = build_metrics
+        if top_links:
+            highlights = profile.setdefault("highlights", {})
+            if isinstance(highlights, dict):
+                highlights["links"] = top_links
 
     serialized = json.dumps(bmf, indent=2) + "\n"
     if args.output is not None:

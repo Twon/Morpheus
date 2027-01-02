@@ -98,23 +98,29 @@ def compute_runner_scale_factor(
     return scale if scale > 0.0 else 1.0
 
 
-def load_staged_manifest(manifest_path: Path | None) -> dict[tuple[str, str], str]:
-    """Load (compiler_label, tu_key) -> relative trace_path from a staged manifest.json."""
+def load_staged_manifest(
+    manifest_path: Path | None,
+) -> tuple[dict[tuple[str, str], str], dict[str, str]]:
+    """Load ((compiler_label, tu_key) -> trace_path, compiler_label -> build_timeline_path)."""
     mapping: dict[tuple[str, str], str] = {}
+    timelines: dict[str, str] = {}
     if manifest_path is None or not manifest_path.is_file():
-        return mapping
+        return mapping, timelines
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return mapping
+        return mapping, timelines
     for compiler in data.get("compilers", []):
         label = str(compiler.get("label", ""))
+        timeline = compiler.get("build_timeline")
+        if isinstance(timeline, str) and timeline:
+            timelines[label] = timeline
         for entry in compiler.get("translation_units", []):
             tu = entry.get("tu")
             trace_path = entry.get("trace_path")
             if isinstance(tu, str) and isinstance(trace_path, str) and trace_path:
                 mapping[(label, tu)] = trace_path
-    return mapping
+    return mapping, timelines
 
 
 def _profile_link_cell(
@@ -143,15 +149,17 @@ def render_report(
     run_slug: str | None = None,
     run_url: str | None = None,
     staged_traces: dict[tuple[str, str], str] | None = None,
+    staged_timelines: dict[str, str] | None = None,
 ) -> str:
     staged = staged_traces or {}
+    timelines = staged_timelines or {}
     lines: list[str] = [
         STICKY_MARKER,
         "## Compile-Time Profile Report",
         "",
     ]
 
-    if pages_base_url and run_slug and staged:
+    if pages_base_url and run_slug and (staged or timelines):
         manifest_url = f"{pages_base_url.rstrip('/')}/viewer.html?manifest={quote(f'{run_slug}/manifest.json', safe='/')}"
         lines.append(f"🔍 **[Browse all per-TU flame graphs for `{run_slug}` in Perfetto]({manifest_url})**")
         lines.append("")
@@ -218,6 +226,31 @@ def render_report(
         has_staged_for_compiler = bool(
             pages_base_url and any(comp == label for comp, _ in staged)
         )
+        if pages_base_url and label in timelines:
+            tl_url = (
+                f"{pages_base_url.rstrip('/')}/viewer.html"
+                f"?trace={quote(timelines[label], safe='/')}&title={quote(f'{label}: Whole-Build Timeline', safe='')}"
+            )
+            lines.append(f"🔥 **[Open Whole-Build Timeline (configure → compile → link) in Perfetto]({tl_url})**")
+            lines.append("")
+
+        build_metrics: dict[str, float] = cur_data.get("build_metrics") or {}
+        if build_metrics:
+            metric_bits: list[str] = []
+            for key, title in (
+                ("cmake_configure", "Configure"),
+                ("cmake_generate", "Generate"),
+                ("linking", "Linking"),
+                ("wall_build", "Wall Build"),
+            ):
+                if key in build_metrics:
+                    metric_bits.append(f"**{title}:** {fmt_duration(float(build_metrics[key]))}")
+            if "avg_cpu_load" in build_metrics:
+                metric_bits.append(f"**Avg Host Load:** {float(build_metrics['avg_cpu_load']):.2f}")
+            if metric_bits:
+                lines.append(" · ".join(metric_bits))
+                lines.append("")
+
         if not has_staged_for_compiler and run_url and "msvc" in label.lower():
             lines.append(
                 f"💡 **MSVC Build Insights trace (`msvc_trace.etl`)**: Download the `time-trace-msvc-*` artifact "
@@ -332,6 +365,7 @@ def render_report(
         # 2c. Highlights (headers, templates, functions, passes)
         highlights: dict[str, list[dict[str, object]]] = cur_data.get("highlights", {})
         for key, heading in (
+            ("links", "Slowest Link Targets"),
             ("headers", "Most Expensive Headers"),
             ("templates", "Slowest Template Instantiations"),
             ("functions", "Slowest Functions"),
@@ -420,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
 
     current = load_profiles(args.current_dir)
     baseline = load_profiles(args.baseline_dir)
-    staged_traces = load_staged_manifest(args.manifest)
+    staged_traces, staged_timelines = load_staged_manifest(args.manifest)
     markdown = render_report(
         current,
         baseline,
@@ -429,6 +463,7 @@ def main(argv: list[str] | None = None) -> int:
         run_slug=args.run_slug,
         run_url=args.run_url,
         staged_traces=staged_traces,
+        staged_timelines=staged_timelines,
     )
 
     if args.output is not None:
