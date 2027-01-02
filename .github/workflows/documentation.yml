@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency:
       group: gh-pages-deploy
-      cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v6.0.2
 

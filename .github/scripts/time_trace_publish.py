@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import re
 import shutil
@@ -42,7 +43,9 @@ def safe_tu_rel_path(tu_path: str) -> str:
         if p not in ("", ".", "..")
     ]
     parts = [p for p in parts if p]
-    return "/".join(parts) or "unknown"
+    base = "/".join(parts) or "unknown"
+    digest = hashlib.sha256(tu_path.encode("utf-8")).hexdigest()[:8]
+    return f"{base}.{digest}"
 
 
 def _find_tar_member(
