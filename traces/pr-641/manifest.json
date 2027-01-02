@@ -8,1304 +8,1304 @@
       "translation_units": [
         {
           "tu": "examples/gfx/external_window_sdl/main.cpp",
-          "frontend_ns": 7163670000.0,
-          "backend_ns": 1324870000.0,
-          "total_ns": 8552161000.0,
+          "frontend_ns": 14369684000.0,
+          "backend_ns": 2025603000.0,
+          "total_ns": 16428844000.0,
           "trace_path": "pr-641/clang-22/examples/gfx/external_window_sdl/main.cpp.72e824a3.json.gz"
         },
         {
           "tu": "examples/gfx/render_triangle/main.cpp",
-          "frontend_ns": 10686899000.0,
-          "backend_ns": 1998659000.0,
-          "total_ns": 12740604000.0,
+          "frontend_ns": 23474346000.0,
+          "backend_ns": 2848715000.0,
+          "total_ns": 26386341000.0,
           "trace_path": "pr-641/clang-22/examples/gfx/render_triangle/main.cpp.e8ec5b16.json.gz"
         },
         {
           "tu": "libraries/application/fuzz/MorpheusApplicationPoFuzz_replay_main.cpp",
-          "frontend_ns": 1583486000.0,
-          "backend_ns": 333810000.0,
-          "total_ns": 1927317000.0,
+          "frontend_ns": 3701265000.0,
+          "backend_ns": 616055000.0,
+          "total_ns": 4327964000.0,
           "trace_path": "pr-641/clang-22/libraries/application/fuzz/MorpheusApplicationPoFuzz_replay_main.cpp.df50dc5a.json.gz"
         },
         {
           "tu": "libraries/application/fuzz/MorpheusApplicationVersionFuzz_replay_main.cpp",
-          "frontend_ns": 1598508000.0,
-          "backend_ns": 330299000.0,
-          "total_ns": 1938495000.0,
+          "frontend_ns": 3791455000.0,
+          "backend_ns": 591007000.0,
+          "total_ns": 4392826000.0,
           "trace_path": "pr-641/clang-22/libraries/application/fuzz/MorpheusApplicationVersionFuzz_replay_main.cpp.8914468c.json.gz"
         },
         {
           "tu": "libraries/application/fuzz/po_options.fuzz.cpp",
-          "frontend_ns": 3351967000.0,
-          "backend_ns": 1722583000.0,
-          "total_ns": 5094520000.0,
+          "frontend_ns": 7710101000.0,
+          "backend_ns": 2915066000.0,
+          "total_ns": 10643596000.0,
           "trace_path": "pr-641/clang-22/libraries/application/fuzz/po_options.fuzz.cpp.dd0645aa.json.gz"
         },
         {
           "tu": "libraries/application/fuzz/version_scan.fuzz.cpp",
-          "frontend_ns": 1737209000.0,
-          "backend_ns": 1285309000.0,
-          "total_ns": 3032047000.0,
+          "frontend_ns": 4016033000.0,
+          "backend_ns": 2325617000.0,
+          "total_ns": 6351011000.0,
           "trace_path": "pr-641/clang-22/libraries/application/fuzz/version_scan.fuzz.cpp.90c2ab57.json.gz"
         },
         {
           "tu": "libraries/application/lib/morpheus/application/application.cpp",
-          "frontend_ns": 4447781000.0,
-          "backend_ns": 1926691000.0,
-          "total_ns": 6398592000.0,
+          "frontend_ns": 9393341000.0,
+          "backend_ns": 3262500000.0,
+          "total_ns": 12677612000.0,
           "trace_path": "pr-641/clang-22/libraries/application/lib/morpheus/application/application.cpp.24089428.json.gz"
         },
         {
           "tu": "libraries/application/lib/morpheus/application/po/config.cpp",
-          "frontend_ns": 2765416000.0,
-          "backend_ns": 561175000.0,
-          "total_ns": 3344336000.0,
+          "frontend_ns": 5936525000.0,
+          "backend_ns": 966402000.0,
+          "total_ns": 6918489000.0,
           "trace_path": "pr-641/clang-22/libraries/application/lib/morpheus/application/po/config.cpp.44b19493.json.gz"
         },
         {
           "tu": "libraries/application/tests/MorpheusApplicationTests_main.cpp",
-          "frontend_ns": 1529711000.0,
-          "backend_ns": 63129000.0,
-          "total_ns": 1603005000.0,
+          "frontend_ns": 3428935000.0,
+          "backend_ns": 110306000.0,
+          "total_ns": 3549097000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/MorpheusApplicationTests_main.cpp.96e134f9.json.gz"
         },
         {
           "tu": "libraries/application/tests/application.tests.cpp",
-          "frontend_ns": 2116207000.0,
-          "backend_ns": 141127000.0,
-          "total_ns": 2270336000.0,
+          "frontend_ns": 4601396000.0,
+          "backend_ns": 243112000.0,
+          "total_ns": 4857119000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/application.tests.cpp.77396c65.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/boost/asio.tests.cpp",
-          "frontend_ns": 4687890000.0,
-          "backend_ns": 2171753000.0,
-          "total_ns": 6884968000.0,
+          "frontend_ns": 9886953000.0,
+          "backend_ns": 3323226000.0,
+          "total_ns": 13233222000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/adapters/boost/asio.tests.cpp.b491a7b7.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/boost/log.tests.cpp",
-          "frontend_ns": 3898739000.0,
-          "backend_ns": 1971814000.0,
-          "total_ns": 5893001000.0,
+          "frontend_ns": 8456706000.0,
+          "backend_ns": 3478536000.0,
+          "total_ns": 11956250000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/adapters/boost/log.tests.cpp.be3c2fd6.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/enum.tests.cpp",
-          "frontend_ns": 3628631000.0,
-          "backend_ns": 1821457000.0,
-          "total_ns": 5471457000.0,
+          "frontend_ns": 8206473000.0,
+          "backend_ns": 3232526000.0,
+          "total_ns": 11458779000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/adapters/enum.tests.cpp.19ab578d.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/scannable.tests.cpp",
-          "frontend_ns": 3766998000.0,
-          "backend_ns": 2023107000.0,
-          "total_ns": 5814186000.0,
+          "frontend_ns": 8329668000.0,
+          "backend_ns": 3507246000.0,
+          "total_ns": 11861493000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/adapters/scannable.tests.cpp.96d4febd.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/std/chrono.tests.cpp",
-          "frontend_ns": 5532651000.0,
-          "backend_ns": 3651341000.0,
-          "total_ns": 9213638000.0,
+          "frontend_ns": 12197038000.0,
+          "backend_ns": 6231228000.0,
+          "total_ns": 18457436000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/adapters/std/chrono.tests.cpp.3d358446.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/std/filesystem.tests.cpp",
-          "frontend_ns": 3506806000.0,
-          "backend_ns": 1885267000.0,
-          "total_ns": 5412618000.0,
+          "frontend_ns": 7710537000.0,
+          "backend_ns": 3373855000.0,
+          "total_ns": 11104273000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/adapters/std/filesystem.tests.cpp.71f32caa.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/std/optional.tests.cpp",
-          "frontend_ns": 3487963000.0,
-          "backend_ns": 1845386000.0,
-          "total_ns": 5358224000.0,
+          "frontend_ns": 7740846000.0,
+          "backend_ns": 3200719000.0,
+          "total_ns": 10962037000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/adapters/std/optional.tests.cpp.c258b97a.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/config.tests.cpp",
-          "frontend_ns": 3505068000.0,
-          "backend_ns": 1774438000.0,
-          "total_ns": 5299955000.0,
+          "frontend_ns": 7592075000.0,
+          "backend_ns": 2830463000.0,
+          "total_ns": 10442056000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/config.tests.cpp.ee100a05.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/options.tests.cpp",
-          "frontend_ns": 5399557000.0,
-          "backend_ns": 2907691000.0,
-          "total_ns": 8334916000.0,
+          "frontend_ns": 11608256000.0,
+          "backend_ns": 4927271000.0,
+          "total_ns": 16562210000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/po/options.tests.cpp.fd34b86f.json.gz"
         },
         {
           "tu": "libraries/application/tests/version.tests.cpp",
-          "frontend_ns": 2164253000.0,
-          "backend_ns": 1433644000.0,
-          "total_ns": 3609967000.0,
+          "frontend_ns": 4996244000.0,
+          "backend_ns": 2497458000.0,
+          "total_ns": 7504961000.0,
           "trace_path": "pr-641/clang-22/libraries/application/tests/version.tests.cpp.51f17b75.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/MorpheusCoreConversionChronoFuzz_replay_main.cpp",
-          "frontend_ns": 1639914000.0,
-          "backend_ns": 340350000.0,
-          "total_ns": 1991412000.0,
+          "frontend_ns": 3690297000.0,
+          "backend_ns": 600738000.0,
+          "total_ns": 4308532000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/MorpheusCoreConversionChronoFuzz_replay_main.cpp.71312924.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/MorpheusCoreSerialisationBinaryFuzz_replay_main.cpp",
-          "frontend_ns": 1664686000.0,
-          "backend_ns": 346014000.0,
-          "total_ns": 2021868000.0,
+          "frontend_ns": 3697224000.0,
+          "backend_ns": 617089000.0,
+          "total_ns": 4324608000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/MorpheusCoreSerialisationBinaryFuzz_replay_main.cpp.b3ccf275.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/MorpheusCoreSerialisationJsonFuzz_replay_main.cpp",
-          "frontend_ns": 1680095000.0,
-          "backend_ns": 352745000.0,
-          "total_ns": 2043764000.0,
+          "frontend_ns": 3644049000.0,
+          "backend_ns": 601255000.0,
+          "total_ns": 4255916000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/MorpheusCoreSerialisationJsonFuzz_replay_main.cpp.cd5a037f.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/MorpheusCoreSerialisationMsgPackFuzz_replay_main.cpp",
-          "frontend_ns": 1676886000.0,
-          "backend_ns": 349001000.0,
-          "total_ns": 2036808000.0,
+          "frontend_ns": 3687705000.0,
+          "backend_ns": 613279000.0,
+          "total_ns": 4311735000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/MorpheusCoreSerialisationMsgPackFuzz_replay_main.cpp.1a43a01a.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/MorpheusCoreSerialisationSexpFuzz_replay_main.cpp",
-          "frontend_ns": 1689784000.0,
-          "backend_ns": 350194000.0,
-          "total_ns": 2051694000.0,
+          "frontend_ns": 3708761000.0,
+          "backend_ns": 602725000.0,
+          "total_ns": 4322007000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/MorpheusCoreSerialisationSexpFuzz_replay_main.cpp.283410be.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/MorpheusCoreSerialisationXmlFuzz_replay_main.cpp",
-          "frontend_ns": 1670823000.0,
-          "backend_ns": 356149000.0,
-          "total_ns": 2037525000.0,
+          "frontend_ns": 3683229000.0,
+          "backend_ns": 619672000.0,
+          "total_ns": 4313382000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/MorpheusCoreSerialisationXmlFuzz_replay_main.cpp.6d0e5031.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/MorpheusCoreSerialisationYamlFuzz_replay_main.cpp",
-          "frontend_ns": 1663832000.0,
-          "backend_ns": 339028000.0,
-          "total_ns": 2014060000.0,
+          "frontend_ns": 3743151000.0,
+          "backend_ns": 603743000.0,
+          "total_ns": 4357413000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/MorpheusCoreSerialisationYamlFuzz_replay_main.cpp.93685227.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/conversion_chrono.fuzz.cpp",
-          "frontend_ns": 3762436000.0,
-          "backend_ns": 335446000.0,
-          "total_ns": 4115805000.0,
+          "frontend_ns": 8169231000.0,
+          "backend_ns": 626282000.0,
+          "total_ns": 8812127000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/conversion_chrono.fuzz.cpp.97aaeb20.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_binary_reader.fuzz.cpp",
-          "frontend_ns": 2597172000.0,
-          "backend_ns": 1330256000.0,
-          "total_ns": 3944139000.0,
+          "frontend_ns": 5678733000.0,
+          "backend_ns": 2257277000.0,
+          "total_ns": 7951621000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/serialisation_binary_reader.fuzz.cpp.ecc259ce.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_json_reader.fuzz.cpp",
-          "frontend_ns": 2849312000.0,
-          "backend_ns": 417646000.0,
-          "total_ns": 3284427000.0,
+          "frontend_ns": 6148515000.0,
+          "backend_ns": 677830000.0,
+          "total_ns": 6845205000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/serialisation_json_reader.fuzz.cpp.7d68ba65.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_msgpack_reader.fuzz.cpp",
-          "frontend_ns": 3138015000.0,
-          "backend_ns": 1531836000.0,
-          "total_ns": 4687802000.0,
+          "frontend_ns": 7014831000.0,
+          "backend_ns": 2647399000.0,
+          "total_ns": 9679497000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/serialisation_msgpack_reader.fuzz.cpp.5c23c70a.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_sexp_reader.fuzz.cpp",
-          "frontend_ns": 2815789000.0,
-          "backend_ns": 1489926000.0,
-          "total_ns": 4322460000.0,
+          "frontend_ns": 6428616000.0,
+          "backend_ns": 2628931000.0,
+          "total_ns": 9073267000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/serialisation_sexp_reader.fuzz.cpp.aaa2117b.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_xml_reader.fuzz.cpp",
-          "frontend_ns": 2796718000.0,
-          "backend_ns": 1528495000.0,
-          "total_ns": 4342044000.0,
+          "frontend_ns": 6268134000.0,
+          "backend_ns": 2648925000.0,
+          "total_ns": 8933684000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/serialisation_xml_reader.fuzz.cpp.62e7d13d.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_yaml_reader.fuzz.cpp",
-          "frontend_ns": 2837461000.0,
-          "backend_ns": 1588689000.0,
-          "total_ns": 4443479000.0,
+          "frontend_ns": 6318615000.0,
+          "backend_ns": 2720728000.0,
+          "total_ns": 9054818000.0,
           "trace_path": "pr-641/clang-22/libraries/core/fuzz/serialisation_yaml_reader.fuzz.cpp.a3394f69.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/base/debugging.cpp",
-          "frontend_ns": 1270796000.0,
-          "backend_ns": 39679000.0,
-          "total_ns": 1319874000.0,
+          "frontend_ns": 2756642000.0,
+          "backend_ns": 65875000.0,
+          "total_ns": 2832077000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/base/debugging.cpp.43a9110c.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/base/exceptions.cpp",
-          "frontend_ns": 1886445000.0,
-          "backend_ns": 561883000.0,
-          "total_ns": 2460183000.0,
+          "frontend_ns": 4189339000.0,
+          "backend_ns": 891152000.0,
+          "total_ns": 5091344000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/base/exceptions.cpp.d4f4af41.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/cpu.cpp",
-          "frontend_ns": 866787000.0,
-          "backend_ns": 69337000.0,
-          "total_ns": 943897000.0,
+          "frontend_ns": 1933591000.0,
+          "backend_ns": 110895000.0,
+          "total_ns": 2052411000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/cpu.cpp.7d93ff76.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/binary_encoding.cpp",
-          "frontend_ns": 1728291000.0,
-          "backend_ns": 1512036000.0,
-          "total_ns": 3251202000.0,
+          "frontend_ns": 3815317000.0,
+          "backend_ns": 2201177000.0,
+          "total_ns": 6026863000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/binary_encoding.cpp.6354551d.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/exceptions.cpp",
-          "frontend_ns": 1981042000.0,
-          "backend_ns": 679641000.0,
-          "total_ns": 2672149000.0,
+          "frontend_ns": 4070621000.0,
+          "backend_ns": 1105067000.0,
+          "total_ns": 5186746000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/exceptions.cpp.6c284c4d.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/json_reader.cpp",
-          "frontend_ns": 2836447000.0,
-          "backend_ns": 1841247000.0,
-          "total_ns": 4692480000.0,
+          "frontend_ns": 6245273000.0,
+          "backend_ns": 3122029000.0,
+          "total_ns": 9380978000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/json_reader.cpp.1c4656c7.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/json_writer.cpp",
-          "frontend_ns": 1272117000.0,
-          "backend_ns": 198591000.0,
-          "total_ns": 1479061000.0,
+          "frontend_ns": 2834251000.0,
+          "backend_ns": 327823000.0,
+          "total_ns": 3169925000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/json_writer.cpp.b00c061c.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/msgpack_reader.cpp",
-          "frontend_ns": 2117186000.0,
-          "backend_ns": 1389698000.0,
-          "total_ns": 3519166000.0,
+          "frontend_ns": 4673119000.0,
+          "backend_ns": 2288676000.0,
+          "total_ns": 6973756000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/msgpack_reader.cpp.a3207b22.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/msgpack_writer.cpp",
-          "frontend_ns": 1958120000.0,
-          "backend_ns": 1471472000.0,
-          "total_ns": 3439771000.0,
+          "frontend_ns": 4350404000.0,
+          "backend_ns": 2460304000.0,
+          "total_ns": 6819855000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/msgpack_writer.cpp.7a813847.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/sexp_reader.cpp",
-          "frontend_ns": 2136191000.0,
-          "backend_ns": 1416649000.0,
-          "total_ns": 3567294000.0,
+          "frontend_ns": 4642889000.0,
+          "backend_ns": 2396258000.0,
+          "total_ns": 7051584000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/sexp_reader.cpp.59a98a7c.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/sexp_writer.cpp",
-          "frontend_ns": 1828711000.0,
-          "backend_ns": 1471061000.0,
-          "total_ns": 3309743000.0,
+          "frontend_ns": 4021563000.0,
+          "backend_ns": 2435016000.0,
+          "total_ns": 6467032000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/sexp_writer.cpp.dabf0fb9.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/text_reader.cpp",
-          "frontend_ns": 2217258000.0,
-          "backend_ns": 1655930000.0,
-          "total_ns": 3887036000.0,
+          "frontend_ns": 4876871000.0,
+          "backend_ns": 2646767000.0,
+          "total_ns": 7536314000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/text_reader.cpp.d2a98897.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/text_writer.cpp",
-          "frontend_ns": 1886794000.0,
-          "backend_ns": 1578209000.0,
-          "total_ns": 3475032000.0,
+          "frontend_ns": 4094131000.0,
+          "backend_ns": 2538008000.0,
+          "total_ns": 6642530000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/text_writer.cpp.a2ecc691.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/xml_reader.cpp",
-          "frontend_ns": 2292572000.0,
-          "backend_ns": 1755542000.0,
-          "total_ns": 4061213000.0,
+          "frontend_ns": 4987023000.0,
+          "backend_ns": 2980076000.0,
+          "total_ns": 7979670000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/xml_reader.cpp.9bd96695.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/xml_writer.cpp",
-          "frontend_ns": 2018764000.0,
-          "backend_ns": 1511964000.0,
-          "total_ns": 3542073000.0,
+          "frontend_ns": 4242112000.0,
+          "backend_ns": 2451896000.0,
+          "total_ns": 6703486000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/xml_writer.cpp.793ee689.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/yaml_reader.cpp",
-          "frontend_ns": 2402178000.0,
-          "backend_ns": 2110327000.0,
-          "total_ns": 4527615000.0,
+          "frontend_ns": 5173756000.0,
+          "backend_ns": 3460202000.0,
+          "total_ns": 8646977000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/yaml_reader.cpp.8ff03dc5.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/yaml_writer.cpp",
-          "frontend_ns": 1779421000.0,
-          "backend_ns": 1506784000.0,
-          "total_ns": 3295951000.0,
+          "frontend_ns": 3935698000.0,
+          "backend_ns": 2428983000.0,
+          "total_ns": 6376596000.0,
           "trace_path": "pr-641/clang-22/libraries/core/lib/morpheus/core/serialisation/yaml_writer.cpp.3dd43b12.json.gz"
         },
         {
           "tu": "libraries/core/testing/morpheus/catch2/adapters/gmock.cpp",
-          "frontend_ns": 2982591000.0,
-          "backend_ns": 42420000.0,
-          "total_ns": 3044601000.0,
+          "frontend_ns": 6256214000.0,
+          "backend_ns": 67590000.0,
+          "total_ns": 6341602000.0,
           "trace_path": "pr-641/clang-22/libraries/core/testing/morpheus/catch2/adapters/gmock.cpp.002d7094.json.gz"
         },
         {
           "tu": "libraries/core/tests/MorpheusCoreTests_main.cpp",
-          "frontend_ns": 1546001000.0,
-          "backend_ns": 64853000.0,
-          "total_ns": 1621585000.0,
+          "frontend_ns": 3440192000.0,
+          "backend_ns": 108896000.0,
+          "total_ns": 3559203000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/MorpheusCoreTests_main.cpp.9aee8339.json.gz"
         },
         {
           "tu": "libraries/core/tests/base/compiler.tests.cpp",
-          "frontend_ns": 1326980000.0,
-          "backend_ns": 76899000.0,
-          "total_ns": 1412018000.0,
+          "frontend_ns": 2895417000.0,
+          "backend_ns": 137051000.0,
+          "total_ns": 3040591000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/base/compiler.tests.cpp.bdc22528.json.gz"
         },
         {
           "tu": "libraries/core/tests/base/enums.tests.cpp",
-          "frontend_ns": 1586928000.0,
-          "backend_ns": 76487000.0,
-          "total_ns": 1673132000.0,
+          "frontend_ns": 3681243000.0,
+          "backend_ns": 126641000.0,
+          "total_ns": 3816889000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/base/enums.tests.cpp.c97f81d3.json.gz"
         },
         {
           "tu": "libraries/core/tests/base/noinline.tests.cpp",
-          "frontend_ns": 1503441000.0,
-          "backend_ns": 331641000.0,
-          "total_ns": 1845642000.0,
+          "frontend_ns": 3450503000.0,
+          "backend_ns": 591901000.0,
+          "total_ns": 4053101000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/base/noinline.tests.cpp.d93ebdeb.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/date.tests.cpp",
-          "frontend_ns": 1877797000.0,
-          "backend_ns": 61733000.0,
-          "total_ns": 1952125000.0,
+          "frontend_ns": 4350465000.0,
+          "backend_ns": 106526000.0,
+          "total_ns": 4468274000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/date.tests.cpp.4ff088cf.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/mdspan.tests.cpp",
-          "frontend_ns": 1302628000.0,
-          "backend_ns": 59714000.0,
-          "total_ns": 1370988000.0,
+          "frontend_ns": 2935560000.0,
+          "backend_ns": 111158000.0,
+          "total_ns": 3056393000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/mdspan.tests.cpp.0c942cfd.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/outptr.tests.cpp",
-          "frontend_ns": 1266984000.0,
-          "backend_ns": 66888000.0,
-          "total_ns": 1343840000.0,
+          "frontend_ns": 3077397000.0,
+          "backend_ns": 122349000.0,
+          "total_ns": 3210027000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/outptr.tests.cpp.9cdb336e.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/print.tests.cpp",
-          "frontend_ns": 1879123000.0,
-          "backend_ns": 1281390000.0,
-          "total_ns": 3171053000.0,
+          "frontend_ns": 4251771000.0,
+          "backend_ns": 2199036000.0,
+          "total_ns": 6460609000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/print.tests.cpp.a78ca3e9.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/ranges_adaptor_closure.tests.cpp",
-          "frontend_ns": 1943650000.0,
-          "backend_ns": 168853000.0,
-          "total_ns": 2125217000.0,
+          "frontend_ns": 4459049000.0,
+          "backend_ns": 328949000.0,
+          "total_ns": 4799814000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/ranges_adaptor_closure.tests.cpp.75f4a0b4.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/ranges_to.tests.cpp",
-          "frontend_ns": 2854901000.0,
-          "backend_ns": 556184000.0,
-          "total_ns": 3426005000.0,
+          "frontend_ns": 6485753000.0,
+          "backend_ns": 1001817000.0,
+          "total_ns": 7502839000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/ranges_to.tests.cpp.1ba1c909.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/scan.tests.cpp",
-          "frontend_ns": 1662063000.0,
-          "backend_ns": 132069000.0,
-          "total_ns": 1805870000.0,
+          "frontend_ns": 3819195000.0,
+          "backend_ns": 250319000.0,
+          "total_ns": 4080973000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/scan.tests.cpp.0347660c.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/stacktrace.tests.cpp",
-          "frontend_ns": 1949024000.0,
-          "backend_ns": 1333782000.0,
-          "total_ns": 3293353000.0,
+          "frontend_ns": 4577636000.0,
+          "backend_ns": 2491565000.0,
+          "total_ns": 7079933000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/stacktrace.tests.cpp.29cab0f3.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/thread.tests.cpp",
-          "frontend_ns": 1774724000.0,
-          "backend_ns": 1139754000.0,
-          "total_ns": 2924250000.0,
+          "frontend_ns": 4084611000.0,
+          "backend_ns": 2128630000.0,
+          "total_ns": 6222905000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/thread.tests.cpp.146dd448.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/value_types.tests.cpp",
-          "frontend_ns": 1306581000.0,
-          "backend_ns": 55008000.0,
-          "total_ns": 1370536000.0,
+          "frontend_ns": 3001924000.0,
+          "backend_ns": 102606000.0,
+          "total_ns": 3113614000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conformance/value_types.tests.cpp.357ad12a.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/allocator_aware.tests.cpp",
-          "frontend_ns": 5920935000.0,
-          "backend_ns": 367601000.0,
-          "total_ns": 6313764000.0,
+          "frontend_ns": 13828078000.0,
+          "backend_ns": 720431000.0,
+          "total_ns": 14571991000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/concepts/allocator_aware.tests.cpp.416c6262.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/associative.tests.cpp",
-          "frontend_ns": 8231498000.0,
-          "backend_ns": 534324000.0,
-          "total_ns": 8797251000.0,
+          "frontend_ns": 18717914000.0,
+          "backend_ns": 1029788000.0,
+          "total_ns": 19778626000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/concepts/associative.tests.cpp.b6b47711.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/container.tests.cpp",
-          "frontend_ns": 7379755000.0,
-          "backend_ns": 476447000.0,
-          "total_ns": 7884202000.0,
+          "frontend_ns": 16554153000.0,
+          "backend_ns": 904123000.0,
+          "total_ns": 17483473000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/concepts/container.tests.cpp.18dd75a7.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/contiguous.tests.cpp",
-          "frontend_ns": 8223136000.0,
-          "backend_ns": 488716000.0,
-          "total_ns": 8740517000.0,
+          "frontend_ns": 19082372000.0,
+          "backend_ns": 1007235000.0,
+          "total_ns": 20129274000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/concepts/contiguous.tests.cpp.c3c9cbc5.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/reversible.tests.cpp",
-          "frontend_ns": 8012229000.0,
-          "backend_ns": 503178000.0,
-          "total_ns": 8542027000.0,
+          "frontend_ns": 18737814000.0,
+          "backend_ns": 996330000.0,
+          "total_ns": 19759517000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/concepts/reversible.tests.cpp.2a989c6f.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/sequence.tests.cpp",
-          "frontend_ns": 4913712000.0,
-          "backend_ns": 463392000.0,
-          "total_ns": 5395974000.0,
+          "frontend_ns": 11851357000.0,
+          "backend_ns": 971725000.0,
+          "total_ns": 12840823000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/concepts/sequence.tests.cpp.7b394646.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/unordered.tests.cpp",
-          "frontend_ns": 8180281000.0,
-          "backend_ns": 547002000.0,
-          "total_ns": 8758758000.0,
+          "frontend_ns": 18992273000.0,
+          "backend_ns": 1104063000.0,
+          "total_ns": 20126290000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/concepts/unordered.tests.cpp.3d100a55.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/ranges/adaptor_closure.tests.cpp",
-          "frontend_ns": 1902042000.0,
-          "backend_ns": 352483000.0,
-          "total_ns": 2267267000.0,
+          "frontend_ns": 4621640000.0,
+          "backend_ns": 682840000.0,
+          "total_ns": 5319713000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/ranges/adaptor_closure.tests.cpp.7e58fdb2.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/ranges/to.tests.cpp",
-          "frontend_ns": 5967000000.0,
-          "backend_ns": 3413429000.0,
-          "total_ns": 9407027000.0,
+          "frontend_ns": 14455546000.0,
+          "backend_ns": 5753979000.0,
+          "total_ns": 20232599000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/ranges/to.tests.cpp.c9f5e9c1.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/unordered_dense.tests.cpp",
-          "frontend_ns": 2210339000.0,
-          "backend_ns": 558732000.0,
-          "total_ns": 2786519000.0,
+          "frontend_ns": 5234025000.0,
+          "backend_ns": 989655000.0,
+          "total_ns": 6240103000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/containers/unordered_dense.tests.cpp.44cab3a6.json.gz"
         },
         {
           "tu": "libraries/core/tests/conversion/adapters/enum.tests.cpp",
-          "frontend_ns": 2159473000.0,
-          "backend_ns": 1167495000.0,
-          "total_ns": 3337410000.0,
+          "frontend_ns": 4824488000.0,
+          "backend_ns": 2191156000.0,
+          "total_ns": 7026089000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conversion/adapters/enum.tests.cpp.c11845cb.json.gz"
         },
         {
           "tu": "libraries/core/tests/conversion/adapters/std/chrono.tests.cpp",
-          "frontend_ns": 5338793000.0,
-          "backend_ns": 4714125000.0,
-          "total_ns": 10079506000.0,
+          "frontend_ns": 11968037000.0,
+          "backend_ns": 8259105000.0,
+          "total_ns": 20253606000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conversion/adapters/std/chrono.tests.cpp.5b1563fc.json.gz"
         },
         {
           "tu": "libraries/core/tests/conversion/adapters/std/source_location.tests.cpp",
-          "frontend_ns": 1674084000.0,
-          "backend_ns": 1174001000.0,
-          "total_ns": 2858197000.0,
+          "frontend_ns": 3927646000.0,
+          "backend_ns": 2106639000.0,
+          "total_ns": 6043798000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/conversion/adapters/std/source_location.tests.cpp.77b21a56.json.gz"
         },
         {
           "tu": "libraries/core/tests/cpu.test.cpp",
-          "frontend_ns": 1617974000.0,
-          "backend_ns": 137598000.0,
-          "total_ns": 1767486000.0,
+          "frontend_ns": 3693077000.0,
+          "backend_ns": 247841000.0,
+          "total_ns": 3952408000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/cpu.test.cpp.a0d2836e.json.gz"
         },
         {
           "tu": "libraries/core/tests/functional/curry.tests.cpp",
-          "frontend_ns": 2056792000.0,
-          "backend_ns": 55198000.0,
-          "total_ns": 2126059000.0,
+          "frontend_ns": 4560181000.0,
+          "backend_ns": 103874000.0,
+          "total_ns": 4678248000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/functional/curry.tests.cpp.d46028c1.json.gz"
         },
         {
           "tu": "libraries/core/tests/functional/function_ref.tests.cpp",
-          "frontend_ns": 1339246000.0,
-          "backend_ns": 82548000.0,
-          "total_ns": 1431382000.0,
+          "frontend_ns": 3133819000.0,
+          "backend_ns": 162807000.0,
+          "total_ns": 3306244000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/functional/function_ref.tests.cpp.05ee2f69.json.gz"
         },
         {
           "tu": "libraries/core/tests/generator.tests.cpp",
-          "frontend_ns": 2256605000.0,
-          "backend_ns": 590327000.0,
-          "total_ns": 2860230000.0,
+          "frontend_ns": 5112953000.0,
+          "backend_ns": 1008951000.0,
+          "total_ns": 6134802000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/generator.tests.cpp.de04fe60.json.gz"
         },
         {
           "tu": "libraries/core/tests/memory/concept_checks.tests.cpp",
-          "frontend_ns": 1358591000.0,
-          "backend_ns": 55501000.0,
-          "total_ns": 1424664000.0,
+          "frontend_ns": 2961079000.0,
+          "backend_ns": 91990000.0,
+          "total_ns": 3063463000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/memory/concept_checks.tests.cpp.00dc5207.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/complete.tests.cpp",
-          "frontend_ns": 1947085000.0,
-          "backend_ns": 57911000.0,
-          "total_ns": 2018696000.0,
+          "frontend_ns": 4529146000.0,
+          "backend_ns": 108194000.0,
+          "total_ns": 4650796000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/complete.tests.cpp.38e92df7.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/concepts/scannable.tests.cpp",
-          "frontend_ns": 1774155000.0,
-          "backend_ns": 52962000.0,
-          "total_ns": 1840179000.0,
+          "frontend_ns": 4036631000.0,
+          "backend_ns": 95839000.0,
+          "total_ns": 4145245000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/concepts/scannable.tests.cpp.d23db093.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/invocable_traits.tests.cpp",
-          "frontend_ns": 1263179000.0,
-          "backend_ns": 67113000.0,
-          "total_ns": 1338688000.0,
+          "frontend_ns": 2912828000.0,
+          "backend_ns": 128315000.0,
+          "total_ns": 3049500000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/invocable_traits.tests.cpp.67055609.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/is_array.tests.cpp",
-          "frontend_ns": 1265645000.0,
-          "backend_ns": 91971000.0,
-          "total_ns": 1366644000.0,
+          "frontend_ns": 2762511000.0,
+          "backend_ns": 180586000.0,
+          "total_ns": 2952064000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/is_array.tests.cpp.01fb845f.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/is_specialisation.tests.cpp",
-          "frontend_ns": 1340502000.0,
-          "backend_ns": 101417000.0,
-          "total_ns": 1450727000.0,
+          "frontend_ns": 3175409000.0,
+          "backend_ns": 206214000.0,
+          "total_ns": 3390684000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/is_specialisation.tests.cpp.db0316a1.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/is_string.tests.cpp",
-          "frontend_ns": 1245166000.0,
-          "backend_ns": 183505000.0,
-          "total_ns": 1437125000.0,
+          "frontend_ns": 2951132000.0,
+          "backend_ns": 375889000.0,
+          "total_ns": 3335157000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/is_string.tests.cpp.8e4d87af.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/satisfies.tests.cpp",
-          "frontend_ns": 1930325000.0,
-          "backend_ns": 1989000.0,
-          "total_ns": 1945560000.0,
+          "frontend_ns": 4478716000.0,
+          "backend_ns": 2185000.0,
+          "total_ns": 4494039000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/satisfies.tests.cpp.ce48c230.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/trait.tests.cpp",
-          "frontend_ns": 1324576000.0,
-          "backend_ns": 82778000.0,
-          "total_ns": 1416572000.0,
+          "frontend_ns": 3123466000.0,
+          "backend_ns": 156362000.0,
+          "total_ns": 3288762000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/meta/trait.tests.cpp.351f66f0.json.gz"
         },
         {
           "tu": "libraries/core/tests/network/named_endpoint.tests.cpp",
-          "frontend_ns": 2905963000.0,
-          "backend_ns": 8492000.0,
-          "total_ns": 2936127000.0,
+          "frontend_ns": 6556781000.0,
+          "backend_ns": 11382000.0,
+          "total_ns": 6590059000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/network/named_endpoint.tests.cpp.61749e8e.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/boost/dynamic_bitset.tests.cpp",
-          "frontend_ns": 4941861000.0,
-          "backend_ns": 5572079000.0,
-          "total_ns": 10543562000.0,
+          "frontend_ns": 10832377000.0,
+          "backend_ns": 8866632000.0,
+          "total_ns": 19726078000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/boost/dynamic_bitset.tests.cpp.77d10327.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/boost/uuid.tests.cpp",
-          "frontend_ns": 5173379000.0,
-          "backend_ns": 6630508000.0,
-          "total_ns": 11837230000.0,
+          "frontend_ns": 11401693000.0,
+          "backend_ns": 10124318000.0,
+          "total_ns": 21554473000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/boost/uuid.tests.cpp.2edbb3e0.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/bitset.tests.cpp",
-          "frontend_ns": 4732869000.0,
-          "backend_ns": 5448646000.0,
-          "total_ns": 10211732000.0,
+          "frontend_ns": 10393442000.0,
+          "backend_ns": 8610288000.0,
+          "total_ns": 19030161000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/bitset.tests.cpp.8c4c8b48.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/chrono.tests.cpp",
-          "frontend_ns": 7363838000.0,
-          "backend_ns": 9405863000.0,
-          "total_ns": 16810307000.0,
+          "frontend_ns": 15546184000.0,
+          "backend_ns": 15179170000.0,
+          "total_ns": 30760630000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/chrono.tests.cpp.1ecf2427.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/expected.tests.cpp",
-          "frontend_ns": 4649846000.0,
-          "backend_ns": 4977379000.0,
-          "total_ns": 9662096000.0,
+          "frontend_ns": 9777602000.0,
+          "backend_ns": 7965071000.0,
+          "total_ns": 17768284000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/expected.tests.cpp.b247190d.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/indirect.tests.cpp",
-          "frontend_ns": 4551380000.0,
-          "backend_ns": 4328137000.0,
-          "total_ns": 8905667000.0,
+          "frontend_ns": 9800178000.0,
+          "backend_ns": 7393311000.0,
+          "total_ns": 17217367000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/indirect.tests.cpp.8a1390ed.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/mdspan.tests.cpp",
-          "frontend_ns": 6380981000.0,
-          "backend_ns": 7771923000.0,
-          "total_ns": 14189185000.0,
+          "frontend_ns": 13165111000.0,
+          "backend_ns": 12784693000.0,
+          "total_ns": 25980546000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/mdspan.tests.cpp.954f1b48.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/monostate.tests.cpp",
-          "frontend_ns": 4115263000.0,
-          "backend_ns": 3868715000.0,
-          "total_ns": 8009627000.0,
+          "frontend_ns": 8809411000.0,
+          "backend_ns": 6392772000.0,
+          "total_ns": 15224870000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/monostate.tests.cpp.575e3a44.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/optional.tests.cpp",
-          "frontend_ns": 4412708000.0,
-          "backend_ns": 4666437000.0,
-          "total_ns": 9107163000.0,
+          "frontend_ns": 9197020000.0,
+          "backend_ns": 7537156000.0,
+          "total_ns": 16767650000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/optional.tests.cpp.6fd90f16.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/pair.tests.cpp",
-          "frontend_ns": 4757384000.0,
-          "backend_ns": 4924056000.0,
-          "total_ns": 9709784000.0,
+          "frontend_ns": 9771445000.0,
+          "backend_ns": 8174409000.0,
+          "total_ns": 17971361000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/pair.tests.cpp.39e08f4e.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/ranges.tests.cpp",
-          "frontend_ns": 5815692000.0,
-          "backend_ns": 6003700000.0,
-          "total_ns": 11852045000.0,
+          "frontend_ns": 12755986000.0,
+          "backend_ns": 9696972000.0,
+          "total_ns": 22482611000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/ranges.tests.cpp.8b698747.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/reference_wrapper.tests.cpp",
-          "frontend_ns": 4738870000.0,
-          "backend_ns": 4073321000.0,
-          "total_ns": 8843123000.0,
+          "frontend_ns": 10316817000.0,
+          "backend_ns": 6561292000.0,
+          "total_ns": 16906317000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/reference_wrapper.tests.cpp.2ffa5c9f.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/source_location.tests.cpp",
-          "frontend_ns": 3936667000.0,
-          "backend_ns": 2744530000.0,
-          "total_ns": 6705682000.0,
+          "frontend_ns": 8667576000.0,
+          "backend_ns": 4382023000.0,
+          "total_ns": 13071328000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/source_location.tests.cpp.8e03c58a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/tuple.tests.cpp",
-          "frontend_ns": 4980634000.0,
-          "backend_ns": 5655916000.0,
-          "total_ns": 10668260000.0,
+          "frontend_ns": 10523659000.0,
+          "backend_ns": 9177561000.0,
+          "total_ns": 19729085000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/tuple.tests.cpp.03fc913c.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/unique_ptr.tests.cpp",
-          "frontend_ns": 4356136000.0,
-          "backend_ns": 4497391000.0,
-          "total_ns": 8881653000.0,
+          "frontend_ns": 9614402000.0,
+          "backend_ns": 7513142000.0,
+          "total_ns": 17152282000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/unique_ptr.tests.cpp.234d13da.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/variant.tests.cpp",
-          "frontend_ns": 4344252000.0,
-          "backend_ns": 3181191000.0,
-          "total_ns": 7551371000.0,
+          "frontend_ns": 9446539000.0,
+          "backend_ns": 5210350000.0,
+          "total_ns": 14680903000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/adapters/std/variant.tests.cpp.8ef04a35.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_encoding.tests.cpp",
-          "frontend_ns": 2695132000.0,
-          "backend_ns": 366533000.0,
-          "total_ns": 3076200000.0,
+          "frontend_ns": 6174293000.0,
+          "backend_ns": 666114000.0,
+          "total_ns": 6855534000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/binary_encoding.tests.cpp.7c3a0057.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_reader.tests.cpp",
-          "frontend_ns": 4799956000.0,
-          "backend_ns": 1668318000.0,
-          "total_ns": 6495778000.0,
+          "frontend_ns": 10490977000.0,
+          "backend_ns": 2752415000.0,
+          "total_ns": 13269487000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/binary_reader.tests.cpp.dadcdea4.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_roundtrip.tests.cpp",
-          "frontend_ns": 7548516000.0,
-          "backend_ns": 4834464000.0,
-          "total_ns": 12419850000.0,
+          "frontend_ns": 16096702000.0,
+          "backend_ns": 7899482000.0,
+          "total_ns": 24030715000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/binary_roundtrip.tests.cpp.a4fd61c8.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_writer.tests.cpp",
-          "frontend_ns": 4749006000.0,
-          "backend_ns": 1552355000.0,
-          "total_ns": 6327836000.0,
+          "frontend_ns": 10508763000.0,
+          "backend_ns": 2614208000.0,
+          "total_ns": 13147631000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/binary_writer.tests.cpp.3b10f691.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/concept_checks.tests.cpp",
-          "frontend_ns": 4567549000.0,
-          "backend_ns": 165579000.0,
-          "total_ns": 4759183000.0,
+          "frontend_ns": 9753692000.0,
+          "backend_ns": 290150000.0,
+          "total_ns": 10068400000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/concept_checks.tests.cpp.d9cea908.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/exceptions.tests.cpp",
-          "frontend_ns": 2065865000.0,
-          "backend_ns": 20897000.0,
-          "total_ns": 2101023000.0,
+          "frontend_ns": 4458854000.0,
+          "backend_ns": 42362000.0,
+          "total_ns": 4514392000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/exceptions.tests.cpp.25c208c3.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/json_reader.tests.cpp",
-          "frontend_ns": 7370068000.0,
-          "backend_ns": 5000041000.0,
-          "total_ns": 12408107000.0,
+          "frontend_ns": 15838269000.0,
+          "backend_ns": 8245408000.0,
+          "total_ns": 24118249000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/json_reader.tests.cpp.636d9451.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/json_roundtrip.tests.cpp",
-          "frontend_ns": 7567865000.0,
-          "backend_ns": 5173583000.0,
-          "total_ns": 12780956000.0,
+          "frontend_ns": 16496604000.0,
+          "backend_ns": 8812700000.0,
+          "total_ns": 25345235000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/json_roundtrip.tests.cpp.730abf4a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/json_writer.tests.cpp",
-          "frontend_ns": 5999558000.0,
-          "backend_ns": 3854814000.0,
-          "total_ns": 9882169000.0,
+          "frontend_ns": 13132608000.0,
+          "backend_ns": 6757800000.0,
+          "total_ns": 19914827000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/json_writer.tests.cpp.85344fcc.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/msgpack_reader.tests.cpp",
-          "frontend_ns": 3511242000.0,
-          "backend_ns": 2641570000.0,
-          "total_ns": 6171676000.0,
+          "frontend_ns": 7974141000.0,
+          "backend_ns": 4237230000.0,
+          "total_ns": 12230115000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/msgpack_reader.tests.cpp.9726e17a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/msgpack_roundtrip.tests.cpp",
-          "frontend_ns": 7602416000.0,
-          "backend_ns": 4030339000.0,
-          "total_ns": 11673070000.0,
+          "frontend_ns": 16328325000.0,
+          "backend_ns": 6677766000.0,
+          "total_ns": 23055449000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/msgpack_roundtrip.tests.cpp.d3e38e7d.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/msgpack_writer.tests.cpp",
-          "frontend_ns": 1745567000.0,
-          "backend_ns": 1089671000.0,
-          "total_ns": 2844863000.0,
+          "frontend_ns": 3798022000.0,
+          "backend_ns": 1978146000.0,
+          "total_ns": 5785544000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/msgpack_writer.tests.cpp.083d6c10.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/read_serialiser.tests.cpp",
-          "frontend_ns": 1654696000.0,
-          "backend_ns": 138815000.0,
-          "total_ns": 1804886000.0,
+          "frontend_ns": 3636979000.0,
+          "backend_ns": 244153000.0,
+          "total_ns": 3892841000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/read_serialiser.tests.cpp.f7e77fc3.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/sexp_reader.tests.cpp",
-          "frontend_ns": 4433930000.0,
-          "backend_ns": 3331706000.0,
-          "total_ns": 7791758000.0,
+          "frontend_ns": 9284258000.0,
+          "backend_ns": 5668178000.0,
+          "total_ns": 14973315000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/sexp_reader.tests.cpp.0a87176a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/sexp_roundtrip.tests.cpp",
-          "frontend_ns": 7900665000.0,
-          "backend_ns": 6268213000.0,
-          "total_ns": 14205140000.0,
+          "frontend_ns": 16614487000.0,
+          "backend_ns": 10332111000.0,
+          "total_ns": 26979629000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/sexp_roundtrip.tests.cpp.308b88a0.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/sexp_writer.tests.cpp",
-          "frontend_ns": 3650957000.0,
-          "backend_ns": 2302907000.0,
-          "total_ns": 5971442000.0,
+          "frontend_ns": 7903583000.0,
+          "backend_ns": 3996448000.0,
+          "total_ns": 11917622000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/sexp_writer.tests.cpp.ccecebda.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/text_reader.tests.cpp",
-          "frontend_ns": 5081678000.0,
-          "backend_ns": 3177875000.0,
-          "total_ns": 8286697000.0,
+          "frontend_ns": 11507636000.0,
+          "backend_ns": 5323001000.0,
+          "total_ns": 16855278000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/text_reader.tests.cpp.ce744813.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/text_roundtrip.tests.cpp",
-          "frontend_ns": 7615217000.0,
-          "backend_ns": 9395578000.0,
-          "total_ns": 17050758000.0,
+          "frontend_ns": 16322403000.0,
+          "backend_ns": 15287612000.0,
+          "total_ns": 31643223000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/text_roundtrip.tests.cpp.ff540941.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/text_writer.tests.cpp",
-          "frontend_ns": 5093854000.0,
-          "backend_ns": 2540050000.0,
-          "total_ns": 7659030000.0,
+          "frontend_ns": 11052550000.0,
+          "backend_ns": 4511404000.0,
+          "total_ns": 15586123000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/text_writer.tests.cpp.7fef7a79.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/types/simple_tuple.tests.cpp",
-          "frontend_ns": 4352140000.0,
-          "backend_ns": 1815309000.0,
-          "total_ns": 6192882000.0,
+          "frontend_ns": 9490924000.0,
+          "backend_ns": 2998298000.0,
+          "total_ns": 12512019000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/types/simple_tuple.tests.cpp.fee0a77d.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/write_serialiser.tests.cpp",
-          "frontend_ns": 1599775000.0,
-          "backend_ns": 129255000.0,
-          "total_ns": 1739703000.0,
+          "frontend_ns": 3621902000.0,
+          "backend_ns": 240461000.0,
+          "total_ns": 3872664000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/write_serialiser.tests.cpp.dd9e1893.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/xml_reader.tests.cpp",
-          "frontend_ns": 3452144000.0,
-          "backend_ns": 3202437000.0,
-          "total_ns": 6673497000.0,
+          "frontend_ns": 7681750000.0,
+          "backend_ns": 5433512000.0,
+          "total_ns": 13132630000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/xml_reader.tests.cpp.eb1ae3e1.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/xml_roundtrip.tests.cpp",
-          "frontend_ns": 7748348000.0,
-          "backend_ns": 6625107000.0,
-          "total_ns": 14410729000.0,
+          "frontend_ns": 16156774000.0,
+          "backend_ns": 10991929000.0,
+          "total_ns": 27183715000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/xml_roundtrip.tests.cpp.ca2009de.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/xml_writer.tests.cpp",
-          "frontend_ns": 3313361000.0,
-          "backend_ns": 2350028000.0,
-          "total_ns": 5680395000.0,
+          "frontend_ns": 7315779000.0,
+          "backend_ns": 4292293000.0,
+          "total_ns": 11623900000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/xml_writer.tests.cpp.7f505c18.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/yaml_reader.tests.cpp",
-          "frontend_ns": 3715267000.0,
-          "backend_ns": 4127634000.0,
-          "total_ns": 7862969000.0,
+          "frontend_ns": 8505289000.0,
+          "backend_ns": 6768657000.0,
+          "total_ns": 15291945000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/yaml_reader.tests.cpp.aaa35113.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/yaml_roundtrip.tests.cpp",
-          "frontend_ns": 7388122000.0,
-          "backend_ns": 5901281000.0,
-          "total_ns": 13324966000.0,
+          "frontend_ns": 16763376000.0,
+          "backend_ns": 10309238000.0,
+          "total_ns": 27105170000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/yaml_roundtrip.tests.cpp.4048837e.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/yaml_writer.tests.cpp",
-          "frontend_ns": 3373290000.0,
-          "backend_ns": 2359935000.0,
-          "total_ns": 5750625000.0,
+          "frontend_ns": 7745026000.0,
+          "backend_ns": 4353654000.0,
+          "total_ns": 12116739000.0,
           "trace_path": "pr-641/clang-22/libraries/core/tests/serialisation/yaml_writer.tests.cpp.9d4be0cc.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/render_system.cpp",
-          "frontend_ns": 298830000.0,
-          "backend_ns": 1639000.0,
-          "total_ns": 304413000.0,
+          "frontend_ns": 616589000.0,
+          "backend_ns": 1845000.0,
+          "total_ns": 622292000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/lib/morpheus/gfx/gl4/render_system.cpp.dfc91938.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/type_mapping.cpp",
-          "frontend_ns": 980000.0,
-          "backend_ns": 3445000.0,
-          "total_ns": 5903000.0,
+          "frontend_ns": 1362000.0,
+          "backend_ns": 4143000.0,
+          "total_ns": 7575000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/lib/morpheus/gfx/gl4/type_mapping.cpp.b2bd634d.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/context.cpp",
-          "frontend_ns": 2507799000.0,
-          "backend_ns": 2139313000.0,
-          "total_ns": 4662945000.0,
+          "frontend_ns": 5830591000.0,
+          "backend_ns": 3472882000.0,
+          "total_ns": 9316319000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/context.cpp.73aa23ae.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/render_window.cpp",
-          "frontend_ns": 2136583000.0,
-          "backend_ns": 1463624000.0,
-          "total_ns": 3612728000.0,
+          "frontend_ns": 4849512000.0,
+          "backend_ns": 2485904000.0,
+          "total_ns": 7346619000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/render_window.cpp.7c6015c7.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/MorpheusGfxGL4Tests_main.cpp",
-          "frontend_ns": 1554996000.0,
-          "backend_ns": 59656000.0,
-          "total_ns": 1625324000.0,
+          "frontend_ns": 3426481000.0,
+          "backend_ns": 100435000.0,
+          "total_ns": 3536982000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/tests/MorpheusGfxGL4Tests_main.cpp.cee5b007.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/concept_checks.tests.cpp",
-          "frontend_ns": 3018526000.0,
-          "backend_ns": 49034000.0,
-          "total_ns": 3086500000.0,
+          "frontend_ns": 6731187000.0,
+          "backend_ns": 89133000.0,
+          "total_ns": 6838204000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/tests/concept_checks.tests.cpp.750b9ea7.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/render_system.tests.cpp",
-          "frontend_ns": 2449049000.0,
-          "backend_ns": 141154000.0,
-          "total_ns": 2604020000.0,
+          "frontend_ns": 5838847000.0,
+          "backend_ns": 262332000.0,
+          "total_ns": 6114928000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/tests/render_system.tests.cpp.440cae38.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/xgl/context.tests.cpp",
-          "frontend_ns": 3619952000.0,
-          "backend_ns": 3624737000.0,
-          "total_ns": 7266130000.0,
+          "frontend_ns": 8443171000.0,
+          "backend_ns": 5842825000.0,
+          "total_ns": 14306684000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/tests/xgl/context.tests.cpp.414a6a62.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/xgl/render_window.tests.cpp",
-          "frontend_ns": 3557970000.0,
-          "backend_ns": 1693368000.0,
-          "total_ns": 5272886000.0,
+          "frontend_ns": 7998884000.0,
+          "backend_ns": 2780533000.0,
+          "total_ns": 10799023000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/gl4/tests/xgl/render_window.tests.cpp.3ce22530.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/apps/detect_monitors/main.cpp",
-          "frontend_ns": 3405040000.0,
-          "backend_ns": 1137926000.0,
-          "total_ns": 4562717000.0,
+          "frontend_ns": 7496195000.0,
+          "backend_ns": 1880736000.0,
+          "total_ns": 9395145000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/apps/detect_monitors/main.cpp.f7d7ed8e.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/adapter.cpp",
-          "frontend_ns": 896227000.0,
-          "backend_ns": 1723000.0,
-          "total_ns": 904441000.0,
+          "frontend_ns": 1896207000.0,
+          "backend_ns": 2063000.0,
+          "total_ns": 1904582000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/adapter.cpp.e5eb2578.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/image.cpp",
-          "frontend_ns": 536994000.0,
-          "backend_ns": 4156000.0,
-          "total_ns": 546260000.0,
+          "frontend_ns": 1186018000.0,
+          "backend_ns": 5268000.0,
+          "total_ns": 1196631000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/image.cpp.66c7d817.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/monitor.cpp",
-          "frontend_ns": 1383340000.0,
-          "backend_ns": 97178000.0,
-          "total_ns": 1490918000.0,
+          "frontend_ns": 3054713000.0,
+          "backend_ns": 154702000.0,
+          "total_ns": 3218379000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/monitor.cpp.69b38f93.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/render_system.cpp",
-          "frontend_ns": 867000.0,
-          "backend_ns": 1553000.0,
-          "total_ns": 4205000.0,
+          "frontend_ns": 1162000.0,
+          "backend_ns": 1949000.0,
+          "total_ns": 5254000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/render_system.cpp.1e77a51e.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/render_target.cpp",
-          "frontend_ns": 65929000.0,
-          "backend_ns": 6569000.0,
-          "total_ns": 74676000.0,
+          "frontend_ns": 155420000.0,
+          "backend_ns": 8766000.0,
+          "total_ns": 166715000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/render_target.cpp.84ab3189.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/render_window.cpp",
-          "frontend_ns": 2505915000.0,
-          "backend_ns": 1738461000.0,
-          "total_ns": 4258761000.0,
+          "frontend_ns": 5216269000.0,
+          "backend_ns": 2827476000.0,
+          "total_ns": 8057955000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/render_window.cpp.c9daf7f0.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/vendor.cpp",
-          "frontend_ns": 107943000.0,
-          "backend_ns": 7080000.0,
-          "total_ns": 117625000.0,
+          "frontend_ns": 260782000.0,
+          "backend_ns": 10894000.0,
+          "total_ns": 274616000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/vendor.cpp.f89430a8.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/video_mode.cpp",
-          "frontend_ns": 1221509000.0,
-          "backend_ns": 3895000.0,
-          "total_ns": 1235515000.0,
+          "frontend_ns": 2616067000.0,
+          "backend_ns": 4046000.0,
+          "total_ns": 2629802000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/video_mode.cpp.07cf9d16.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/monitor.cpp",
-          "frontend_ns": 1496293000.0,
-          "backend_ns": 301990000.0,
-          "total_ns": 1809515000.0,
+          "frontend_ns": 3409608000.0,
+          "backend_ns": 533972000.0,
+          "total_ns": 3954448000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/monitor.cpp.714335c7.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/primitives.cpp",
-          "frontend_ns": 1934323000.0,
-          "backend_ns": 1479544000.0,
-          "total_ns": 3424879000.0,
+          "frontend_ns": 4537162000.0,
+          "backend_ns": 2379756000.0,
+          "total_ns": 6927472000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/primitives.cpp.80c6468c.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/render_window.cpp",
-          "frontend_ns": 2427682000.0,
-          "backend_ns": 1483310000.0,
-          "total_ns": 3924669000.0,
+          "frontend_ns": 5304865000.0,
+          "backend_ns": 2474274000.0,
+          "total_ns": 7791501000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/render_window.cpp.1a5a1314.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/window_loop.cpp",
-          "frontend_ns": 1721465000.0,
-          "backend_ns": 358947000.0,
-          "total_ns": 2092643000.0,
+          "frontend_ns": 3775664000.0,
+          "backend_ns": 573556000.0,
+          "total_ns": 4360651000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/window_loop.cpp.3cae3faf.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/MorpheusGfxTests_main.cpp",
-          "frontend_ns": 1503358000.0,
-          "backend_ns": 60947000.0,
-          "total_ns": 1574475000.0,
+          "frontend_ns": 3494545000.0,
+          "backend_ns": 107904000.0,
+          "total_ns": 3612151000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/MorpheusGfxTests_main.cpp.dd53dec5.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/adapter.tests.cpp",
-          "frontend_ns": 1657104000.0,
-          "backend_ns": 101846000.0,
-          "total_ns": 1769222000.0,
+          "frontend_ns": 3553636000.0,
+          "backend_ns": 173591000.0,
+          "total_ns": 3737231000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/adapter.tests.cpp.8045be59.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/image.tests.cpp",
-          "frontend_ns": 1199903000.0,
-          "backend_ns": 33793000.0,
-          "total_ns": 1242710000.0,
+          "frontend_ns": 2820001000.0,
+          "backend_ns": 58333000.0,
+          "total_ns": 2886828000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/image.tests.cpp.6e9ab06c.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/monitor.tests.cpp",
-          "frontend_ns": 1895726000.0,
-          "backend_ns": 1460344000.0,
-          "total_ns": 3367160000.0,
+          "frontend_ns": 4394406000.0,
+          "backend_ns": 2557266000.0,
+          "total_ns": 6961385000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/monitor.tests.cpp.77a54224.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/render_window.tests.cpp",
-          "frontend_ns": 3840737000.0,
-          "backend_ns": 2225310000.0,
-          "total_ns": 6088506000.0,
+          "frontend_ns": 8330026000.0,
+          "backend_ns": 3736200000.0,
+          "total_ns": 12085847000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/render_window.tests.cpp.8d6754c8.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/vendor.tests.cpp",
-          "frontend_ns": 1824706000.0,
-          "backend_ns": 32500000.0,
-          "total_ns": 1869297000.0,
+          "frontend_ns": 4136449000.0,
+          "backend_ns": 55654000.0,
+          "total_ns": 4203870000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/vendor.tests.cpp.c164bb0f.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/window_loop.tests.cpp",
-          "frontend_ns": 1842853000.0,
-          "backend_ns": 283723000.0,
-          "total_ns": 2139126000.0,
+          "frontend_ns": 4175596000.0,
+          "backend_ns": 543410000.0,
+          "total_ns": 4733591000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/window_loop.tests.cpp.ce1b6271.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/x11/monitor.tests.cpp",
-          "frontend_ns": 1586385000.0,
-          "backend_ns": 2159000.0,
-          "total_ns": 1599296000.0,
+          "frontend_ns": 3590873000.0,
+          "backend_ns": 2004000.0,
+          "total_ns": 3603393000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/x11/monitor.tests.cpp.25010768.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/x11/render_window.tests.cpp",
-          "frontend_ns": 1926118000.0,
-          "backend_ns": 721667000.0,
-          "total_ns": 2660776000.0,
+          "frontend_ns": 4509838000.0,
+          "backend_ns": 1293570000.0,
+          "total_ns": 5815761000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/platform/tests/x11/render_window.tests.cpp.cff28b7c.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/adapter.cpp",
-          "frontend_ns": 8484240000.0,
-          "backend_ns": 1805922000.0,
-          "total_ns": 10331458000.0,
+          "frontend_ns": 18033436000.0,
+          "backend_ns": 2907673000.0,
+          "total_ns": 20976738000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/adapter.cpp.0a74b129.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/error_codes.cpp",
-          "frontend_ns": 5299125000.0,
-          "backend_ns": 34895000.0,
-          "total_ns": 5360088000.0,
+          "frontend_ns": 12052677000.0,
+          "backend_ns": 60747000.0,
+          "total_ns": 12136120000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/error_codes.cpp.602abf8f.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_system.cpp",
-          "frontend_ns": 8182217000.0,
-          "backend_ns": 1968168000.0,
-          "total_ns": 10191841000.0,
+          "frontend_ns": 18350104000.0,
+          "backend_ns": 3257077000.0,
+          "total_ns": 21643059000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_system.cpp.c8be6459.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_window.cpp",
-          "frontend_ns": 7525882000.0,
-          "backend_ns": 1304058000.0,
-          "total_ns": 8869338000.0,
+          "frontend_ns": 17412554000.0,
+          "backend_ns": 2166228000.0,
+          "total_ns": 19614583000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_window.cpp.4576a228.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/video_mode.cpp",
-          "frontend_ns": 918078000.0,
-          "backend_ns": 1780000.0,
-          "total_ns": 926035000.0,
+          "frontend_ns": 1904700000.0,
+          "backend_ns": 2163000.0,
+          "total_ns": 1913313000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/video_mode.cpp.6487e7b9.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/MorpheusGfxVulkanTests_main.cpp",
-          "frontend_ns": 1506147000.0,
-          "backend_ns": 60045000.0,
-          "total_ns": 1577070000.0,
+          "frontend_ns": 3501077000.0,
+          "backend_ns": 118902000.0,
+          "total_ns": 3630101000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/tests/MorpheusGfxVulkanTests_main.cpp.aa261eda.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/adapter.tests.cpp",
-          "frontend_ns": 7850263000.0,
-          "backend_ns": 210906000.0,
-          "total_ns": 8100440000.0,
+          "frontend_ns": 17783981000.0,
+          "backend_ns": 347280000.0,
+          "total_ns": 18171869000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/tests/adapter.tests.cpp.2a12b3bc.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/error_codes.tests.cpp",
-          "frontend_ns": 5517192000.0,
-          "backend_ns": 57435000.0,
-          "total_ns": 5602884000.0,
+          "frontend_ns": 12777695000.0,
+          "backend_ns": 94533000.0,
+          "total_ns": 12898102000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/tests/error_codes.tests.cpp.a2726f10.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/render_system.tests.cpp",
-          "frontend_ns": 8642084000.0,
-          "backend_ns": 569321000.0,
-          "total_ns": 9261147000.0,
+          "frontend_ns": 19668065000.0,
+          "backend_ns": 981293000.0,
+          "total_ns": 20698657000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/tests/render_system.tests.cpp.1c3aa0f1.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/version.tests.cpp",
-          "frontend_ns": 5484281000.0,
-          "backend_ns": 51321000.0,
-          "total_ns": 5563785000.0,
+          "frontend_ns": 12887522000.0,
+          "backend_ns": 91168000.0,
+          "total_ns": 13003983000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/tests/version.tests.cpp.b58e2105.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/video_mode.tests.cpp",
-          "frontend_ns": 499000.0,
-          "backend_ns": 1536000.0,
-          "total_ns": 3787000.0,
+          "frontend_ns": 720000.0,
+          "backend_ns": 2070000.0,
+          "total_ns": 4998000.0,
           "trace_path": "pr-641/clang-22/libraries/gfx/vulkan/tests/video_mode.tests.cpp.946c53cc.json.gz"
         },
         {
           "tu": "libraries/visualisation/lib/morpheus/vis/render_system_factory.cpp",
-          "frontend_ns": 9305758000.0,
-          "backend_ns": 1468515000.0,
-          "total_ns": 10821322000.0,
+          "frontend_ns": 20837162000.0,
+          "backend_ns": 2516093000.0,
+          "total_ns": 23395653000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/lib/morpheus/vis/render_system_factory.cpp.ae900e07.json.gz"
         },
         {
           "tu": "libraries/visualisation/lib/morpheus/vis/tui.cpp",
-          "frontend_ns": 10439548000.0,
-          "backend_ns": 4508293000.0,
-          "total_ns": 15003603000.0,
+          "frontend_ns": 23405602000.0,
+          "backend_ns": 7752430000.0,
+          "total_ns": 31205650000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/lib/morpheus/vis/tui.cpp.83865742.json.gz"
         },
         {
           "tu": "libraries/visualisation/lib/morpheus/vis/visualisation.cpp",
-          "frontend_ns": 9011608000.0,
-          "backend_ns": 4433000.0,
-          "total_ns": 9064746000.0,
+          "frontend_ns": 20429514000.0,
+          "backend_ns": 4208000.0,
+          "total_ns": 20479223000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/lib/morpheus/vis/visualisation.cpp.8b7229e7.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/MorpheusExternalWindowTests_main.cpp",
-          "frontend_ns": 1565726000.0,
-          "backend_ns": 61550000.0,
-          "total_ns": 1637654000.0,
+          "frontend_ns": 3421798000.0,
+          "backend_ns": 113330000.0,
+          "total_ns": 3544978000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/tests/MorpheusExternalWindowTests_main.cpp.b4f2bc79.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/MorpheusVisualisationTests_main.cpp",
-          "frontend_ns": 1507350000.0,
-          "backend_ns": 61312000.0,
-          "total_ns": 1578915000.0,
+          "frontend_ns": 3436272000.0,
+          "backend_ns": 103466000.0,
+          "total_ns": 3549264000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/tests/MorpheusVisualisationTests_main.cpp.dda78444.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/external_window_sdl.tests.cpp",
-          "frontend_ns": 10310271000.0,
-          "backend_ns": 880783000.0,
-          "total_ns": 11243993000.0,
+          "frontend_ns": 22604785000.0,
+          "backend_ns": 1635555000.0,
+          "total_ns": 24291495000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/tests/external_window_sdl.tests.cpp.f7e26d0b.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/render_system_factory.tests.cpp",
-          "frontend_ns": 10731384000.0,
-          "backend_ns": 1789806000.0,
-          "total_ns": 12580848000.0,
+          "frontend_ns": 24266473000.0,
+          "backend_ns": 3118165000.0,
+          "total_ns": 27437435000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/tests/render_system_factory.tests.cpp.a63af658.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/tui.tests.cpp",
-          "frontend_ns": 10602309000.0,
-          "backend_ns": 3670288000.0,
-          "total_ns": 14329212000.0,
+          "frontend_ns": 23751342000.0,
+          "backend_ns": 5795787000.0,
+          "total_ns": 29599479000.0,
           "trace_path": "pr-641/clang-22/libraries/visualisation/tests/tui.tests.cpp.a19f608e.json.gz"
         }
       ]
@@ -1317,1290 +1317,1290 @@
       "translation_units": [
         {
           "tu": "build/Release/libraries/application/fuzz/MorpheusApplicationPoFuzz_replay_main.cpp",
-          "frontend_ns": 1398440000.0,
-          "backend_ns": 596440000.0,
-          "total_ns": 1994880000.0,
+          "frontend_ns": 1314090000.0,
+          "backend_ns": 553850000.0,
+          "total_ns": 1867940000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/application/fuzz/MorpheusApplicationPoFuzz_replay_main.cpp.c84950ac.json.gz"
         },
         {
           "tu": "build/Release/libraries/application/fuzz/MorpheusApplicationVersionFuzz_replay_main.cpp",
-          "frontend_ns": 1393840000.0,
-          "backend_ns": 601350000.0,
-          "total_ns": 1995190000.0,
+          "frontend_ns": 1298670000.0,
+          "backend_ns": 574570000.0,
+          "total_ns": 1873240000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/application/fuzz/MorpheusApplicationVersionFuzz_replay_main.cpp.0fa26389.json.gz"
         },
         {
           "tu": "build/Release/libraries/application/tests/MorpheusApplicationTests_main.cpp",
-          "frontend_ns": 1357270000.0,
-          "backend_ns": 48750000.0,
-          "total_ns": 1406020000.0,
+          "frontend_ns": 1305330000.0,
+          "backend_ns": 46250000.0,
+          "total_ns": 1351580000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/application/tests/MorpheusApplicationTests_main.cpp.d3b7bf37.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/fuzz/MorpheusCoreConversionChronoFuzz_replay_main.cpp",
-          "frontend_ns": 1362920000.0,
-          "backend_ns": 586920000.0,
-          "total_ns": 1949840000.0,
+          "frontend_ns": 1357550000.0,
+          "backend_ns": 572240000.0,
+          "total_ns": 1929790000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/fuzz/MorpheusCoreConversionChronoFuzz_replay_main.cpp.4b45c834.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/fuzz/MorpheusCoreSerialisationBinaryFuzz_replay_main.cpp",
-          "frontend_ns": 1343180000.0,
-          "backend_ns": 598230000.0,
-          "total_ns": 1941410000.0,
+          "frontend_ns": 1292830000.0,
+          "backend_ns": 518610000.0,
+          "total_ns": 1811440000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/fuzz/MorpheusCoreSerialisationBinaryFuzz_replay_main.cpp.921805ff.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/fuzz/MorpheusCoreSerialisationJsonFuzz_replay_main.cpp",
-          "frontend_ns": 1354150000.0,
-          "backend_ns": 573610000.0,
-          "total_ns": 1927760000.0,
+          "frontend_ns": 1292660000.0,
+          "backend_ns": 552090000.0,
+          "total_ns": 1844750000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/fuzz/MorpheusCoreSerialisationJsonFuzz_replay_main.cpp.38b86c07.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/fuzz/MorpheusCoreSerialisationMsgPackFuzz_replay_main.cpp",
-          "frontend_ns": 1359000000.0,
-          "backend_ns": 587920000.0,
-          "total_ns": 1946920000.0,
+          "frontend_ns": 1279580000.0,
+          "backend_ns": 578630000.0,
+          "total_ns": 1858210000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/fuzz/MorpheusCoreSerialisationMsgPackFuzz_replay_main.cpp.bb06cef5.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/fuzz/MorpheusCoreSerialisationSexpFuzz_replay_main.cpp",
-          "frontend_ns": 1314980000.0,
-          "backend_ns": 601140000.0,
-          "total_ns": 1916120000.0,
+          "frontend_ns": 1299190000.0,
+          "backend_ns": 562990000.0,
+          "total_ns": 1862180000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/fuzz/MorpheusCoreSerialisationSexpFuzz_replay_main.cpp.632d367f.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/fuzz/MorpheusCoreSerialisationXmlFuzz_replay_main.cpp",
-          "frontend_ns": 1346990000.0,
-          "backend_ns": 601660000.0,
-          "total_ns": 1948650000.0,
+          "frontend_ns": 1299740000.0,
+          "backend_ns": 548250000.0,
+          "total_ns": 1847990000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/fuzz/MorpheusCoreSerialisationXmlFuzz_replay_main.cpp.f8eb4546.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/fuzz/MorpheusCoreSerialisationYamlFuzz_replay_main.cpp",
-          "frontend_ns": 1330810000.0,
-          "backend_ns": 601210000.0,
-          "total_ns": 1932020000.0,
+          "frontend_ns": 1289990000.0,
+          "backend_ns": 605100000.0,
+          "total_ns": 1895090000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/fuzz/MorpheusCoreSerialisationYamlFuzz_replay_main.cpp.13c97c87.json.gz"
         },
         {
           "tu": "build/Release/libraries/core/tests/MorpheusCoreTests_main.cpp",
-          "frontend_ns": 1412140000.0,
-          "backend_ns": 52840000.0,
-          "total_ns": 1464980000.0,
+          "frontend_ns": 1284070000.0,
+          "backend_ns": 45040000.0,
+          "total_ns": 1329110000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/core/tests/MorpheusCoreTests_main.cpp.fe21d91c.json.gz"
         },
         {
           "tu": "build/Release/libraries/gfx/gl4/tests/MorpheusGfxGL4Tests_main.cpp",
-          "frontend_ns": 1373720000.0,
-          "backend_ns": 52030000.0,
-          "total_ns": 1425750000.0,
+          "frontend_ns": 1318760000.0,
+          "backend_ns": 55920000.0,
+          "total_ns": 1374680000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/gfx/gl4/tests/MorpheusGfxGL4Tests_main.cpp.e91c38fe.json.gz"
         },
         {
           "tu": "build/Release/libraries/gfx/platform/tests/MorpheusGfxTests_main.cpp",
-          "frontend_ns": 1356570000.0,
-          "backend_ns": 56180000.0,
-          "total_ns": 1412750000.0,
+          "frontend_ns": 1288820000.0,
+          "backend_ns": 46840000.0,
+          "total_ns": 1335660000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/gfx/platform/tests/MorpheusGfxTests_main.cpp.3d5267e1.json.gz"
         },
         {
           "tu": "build/Release/libraries/gfx/vulkan/tests/MorpheusGfxVulkanTests_main.cpp",
-          "frontend_ns": 1363470000.0,
-          "backend_ns": 54940000.0,
-          "total_ns": 1418410000.0,
+          "frontend_ns": 1349040000.0,
+          "backend_ns": 44830000.0,
+          "total_ns": 1393870000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/gfx/vulkan/tests/MorpheusGfxVulkanTests_main.cpp.8d82a3c2.json.gz"
         },
         {
           "tu": "build/Release/libraries/visualisation/tests/MorpheusExternalWindowTests_main.cpp",
-          "frontend_ns": 1361340000.0,
-          "backend_ns": 56590000.0,
-          "total_ns": 1417930000.0,
+          "frontend_ns": 1316810000.0,
+          "backend_ns": 39580000.0,
+          "total_ns": 1356390000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/visualisation/tests/MorpheusExternalWindowTests_main.cpp.e7a14fd2.json.gz"
         },
         {
           "tu": "build/Release/libraries/visualisation/tests/MorpheusVisualisationTests_main.cpp",
-          "frontend_ns": 1407100000.0,
-          "backend_ns": 57360000.0,
-          "total_ns": 1464460000.0,
+          "frontend_ns": 1472480000.0,
+          "backend_ns": 46010000.0,
+          "total_ns": 1518490000.0,
           "trace_path": "pr-641/gcc-15/build/Release/libraries/visualisation/tests/MorpheusVisualisationTests_main.cpp.2a1433df.json.gz"
         },
         {
           "tu": "examples/gfx/external_window_sdl/main.cpp",
-          "frontend_ns": 7543640000.0,
-          "backend_ns": 1355870000.0,
-          "total_ns": 8899510000.0,
+          "frontend_ns": 7912510000.0,
+          "backend_ns": 1274210000.0,
+          "total_ns": 9186720000.0,
           "trace_path": "pr-641/gcc-15/examples/gfx/external_window_sdl/main.cpp.72e824a3.json.gz"
         },
         {
           "tu": "examples/gfx/render_triangle/main.cpp",
-          "frontend_ns": 10434580000.0,
-          "backend_ns": 2529620000.0,
-          "total_ns": 12964200000.0,
+          "frontend_ns": 9733600000.0,
+          "backend_ns": 2366400000.0,
+          "total_ns": 12100000000.0,
           "trace_path": "pr-641/gcc-15/examples/gfx/render_triangle/main.cpp.e8ec5b16.json.gz"
         },
         {
           "tu": "libraries/application/fuzz/po_options.fuzz.cpp",
-          "frontend_ns": 4475590000.0,
-          "backend_ns": 1282960000.0,
-          "total_ns": 5758550000.0,
+          "frontend_ns": 4115020000.0,
+          "backend_ns": 1127580000.0,
+          "total_ns": 5242600000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/fuzz/po_options.fuzz.cpp.dd0645aa.json.gz"
         },
         {
           "tu": "libraries/application/fuzz/version_scan.fuzz.cpp",
-          "frontend_ns": 2556740000.0,
-          "backend_ns": 1373000000.0,
-          "total_ns": 3929740000.0,
+          "frontend_ns": 2392840000.0,
+          "backend_ns": 1234600000.0,
+          "total_ns": 3627440000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/fuzz/version_scan.fuzz.cpp.90c2ab57.json.gz"
         },
         {
           "tu": "libraries/application/lib/morpheus/application/application.cpp",
-          "frontend_ns": 4410530000.0,
-          "backend_ns": 1206090000.0,
-          "total_ns": 5616620000.0,
+          "frontend_ns": 4397300000.0,
+          "backend_ns": 1153960000.0,
+          "total_ns": 5551260000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/lib/morpheus/application/application.cpp.24089428.json.gz"
         },
         {
           "tu": "libraries/application/lib/morpheus/application/po/config.cpp",
-          "frontend_ns": 3284130000.0,
-          "backend_ns": 463130000.0,
-          "total_ns": 3747260000.0,
+          "frontend_ns": 3199880000.0,
+          "backend_ns": 579380000.0,
+          "total_ns": 3779260000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/lib/morpheus/application/po/config.cpp.44b19493.json.gz"
         },
         {
           "tu": "libraries/application/tests/application.tests.cpp",
-          "frontend_ns": 1881220000.0,
-          "backend_ns": 65830000.0,
-          "total_ns": 1947050000.0,
+          "frontend_ns": 1762630000.0,
+          "backend_ns": 61000000.0,
+          "total_ns": 1823630000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/application.tests.cpp.77396c65.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/boost/asio.tests.cpp",
-          "frontend_ns": 5895550000.0,
-          "backend_ns": 1666200000.0,
-          "total_ns": 7561750000.0,
+          "frontend_ns": 5522610000.0,
+          "backend_ns": 1531260000.0,
+          "total_ns": 7053870000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/adapters/boost/asio.tests.cpp.b491a7b7.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/boost/log.tests.cpp",
-          "frontend_ns": 5190750000.0,
-          "backend_ns": 1315970000.0,
-          "total_ns": 6506720000.0,
+          "frontend_ns": 4872080000.0,
+          "backend_ns": 1218000000.0,
+          "total_ns": 6090080000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/adapters/boost/log.tests.cpp.be3c2fd6.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/enum.tests.cpp",
-          "frontend_ns": 5041240000.0,
-          "backend_ns": 1204640000.0,
-          "total_ns": 6245880000.0,
+          "frontend_ns": 4687370000.0,
+          "backend_ns": 1043170000.0,
+          "total_ns": 5730540000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/adapters/enum.tests.cpp.19ab578d.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/scannable.tests.cpp",
-          "frontend_ns": 5322860000.0,
-          "backend_ns": 1287990000.0,
-          "total_ns": 6610850000.0,
+          "frontend_ns": 5022090000.0,
+          "backend_ns": 1148550000.0,
+          "total_ns": 6170640000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/adapters/scannable.tests.cpp.96d4febd.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/std/chrono.tests.cpp",
-          "frontend_ns": 7735370000.0,
-          "backend_ns": 2512230000.0,
-          "total_ns": 10247600000.0,
+          "frontend_ns": 7426000000.0,
+          "backend_ns": 2207870000.0,
+          "total_ns": 9633870000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/adapters/std/chrono.tests.cpp.3d358446.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/std/filesystem.tests.cpp",
-          "frontend_ns": 4945620000.0,
-          "backend_ns": 1272740000.0,
-          "total_ns": 6218360000.0,
+          "frontend_ns": 4653160000.0,
+          "backend_ns": 1153280000.0,
+          "total_ns": 5806440000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/adapters/std/filesystem.tests.cpp.71f32caa.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/adapters/std/optional.tests.cpp",
-          "frontend_ns": 4986520000.0,
-          "backend_ns": 1199850000.0,
-          "total_ns": 6186370000.0,
+          "frontend_ns": 4649650000.0,
+          "backend_ns": 1052110000.0,
+          "total_ns": 5701760000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/adapters/std/optional.tests.cpp.c258b97a.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/config.tests.cpp",
-          "frontend_ns": 4403910000.0,
-          "backend_ns": 1410280000.0,
-          "total_ns": 5814190000.0,
+          "frontend_ns": 4266000000.0,
+          "backend_ns": 1133150000.0,
+          "total_ns": 5399150000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/config.tests.cpp.ee100a05.json.gz"
         },
         {
           "tu": "libraries/application/tests/po/options.tests.cpp",
-          "frontend_ns": 6840310000.0,
-          "backend_ns": 2305510000.0,
-          "total_ns": 9145820000.0,
+          "frontend_ns": 6461140000.0,
+          "backend_ns": 2217390000.0,
+          "total_ns": 8678530000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/po/options.tests.cpp.fd34b86f.json.gz"
         },
         {
           "tu": "libraries/application/tests/version.tests.cpp",
-          "frontend_ns": 2872460000.0,
-          "backend_ns": 1307970000.0,
-          "total_ns": 4180430000.0,
+          "frontend_ns": 2716880000.0,
+          "backend_ns": 1180680000.0,
+          "total_ns": 3897560000.0,
           "trace_path": "pr-641/gcc-15/libraries/application/tests/version.tests.cpp.51f17b75.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/conversion_chrono.fuzz.cpp",
-          "frontend_ns": 2008960000.0,
-          "backend_ns": 6320000.0,
-          "total_ns": 2015280000.0,
+          "frontend_ns": 1981140000.0,
+          "backend_ns": 6240000.0,
+          "total_ns": 1987380000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/fuzz/conversion_chrono.fuzz.cpp.97aaeb20.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_binary_reader.fuzz.cpp",
-          "frontend_ns": 3206260000.0,
-          "backend_ns": 1456320000.0,
-          "total_ns": 4662580000.0,
+          "frontend_ns": 3089730000.0,
+          "backend_ns": 1401300000.0,
+          "total_ns": 4491030000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/fuzz/serialisation_binary_reader.fuzz.cpp.ecc259ce.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_json_reader.fuzz.cpp",
-          "frontend_ns": 2075260000.0,
-          "backend_ns": 190800000.0,
-          "total_ns": 2266060000.0,
+          "frontend_ns": 2004980000.0,
+          "backend_ns": 163220000.0,
+          "total_ns": 2168200000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/fuzz/serialisation_json_reader.fuzz.cpp.7d68ba65.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_msgpack_reader.fuzz.cpp",
-          "frontend_ns": 3445840000.0,
-          "backend_ns": 1417170000.0,
-          "total_ns": 4863010000.0,
+          "frontend_ns": 3369270000.0,
+          "backend_ns": 1350430000.0,
+          "total_ns": 4719700000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/fuzz/serialisation_msgpack_reader.fuzz.cpp.5c23c70a.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_sexp_reader.fuzz.cpp",
-          "frontend_ns": 3228550000.0,
-          "backend_ns": 1508130000.0,
-          "total_ns": 4736680000.0,
+          "frontend_ns": 3105590000.0,
+          "backend_ns": 1419200000.0,
+          "total_ns": 4524790000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/fuzz/serialisation_sexp_reader.fuzz.cpp.aaa2117b.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_xml_reader.fuzz.cpp",
-          "frontend_ns": 3247560000.0,
-          "backend_ns": 1451240000.0,
-          "total_ns": 4698800000.0,
+          "frontend_ns": 3171330000.0,
+          "backend_ns": 1411020000.0,
+          "total_ns": 4582350000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/fuzz/serialisation_xml_reader.fuzz.cpp.62e7d13d.json.gz"
         },
         {
           "tu": "libraries/core/fuzz/serialisation_yaml_reader.fuzz.cpp",
-          "frontend_ns": 3255600000.0,
-          "backend_ns": 1533330000.0,
-          "total_ns": 4788930000.0,
+          "frontend_ns": 3203220000.0,
+          "backend_ns": 1524910000.0,
+          "total_ns": 4728130000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/fuzz/serialisation_yaml_reader.fuzz.cpp.a3394f69.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/base/debugging.cpp",
-          "frontend_ns": 974078000.0,
-          "backend_ns": 4688000.0,
-          "total_ns": 978766000.0,
+          "frontend_ns": 880475000.0,
+          "backend_ns": 5498000.0,
+          "total_ns": 885973000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/base/debugging.cpp.43a9110c.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/base/exceptions.cpp",
-          "frontend_ns": 1682870000.0,
-          "backend_ns": 159290000.0,
-          "total_ns": 1842160000.0,
+          "frontend_ns": 1574740000.0,
+          "backend_ns": 141650000.0,
+          "total_ns": 1716390000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/base/exceptions.cpp.d4f4af41.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/cpu.cpp",
-          "frontend_ns": 649377000.0,
-          "backend_ns": 20143000.0,
-          "total_ns": 669520000.0,
+          "frontend_ns": 581465000.0,
+          "backend_ns": 14904000.0,
+          "total_ns": 596369000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/cpu.cpp.7d93ff76.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/binary_encoding.cpp",
-          "frontend_ns": 2370560000.0,
-          "backend_ns": 1873720000.0,
-          "total_ns": 4244280000.0,
+          "frontend_ns": 2283840000.0,
+          "backend_ns": 1264200000.0,
+          "total_ns": 3548040000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/binary_encoding.cpp.6354551d.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/exceptions.cpp",
-          "frontend_ns": 2109190000.0,
-          "backend_ns": 226530000.0,
-          "total_ns": 2335720000.0,
+          "frontend_ns": 1997450000.0,
+          "backend_ns": 192990000.0,
+          "total_ns": 2190440000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/exceptions.cpp.6c284c4d.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/json_reader.cpp",
-          "frontend_ns": 3681540000.0,
-          "backend_ns": 2043220000.0,
-          "total_ns": 5724760000.0,
+          "frontend_ns": 3441210000.0,
+          "backend_ns": 1469380000.0,
+          "total_ns": 4910590000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/json_reader.cpp.1c4656c7.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/json_writer.cpp",
-          "frontend_ns": 1409460000.0,
-          "backend_ns": 220690000.0,
-          "total_ns": 1630150000.0,
+          "frontend_ns": 1302854000.0,
+          "backend_ns": 131136000.0,
+          "total_ns": 1433990000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/json_writer.cpp.b00c061c.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/msgpack_reader.cpp",
-          "frontend_ns": 2899690000.0,
-          "backend_ns": 1371180000.0,
-          "total_ns": 4270870000.0,
+          "frontend_ns": 2694370000.0,
+          "backend_ns": 1219750000.0,
+          "total_ns": 3914120000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/msgpack_reader.cpp.a3207b22.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/msgpack_writer.cpp",
-          "frontend_ns": 2675730000.0,
-          "backend_ns": 1365470000.0,
-          "total_ns": 4041200000.0,
+          "frontend_ns": 2312751000.0,
+          "backend_ns": 1223369000.0,
+          "total_ns": 3536120000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/msgpack_writer.cpp.7a813847.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/sexp_reader.cpp",
-          "frontend_ns": 2969690000.0,
-          "backend_ns": 1285850000.0,
-          "total_ns": 4255540000.0,
+          "frontend_ns": 2653060000.0,
+          "backend_ns": 1140730000.0,
+          "total_ns": 3793790000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/sexp_reader.cpp.59a98a7c.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/sexp_writer.cpp",
-          "frontend_ns": 2569030000.0,
-          "backend_ns": 1225190000.0,
-          "total_ns": 3794220000.0,
+          "frontend_ns": 2412250000.0,
+          "backend_ns": 1092190000.0,
+          "total_ns": 3504440000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/sexp_writer.cpp.dabf0fb9.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/text_reader.cpp",
-          "frontend_ns": 3071010000.0,
-          "backend_ns": 1278940000.0,
-          "total_ns": 4349950000.0,
+          "frontend_ns": 2891300000.0,
+          "backend_ns": 1193460000.0,
+          "total_ns": 4084760000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/text_reader.cpp.d2a98897.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/text_writer.cpp",
-          "frontend_ns": 2777790000.0,
-          "backend_ns": 1277640000.0,
-          "total_ns": 4055430000.0,
+          "frontend_ns": 2594830000.0,
+          "backend_ns": 1123930000.0,
+          "total_ns": 3718760000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/text_writer.cpp.a2ecc691.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/xml_reader.cpp",
-          "frontend_ns": 3118220000.0,
-          "backend_ns": 1502960000.0,
-          "total_ns": 4621180000.0,
+          "frontend_ns": 2928870000.0,
+          "backend_ns": 1309470000.0,
+          "total_ns": 4238340000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/xml_reader.cpp.9bd96695.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/xml_writer.cpp",
-          "frontend_ns": 2730010000.0,
-          "backend_ns": 1248370000.0,
-          "total_ns": 3978380000.0,
+          "frontend_ns": 2524890000.0,
+          "backend_ns": 1074650000.0,
+          "total_ns": 3599540000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/xml_writer.cpp.793ee689.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/yaml_reader.cpp",
-          "frontend_ns": 3551300000.0,
-          "backend_ns": 1986470000.0,
-          "total_ns": 5537770000.0,
+          "frontend_ns": 3292340000.0,
+          "backend_ns": 1649780000.0,
+          "total_ns": 4942120000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/yaml_reader.cpp.8ff03dc5.json.gz"
         },
         {
           "tu": "libraries/core/lib/morpheus/core/serialisation/yaml_writer.cpp",
-          "frontend_ns": 2570150000.0,
-          "backend_ns": 1154570000.0,
-          "total_ns": 3724720000.0,
+          "frontend_ns": 2398670000.0,
+          "backend_ns": 1036830000.0,
+          "total_ns": 3435500000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/lib/morpheus/core/serialisation/yaml_writer.cpp.3dd43b12.json.gz"
         },
         {
           "tu": "libraries/core/testing/morpheus/catch2/adapters/gmock.cpp",
-          "frontend_ns": 2532890000.0,
-          "backend_ns": 7480000.0,
-          "total_ns": 2540370000.0,
+          "frontend_ns": 2398680000.0,
+          "backend_ns": 6860000.0,
+          "total_ns": 2405540000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/testing/morpheus/catch2/adapters/gmock.cpp.002d7094.json.gz"
         },
         {
           "tu": "libraries/core/tests/base/compiler.tests.cpp",
-          "frontend_ns": 1136800000.0,
-          "backend_ns": 23950000.0,
-          "total_ns": 1160750000.0,
+          "frontend_ns": 1084660000.0,
+          "backend_ns": 21730000.0,
+          "total_ns": 1106390000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/base/compiler.tests.cpp.bdc22528.json.gz"
         },
         {
           "tu": "libraries/core/tests/base/enums.tests.cpp",
-          "frontend_ns": 1421670000.0,
-          "backend_ns": 15600000.0,
-          "total_ns": 1437270000.0,
+          "frontend_ns": 1327210000.0,
+          "backend_ns": 14750000.0,
+          "total_ns": 1341960000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/base/enums.tests.cpp.c97f81d3.json.gz"
         },
         {
           "tu": "libraries/core/tests/base/noinline.tests.cpp",
-          "frontend_ns": 1244170000.0,
-          "backend_ns": 34580000.0,
-          "total_ns": 1278750000.0,
+          "frontend_ns": 1179780000.0,
+          "backend_ns": 31010000.0,
+          "total_ns": 1210790000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/base/noinline.tests.cpp.d93ebdeb.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/date.tests.cpp",
-          "frontend_ns": 1100830000.0,
-          "backend_ns": 19400000.0,
-          "total_ns": 1120230000.0,
+          "frontend_ns": 1045671000.0,
+          "backend_ns": 11149000.0,
+          "total_ns": 1056820000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/date.tests.cpp.4ff088cf.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/mdspan.tests.cpp",
-          "frontend_ns": 1153580000.0,
-          "backend_ns": 20390000.0,
-          "total_ns": 1173970000.0,
+          "frontend_ns": 1103280000.0,
+          "backend_ns": 19420000.0,
+          "total_ns": 1122700000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/mdspan.tests.cpp.0c942cfd.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/outptr.tests.cpp",
-          "frontend_ns": 1205570000.0,
-          "backend_ns": 20980000.0,
-          "total_ns": 1226550000.0,
+          "frontend_ns": 1138830000.0,
+          "backend_ns": 15500000.0,
+          "total_ns": 1154330000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/outptr.tests.cpp.9cdb336e.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/print.tests.cpp",
-          "frontend_ns": 2593330000.0,
-          "backend_ns": 1349220000.0,
-          "total_ns": 3942550000.0,
+          "frontend_ns": 2464820000.0,
+          "backend_ns": 1235140000.0,
+          "total_ns": 3699960000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/print.tests.cpp.a78ca3e9.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/ranges_adaptor_closure.tests.cpp",
-          "frontend_ns": 1312070000.0,
-          "backend_ns": 189800000.0,
-          "total_ns": 1501870000.0,
+          "frontend_ns": 1278910000.0,
+          "backend_ns": 173950000.0,
+          "total_ns": 1452860000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/ranges_adaptor_closure.tests.cpp.75f4a0b4.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/ranges_to.tests.cpp",
-          "frontend_ns": 1948580000.0,
-          "backend_ns": 336890000.0,
-          "total_ns": 2285470000.0,
+          "frontend_ns": 1814630000.0,
+          "backend_ns": 306260000.0,
+          "total_ns": 2120890000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/ranges_to.tests.cpp.1ba1c909.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/scan.tests.cpp",
-          "frontend_ns": 1356940000.0,
-          "backend_ns": 120430000.0,
-          "total_ns": 1477370000.0,
+          "frontend_ns": 1293680000.0,
+          "backend_ns": 113690000.0,
+          "total_ns": 1407370000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/scan.tests.cpp.0347660c.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/stacktrace.tests.cpp",
-          "frontend_ns": 2484740000.0,
-          "backend_ns": 1410990000.0,
-          "total_ns": 3895730000.0,
+          "frontend_ns": 2363260000.0,
+          "backend_ns": 1240950000.0,
+          "total_ns": 3604210000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/stacktrace.tests.cpp.29cab0f3.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/thread.tests.cpp",
-          "frontend_ns": 2527750000.0,
-          "backend_ns": 1378520000.0,
-          "total_ns": 3906270000.0,
+          "frontend_ns": 2393690000.0,
+          "backend_ns": 1255580000.0,
+          "total_ns": 3649270000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/thread.tests.cpp.146dd448.json.gz"
         },
         {
           "tu": "libraries/core/tests/conformance/value_types.tests.cpp",
-          "frontend_ns": 1184800000.0,
-          "backend_ns": 6750000.0,
-          "total_ns": 1191550000.0,
+          "frontend_ns": 1136870000.0,
+          "backend_ns": 33460000.0,
+          "total_ns": 1170330000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conformance/value_types.tests.cpp.357ad12a.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/allocator_aware.tests.cpp",
-          "frontend_ns": 2708440000.0,
-          "backend_ns": 140110000.0,
-          "total_ns": 2848550000.0,
+          "frontend_ns": 2598980000.0,
+          "backend_ns": 130700000.0,
+          "total_ns": 2729680000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/concepts/allocator_aware.tests.cpp.416c6262.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/associative.tests.cpp",
-          "frontend_ns": 3427170000.0,
-          "backend_ns": 248870000.0,
-          "total_ns": 3676040000.0,
+          "frontend_ns": 3241240000.0,
+          "backend_ns": 232710000.0,
+          "total_ns": 3473950000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/concepts/associative.tests.cpp.b6b47711.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/container.tests.cpp",
-          "frontend_ns": 3003100000.0,
-          "backend_ns": 226740000.0,
-          "total_ns": 3229840000.0,
+          "frontend_ns": 2835730000.0,
+          "backend_ns": 213930000.0,
+          "total_ns": 3049660000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/concepts/container.tests.cpp.18dd75a7.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/contiguous.tests.cpp",
-          "frontend_ns": 3245950000.0,
-          "backend_ns": 287180000.0,
-          "total_ns": 3533130000.0,
+          "frontend_ns": 3092190000.0,
+          "backend_ns": 259450000.0,
+          "total_ns": 3351640000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/concepts/contiguous.tests.cpp.c3c9cbc5.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/reversible.tests.cpp",
-          "frontend_ns": 3097580000.0,
-          "backend_ns": 222430000.0,
-          "total_ns": 3320010000.0,
+          "frontend_ns": 2960710000.0,
+          "backend_ns": 207750000.0,
+          "total_ns": 3168460000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/concepts/reversible.tests.cpp.2a989c6f.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/sequence.tests.cpp",
-          "frontend_ns": 2133700000.0,
-          "backend_ns": 414940000.0,
-          "total_ns": 2548640000.0,
+          "frontend_ns": 2019350000.0,
+          "backend_ns": 392340000.0,
+          "total_ns": 2411690000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/concepts/sequence.tests.cpp.7b394646.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/concepts/unordered.tests.cpp",
-          "frontend_ns": 3483320000.0,
-          "backend_ns": 249850000.0,
-          "total_ns": 3733170000.0,
+          "frontend_ns": 3282210000.0,
+          "backend_ns": 228120000.0,
+          "total_ns": 3510330000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/concepts/unordered.tests.cpp.3d100a55.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/ranges/adaptor_closure.tests.cpp",
-          "frontend_ns": 1727690000.0,
-          "backend_ns": 301920000.0,
-          "total_ns": 2029610000.0,
+          "frontend_ns": 1617760000.0,
+          "backend_ns": 273800000.0,
+          "total_ns": 1891560000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/ranges/adaptor_closure.tests.cpp.7e58fdb2.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/ranges/to.tests.cpp",
-          "frontend_ns": 5067760000.0,
-          "backend_ns": 2440030000.0,
-          "total_ns": 7507790000.0,
+          "frontend_ns": 4741380000.0,
+          "backend_ns": 2320630000.0,
+          "total_ns": 7062010000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/ranges/to.tests.cpp.c9f5e9c1.json.gz"
         },
         {
           "tu": "libraries/core/tests/containers/unordered_dense.tests.cpp",
-          "frontend_ns": 2322830000.0,
-          "backend_ns": 983820000.0,
-          "total_ns": 3306650000.0,
+          "frontend_ns": 2181930000.0,
+          "backend_ns": 888380000.0,
+          "total_ns": 3070310000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/containers/unordered_dense.tests.cpp.44cab3a6.json.gz"
         },
         {
           "tu": "libraries/core/tests/conversion/adapters/enum.tests.cpp",
-          "frontend_ns": 2701400000.0,
-          "backend_ns": 1275400000.0,
-          "total_ns": 3976800000.0,
+          "frontend_ns": 2638170000.0,
+          "backend_ns": 1165180000.0,
+          "total_ns": 3803350000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conversion/adapters/enum.tests.cpp.c11845cb.json.gz"
         },
         {
           "tu": "libraries/core/tests/conversion/adapters/std/chrono.tests.cpp",
-          "frontend_ns": 9153180000.0,
-          "backend_ns": 7031920000.0,
-          "total_ns": 16185100000.0,
+          "frontend_ns": 8811800000.0,
+          "backend_ns": 6408300000.0,
+          "total_ns": 15220100000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conversion/adapters/std/chrono.tests.cpp.5b1563fc.json.gz"
         },
         {
           "tu": "libraries/core/tests/conversion/adapters/std/source_location.tests.cpp",
-          "frontend_ns": 2472290000.0,
-          "backend_ns": 1410670000.0,
-          "total_ns": 3882960000.0,
+          "frontend_ns": 2311700000.0,
+          "backend_ns": 1229050000.0,
+          "total_ns": 3540750000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/conversion/adapters/std/source_location.tests.cpp.77b21a56.json.gz"
         },
         {
           "tu": "libraries/core/tests/cpu.test.cpp",
-          "frontend_ns": 1353860000.0,
-          "backend_ns": 46550000.0,
-          "total_ns": 1400410000.0,
+          "frontend_ns": 1226170000.0,
+          "backend_ns": 46380000.0,
+          "total_ns": 1272550000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/cpu.test.cpp.a0d2836e.json.gz"
         },
         {
           "tu": "libraries/core/tests/functional/curry.tests.cpp",
-          "frontend_ns": 1719470000.0,
-          "backend_ns": 28050000.0,
-          "total_ns": 1747520000.0,
+          "frontend_ns": 1659420000.0,
+          "backend_ns": 29490000.0,
+          "total_ns": 1688910000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/functional/curry.tests.cpp.d46028c1.json.gz"
         },
         {
           "tu": "libraries/core/tests/functional/function_ref.tests.cpp",
-          "frontend_ns": 1187840000.0,
-          "backend_ns": 51250000.0,
-          "total_ns": 1239090000.0,
+          "frontend_ns": 1155120000.0,
+          "backend_ns": 46310000.0,
+          "total_ns": 1201430000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/functional/function_ref.tests.cpp.05ee2f69.json.gz"
         },
         {
           "tu": "libraries/core/tests/generator.tests.cpp",
-          "frontend_ns": 2130900000.0,
-          "backend_ns": 257980000.0,
-          "total_ns": 2388880000.0,
+          "frontend_ns": 2044640000.0,
+          "backend_ns": 218480000.0,
+          "total_ns": 2263120000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/generator.tests.cpp.de04fe60.json.gz"
         },
         {
           "tu": "libraries/core/tests/memory/concept_checks.tests.cpp",
-          "frontend_ns": 1168040000.0,
-          "backend_ns": 16660000.0,
-          "total_ns": 1184700000.0,
+          "frontend_ns": 1112150000.0,
+          "backend_ns": 15090000.0,
+          "total_ns": 1127240000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/memory/concept_checks.tests.cpp.00dc5207.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/complete.tests.cpp",
-          "frontend_ns": 1690470000.0,
-          "backend_ns": 13260000.0,
-          "total_ns": 1703730000.0,
+          "frontend_ns": 1618030000.0,
+          "backend_ns": 12250000.0,
+          "total_ns": 1630280000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/complete.tests.cpp.38e92df7.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/concepts/scannable.tests.cpp",
-          "frontend_ns": 1307300000.0,
-          "backend_ns": 7660000.0,
-          "total_ns": 1314960000.0,
+          "frontend_ns": 1247240000.0,
+          "backend_ns": 6640000.0,
+          "total_ns": 1253880000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/concepts/scannable.tests.cpp.d23db093.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/invocable_traits.tests.cpp",
-          "frontend_ns": 1104910000.0,
-          "backend_ns": 19650000.0,
-          "total_ns": 1124560000.0,
+          "frontend_ns": 1053010000.0,
+          "backend_ns": 18100000.0,
+          "total_ns": 1071110000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/invocable_traits.tests.cpp.67055609.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/is_array.tests.cpp",
-          "frontend_ns": 1107420000.0,
-          "backend_ns": 113500000.0,
-          "total_ns": 1220920000.0,
+          "frontend_ns": 1053660000.0,
+          "backend_ns": 108210000.0,
+          "total_ns": 1161870000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/is_array.tests.cpp.01fb845f.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/is_specialisation.tests.cpp",
-          "frontend_ns": 1276640000.0,
-          "backend_ns": 140140000.0,
-          "total_ns": 1416780000.0,
+          "frontend_ns": 1192810000.0,
+          "backend_ns": 134640000.0,
+          "total_ns": 1327450000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/is_specialisation.tests.cpp.db0316a1.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/is_string.tests.cpp",
-          "frontend_ns": 1167900000.0,
-          "backend_ns": 277100000.0,
-          "total_ns": 1445000000.0,
+          "frontend_ns": 1106727000.0,
+          "backend_ns": 264023000.0,
+          "total_ns": 1370750000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/is_string.tests.cpp.8e4d87af.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/satisfies.tests.cpp",
-          "frontend_ns": 1682890000.0,
+          "frontend_ns": 1582500000.0,
           "backend_ns": 0.0,
-          "total_ns": 1682890000.0,
+          "total_ns": 1582500000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/satisfies.tests.cpp.ce48c230.json.gz"
         },
         {
           "tu": "libraries/core/tests/meta/trait.tests.cpp",
-          "frontend_ns": 1152520000.0,
-          "backend_ns": 75780000.0,
-          "total_ns": 1228300000.0,
+          "frontend_ns": 1103520000.0,
+          "backend_ns": 73590000.0,
+          "total_ns": 1177110000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/meta/trait.tests.cpp.351f66f0.json.gz"
         },
         {
           "tu": "libraries/core/tests/network/named_endpoint.tests.cpp",
-          "frontend_ns": 2563860000.0,
-          "backend_ns": 7090000.0,
-          "total_ns": 2570950000.0,
+          "frontend_ns": 2513130000.0,
+          "backend_ns": 7060000.0,
+          "total_ns": 2520190000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/network/named_endpoint.tests.cpp.61749e8e.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/boost/dynamic_bitset.tests.cpp",
-          "frontend_ns": 11124420000.0,
-          "backend_ns": 2031280000.0,
-          "total_ns": 13155700000.0,
+          "frontend_ns": 11169130000.0,
+          "backend_ns": 1835470000.0,
+          "total_ns": 13004600000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/boost/dynamic_bitset.tests.cpp.77d10327.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/boost/uuid.tests.cpp",
-          "frontend_ns": 12978470000.0,
-          "backend_ns": 2624730000.0,
-          "total_ns": 15603200000.0,
+          "frontend_ns": 13029380000.0,
+          "backend_ns": 2465120000.0,
+          "total_ns": 15494500000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/boost/uuid.tests.cpp.2edbb3e0.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/bitset.tests.cpp",
-          "frontend_ns": 11026410000.0,
-          "backend_ns": 1918590000.0,
-          "total_ns": 12945000000.0,
+          "frontend_ns": 10938490000.0,
+          "backend_ns": 1921210000.0,
+          "total_ns": 12859700000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/bitset.tests.cpp.8c4c8b48.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/chrono.tests.cpp",
-          "frontend_ns": 15846790000.0,
-          "backend_ns": 5926510000.0,
-          "total_ns": 21773300000.0,
+          "frontend_ns": 14954780000.0,
+          "backend_ns": 5297120000.0,
+          "total_ns": 20251900000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/chrono.tests.cpp.1ecf2427.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/expected.tests.cpp",
-          "frontend_ns": 10642140000.0,
-          "backend_ns": 1817360000.0,
-          "total_ns": 12459500000.0,
+          "frontend_ns": 10296450000.0,
+          "backend_ns": 1622950000.0,
+          "total_ns": 11919400000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/expected.tests.cpp.b247190d.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/indirect.tests.cpp",
-          "frontend_ns": 9903910000.0,
-          "backend_ns": 1444490000.0,
-          "total_ns": 11348400000.0,
+          "frontend_ns": 9634650000.0,
+          "backend_ns": 1416850000.0,
+          "total_ns": 11051500000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/indirect.tests.cpp.8a1390ed.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/mdspan.tests.cpp",
-          "frontend_ns": 14211040000.0,
-          "backend_ns": 3691760000.0,
-          "total_ns": 17902800000.0,
+          "frontend_ns": 13785570000.0,
+          "backend_ns": 3467330000.0,
+          "total_ns": 17252900000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/mdspan.tests.cpp.954f1b48.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/monostate.tests.cpp",
-          "frontend_ns": 9192750000.0,
-          "backend_ns": 1292350000.0,
-          "total_ns": 10485100000.0,
+          "frontend_ns": 8921880000.0,
+          "backend_ns": 1167220000.0,
+          "total_ns": 10089100000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/monostate.tests.cpp.575e3a44.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/optional.tests.cpp",
-          "frontend_ns": 10084960000.0,
-          "backend_ns": 1500340000.0,
-          "total_ns": 11585300000.0,
+          "frontend_ns": 9919820000.0,
+          "backend_ns": 1354380000.0,
+          "total_ns": 11274200000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/optional.tests.cpp.6fd90f16.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/pair.tests.cpp",
-          "frontend_ns": 10461170000.0,
-          "backend_ns": 1756330000.0,
-          "total_ns": 12217500000.0,
+          "frontend_ns": 10359910000.0,
+          "backend_ns": 1616290000.0,
+          "total_ns": 11976200000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/pair.tests.cpp.39e08f4e.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/ranges.tests.cpp",
-          "frontend_ns": 11722100000.0,
-          "backend_ns": 2140400000.0,
-          "total_ns": 13862500000.0,
+          "frontend_ns": 11029250000.0,
+          "backend_ns": 1837650000.0,
+          "total_ns": 12866900000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/ranges.tests.cpp.8b698747.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/reference_wrapper.tests.cpp",
-          "frontend_ns": 9585980000.0,
-          "backend_ns": 1463020000.0,
-          "total_ns": 11049000000.0,
+          "frontend_ns": 9144100000.0,
+          "backend_ns": 1274200000.0,
+          "total_ns": 10418300000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/reference_wrapper.tests.cpp.2ffa5c9f.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/source_location.tests.cpp",
-          "frontend_ns": 7273650000.0,
-          "backend_ns": 955760000.0,
-          "total_ns": 8229410000.0,
+          "frontend_ns": 6987350000.0,
+          "backend_ns": 907920000.0,
+          "total_ns": 7895270000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/source_location.tests.cpp.8e03c58a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/tuple.tests.cpp",
-          "frontend_ns": 11398790000.0,
-          "backend_ns": 1914610000.0,
-          "total_ns": 13313400000.0,
+          "frontend_ns": 10936680000.0,
+          "backend_ns": 1785720000.0,
+          "total_ns": 12722400000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/tuple.tests.cpp.03fc913c.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/unique_ptr.tests.cpp",
-          "frontend_ns": 10068010000.0,
-          "backend_ns": 1488790000.0,
-          "total_ns": 11556800000.0,
+          "frontend_ns": 9637220000.0,
+          "backend_ns": 1301480000.0,
+          "total_ns": 10938700000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/unique_ptr.tests.cpp.234d13da.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/adapters/std/variant.tests.cpp",
-          "frontend_ns": 8075150000.0,
-          "backend_ns": 1303440000.0,
-          "total_ns": 9378590000.0,
+          "frontend_ns": 7889170000.0,
+          "backend_ns": 1267380000.0,
+          "total_ns": 9156550000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/adapters/std/variant.tests.cpp.8ef04a35.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_encoding.tests.cpp",
-          "frontend_ns": 1974180000.0,
-          "backend_ns": 485390000.0,
-          "total_ns": 2459570000.0,
+          "frontend_ns": 1890170000.0,
+          "backend_ns": 461840000.0,
+          "total_ns": 2352010000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/binary_encoding.tests.cpp.7c3a0057.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_reader.tests.cpp",
-          "frontend_ns": 5052580000.0,
-          "backend_ns": 1796840000.0,
-          "total_ns": 6849420000.0,
+          "frontend_ns": 4935550000.0,
+          "backend_ns": 1710470000.0,
+          "total_ns": 6646020000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/binary_reader.tests.cpp.dadcdea4.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_roundtrip.tests.cpp",
-          "frontend_ns": 10101320000.0,
-          "backend_ns": 3005880000.0,
-          "total_ns": 13107200000.0,
+          "frontend_ns": 9750160000.0,
+          "backend_ns": 3012040000.0,
+          "total_ns": 12762200000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/binary_roundtrip.tests.cpp.a4fd61c8.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/binary_writer.tests.cpp",
-          "frontend_ns": 4966650000.0,
-          "backend_ns": 1423490000.0,
-          "total_ns": 6390140000.0,
+          "frontend_ns": 4742950000.0,
+          "backend_ns": 1290830000.0,
+          "total_ns": 6033780000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/binary_writer.tests.cpp.3b10f691.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/concept_checks.tests.cpp",
-          "frontend_ns": 3284440000.0,
-          "backend_ns": 212970000.0,
-          "total_ns": 3497410000.0,
+          "frontend_ns": 3110630000.0,
+          "backend_ns": 203740000.0,
+          "total_ns": 3314370000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/concept_checks.tests.cpp.d9cea908.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/exceptions.tests.cpp",
-          "frontend_ns": 1726140000.0,
-          "backend_ns": 19050000.0,
-          "total_ns": 1745190000.0,
+          "frontend_ns": 1610810000.0,
+          "backend_ns": 16350000.0,
+          "total_ns": 1627160000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/exceptions.tests.cpp.25c208c3.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/json_reader.tests.cpp",
-          "frontend_ns": 10503540000.0,
-          "backend_ns": 4510060000.0,
-          "total_ns": 15013600000.0,
+          "frontend_ns": 10388900000.0,
+          "backend_ns": 4235800000.0,
+          "total_ns": 14624700000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/json_reader.tests.cpp.636d9451.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/json_roundtrip.tests.cpp",
-          "frontend_ns": 11242610000.0,
-          "backend_ns": 4411890000.0,
-          "total_ns": 15654500000.0,
+          "frontend_ns": 11367570000.0,
+          "backend_ns": 4358130000.0,
+          "total_ns": 15725700000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/json_roundtrip.tests.cpp.730abf4a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/json_writer.tests.cpp",
-          "frontend_ns": 8509940000.0,
-          "backend_ns": 4754460000.0,
-          "total_ns": 13264400000.0,
+          "frontend_ns": 8452730000.0,
+          "backend_ns": 4616170000.0,
+          "total_ns": 13068900000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/json_writer.tests.cpp.85344fcc.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/msgpack_reader.tests.cpp",
-          "frontend_ns": 4483640000.0,
-          "backend_ns": 3539000000.0,
-          "total_ns": 8022640000.0,
+          "frontend_ns": 4464810000.0,
+          "backend_ns": 3477130000.0,
+          "total_ns": 7941940000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/msgpack_reader.tests.cpp.9726e17a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/msgpack_roundtrip.tests.cpp",
-          "frontend_ns": 9643060000.0,
-          "backend_ns": 2677540000.0,
-          "total_ns": 12320600000.0,
+          "frontend_ns": 9273970000.0,
+          "backend_ns": 2530530000.0,
+          "total_ns": 11804500000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/msgpack_roundtrip.tests.cpp.d3e38e7d.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/msgpack_writer.tests.cpp",
-          "frontend_ns": 1786360000.0,
-          "backend_ns": 2292370000.0,
-          "total_ns": 4078730000.0,
+          "frontend_ns": 1738070000.0,
+          "backend_ns": 2223340000.0,
+          "total_ns": 3961410000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/msgpack_writer.tests.cpp.083d6c10.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/read_serialiser.tests.cpp",
-          "frontend_ns": 1379140000.0,
-          "backend_ns": 199050000.0,
-          "total_ns": 1578190000.0,
+          "frontend_ns": 1279270000.0,
+          "backend_ns": 184250000.0,
+          "total_ns": 1463520000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/read_serialiser.tests.cpp.f7e77fc3.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/sexp_reader.tests.cpp",
-          "frontend_ns": 5734510000.0,
-          "backend_ns": 3271740000.0,
-          "total_ns": 9006250000.0,
+          "frontend_ns": 5556130000.0,
+          "backend_ns": 3096800000.0,
+          "total_ns": 8652930000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/sexp_reader.tests.cpp.0a87176a.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/sexp_roundtrip.tests.cpp",
-          "frontend_ns": 10711200000.0,
-          "backend_ns": 5816200000.0,
-          "total_ns": 16527400000.0,
+          "frontend_ns": 10317320000.0,
+          "backend_ns": 5313280000.0,
+          "total_ns": 15630600000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/sexp_roundtrip.tests.cpp.308b88a0.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/sexp_writer.tests.cpp",
-          "frontend_ns": 4653160000.0,
-          "backend_ns": 2197340000.0,
-          "total_ns": 6850500000.0,
+          "frontend_ns": 4535580000.0,
+          "backend_ns": 2107910000.0,
+          "total_ns": 6643490000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/sexp_writer.tests.cpp.ccecebda.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/text_reader.tests.cpp",
-          "frontend_ns": 6485180000.0,
-          "backend_ns": 3418940000.0,
-          "total_ns": 9904120000.0,
+          "frontend_ns": 6342050000.0,
+          "backend_ns": 3191520000.0,
+          "total_ns": 9533570000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/text_reader.tests.cpp.ce744813.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/text_roundtrip.tests.cpp",
-          "frontend_ns": 10742660000.0,
-          "backend_ns": 5890940000.0,
-          "total_ns": 16633600000.0,
+          "frontend_ns": 10392500000.0,
+          "backend_ns": 5581900000.0,
+          "total_ns": 15974400000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/text_roundtrip.tests.cpp.ff540941.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/text_writer.tests.cpp",
-          "frontend_ns": 6201760000.0,
-          "backend_ns": 2552930000.0,
-          "total_ns": 8754690000.0,
+          "frontend_ns": 5933100000.0,
+          "backend_ns": 2351240000.0,
+          "total_ns": 8284340000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/text_writer.tests.cpp.7fef7a79.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/types/simple_tuple.tests.cpp",
-          "frontend_ns": 4904760000.0,
-          "backend_ns": 1720180000.0,
-          "total_ns": 6624940000.0,
+          "frontend_ns": 4669510000.0,
+          "backend_ns": 1507910000.0,
+          "total_ns": 6177420000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/types/simple_tuple.tests.cpp.fee0a77d.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/write_serialiser.tests.cpp",
-          "frontend_ns": 1357480000.0,
-          "backend_ns": 193460000.0,
-          "total_ns": 1550940000.0,
+          "frontend_ns": 1296460000.0,
+          "backend_ns": 184420000.0,
+          "total_ns": 1480880000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/write_serialiser.tests.cpp.dd9e1893.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/xml_reader.tests.cpp",
-          "frontend_ns": 5276960000.0,
-          "backend_ns": 3305570000.0,
-          "total_ns": 8582530000.0,
+          "frontend_ns": 5112880000.0,
+          "backend_ns": 3187990000.0,
+          "total_ns": 8300870000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/xml_reader.tests.cpp.eb1ae3e1.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/xml_roundtrip.tests.cpp",
-          "frontend_ns": 11012100000.0,
-          "backend_ns": 5968000000.0,
-          "total_ns": 16980100000.0,
+          "frontend_ns": 10620670000.0,
+          "backend_ns": 5664330000.0,
+          "total_ns": 16285000000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/xml_roundtrip.tests.cpp.ca2009de.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/xml_writer.tests.cpp",
-          "frontend_ns": 4304910000.0,
-          "backend_ns": 2455660000.0,
-          "total_ns": 6760570000.0,
+          "frontend_ns": 4174330000.0,
+          "backend_ns": 2302820000.0,
+          "total_ns": 6477150000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/xml_writer.tests.cpp.7f505c18.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/yaml_reader.tests.cpp",
-          "frontend_ns": 5613840000.0,
-          "backend_ns": 5759760000.0,
-          "total_ns": 11373600000.0,
+          "frontend_ns": 5437240000.0,
+          "backend_ns": 5505060000.0,
+          "total_ns": 10942300000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/yaml_reader.tests.cpp.aaa35113.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/yaml_roundtrip.tests.cpp",
-          "frontend_ns": 10829980000.0,
-          "backend_ns": 5282020000.0,
-          "total_ns": 16112000000.0,
+          "frontend_ns": 10601760000.0,
+          "backend_ns": 5391840000.0,
+          "total_ns": 15993600000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/yaml_roundtrip.tests.cpp.4048837e.json.gz"
         },
         {
           "tu": "libraries/core/tests/serialisation/yaml_writer.tests.cpp",
-          "frontend_ns": 4673120000.0,
-          "backend_ns": 2664410000.0,
-          "total_ns": 7337530000.0,
+          "frontend_ns": 4505120000.0,
+          "backend_ns": 2489070000.0,
+          "total_ns": 6994190000.0,
           "trace_path": "pr-641/gcc-15/libraries/core/tests/serialisation/yaml_writer.tests.cpp.9d4be0cc.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/render_system.cpp",
-          "frontend_ns": 289035000.0,
+          "frontend_ns": 261120000.0,
           "backend_ns": 0.0,
-          "total_ns": 289035000.0,
+          "total_ns": 261120000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/lib/morpheus/gfx/gl4/render_system.cpp.dfc91938.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/type_mapping.cpp",
-          "frontend_ns": 6356280.0,
-          "backend_ns": 3420820.0,
-          "total_ns": 9777100.0,
+          "frontend_ns": 10851990.0,
+          "backend_ns": 3358210.0,
+          "total_ns": 14210200.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/lib/morpheus/gfx/gl4/type_mapping.cpp.b2bd634d.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/context.cpp",
-          "frontend_ns": 3602070000.0,
-          "backend_ns": 1811440000.0,
-          "total_ns": 5413510000.0,
+          "frontend_ns": 3415220000.0,
+          "backend_ns": 1614160000.0,
+          "total_ns": 5029380000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/context.cpp.73aa23ae.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/render_window.cpp",
-          "frontend_ns": 2888750000.0,
-          "backend_ns": 1256990000.0,
-          "total_ns": 4145740000.0,
+          "frontend_ns": 2761100000.0,
+          "backend_ns": 1090070000.0,
+          "total_ns": 3851170000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/lib/morpheus/gfx/gl4/xgl/render_window.cpp.7c6015c7.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/concept_checks.tests.cpp",
-          "frontend_ns": 2039020000.0,
-          "backend_ns": 10870000.0,
-          "total_ns": 2049890000.0,
+          "frontend_ns": 1956110000.0,
+          "backend_ns": 9360000.0,
+          "total_ns": 1965470000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/tests/concept_checks.tests.cpp.750b9ea7.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/render_system.tests.cpp",
-          "frontend_ns": 1827090000.0,
-          "backend_ns": 34570000.0,
-          "total_ns": 1861660000.0,
+          "frontend_ns": 1743230000.0,
+          "backend_ns": 32150000.0,
+          "total_ns": 1775380000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/tests/render_system.tests.cpp.440cae38.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/xgl/context.tests.cpp",
-          "frontend_ns": 5017170000.0,
-          "backend_ns": 5853730000.0,
-          "total_ns": 10870900000.0,
+          "frontend_ns": 4855430000.0,
+          "backend_ns": 6205070000.0,
+          "total_ns": 11060500000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/tests/xgl/context.tests.cpp.414a6a62.json.gz"
         },
         {
           "tu": "libraries/gfx/gl4/tests/xgl/render_window.tests.cpp",
-          "frontend_ns": 3298050000.0,
-          "backend_ns": 3860880000.0,
-          "total_ns": 7158930000.0,
+          "frontend_ns": 3176040000.0,
+          "backend_ns": 3551800000.0,
+          "total_ns": 6727840000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/gl4/tests/xgl/render_window.tests.cpp.3ce22530.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/apps/detect_monitors/main.cpp",
-          "frontend_ns": 3835510000.0,
-          "backend_ns": 1455540000.0,
-          "total_ns": 5291050000.0,
+          "frontend_ns": 3665920000.0,
+          "backend_ns": 1336790000.0,
+          "total_ns": 5002710000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/apps/detect_monitors/main.cpp.f7d7ed8e.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/adapter.cpp",
-          "frontend_ns": 836721000.0,
+          "frontend_ns": 829530000.0,
           "backend_ns": 0.0,
-          "total_ns": 836721000.0,
+          "total_ns": 829530000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/adapter.cpp.e5eb2578.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/image.cpp",
-          "frontend_ns": 170404000.0,
-          "backend_ns": 3020000.0,
-          "total_ns": 173424000.0,
+          "frontend_ns": 167140000.0,
+          "backend_ns": 3436000.0,
+          "total_ns": 170576000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/image.cpp.66c7d817.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/monitor.cpp",
-          "frontend_ns": 1138940000.0,
-          "backend_ns": 17910000.0,
-          "total_ns": 1156850000.0,
+          "frontend_ns": 1107270000.0,
+          "backend_ns": 16350000.0,
+          "total_ns": 1123620000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/monitor.cpp.69b38f93.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/render_target.cpp",
-          "frontend_ns": 50556900.0,
-          "backend_ns": 3494600.0,
-          "total_ns": 54051500.0,
+          "frontend_ns": 48922000.0,
+          "backend_ns": 3544600.0,
+          "total_ns": 52466600.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/render_target.cpp.84ab3189.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/render_window.cpp",
-          "frontend_ns": 3790020000.0,
-          "backend_ns": 1299720000.0,
-          "total_ns": 5089740000.0,
+          "frontend_ns": 3500710000.0,
+          "backend_ns": 1133430000.0,
+          "total_ns": 4634140000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/render_window.cpp.c9daf7f0.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/vendor.cpp",
-          "frontend_ns": 64633600.0,
-          "backend_ns": 3358200.0,
-          "total_ns": 67991800.0,
+          "frontend_ns": 63312100.0,
+          "backend_ns": 3245000.0,
+          "total_ns": 66557100.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/vendor.cpp.f89430a8.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/video_mode.cpp",
-          "frontend_ns": 1107000000.0,
-          "backend_ns": 5320000.0,
-          "total_ns": 1112320000.0,
+          "frontend_ns": 987924000.0,
+          "backend_ns": 4736000.0,
+          "total_ns": 992660000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/video_mode.cpp.07cf9d16.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/monitor.cpp",
-          "frontend_ns": 1094941000.0,
-          "backend_ns": 102249000.0,
-          "total_ns": 1197190000.0,
+          "frontend_ns": 1422580000.0,
+          "backend_ns": 160130000.0,
+          "total_ns": 1582710000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/monitor.cpp.714335c7.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/primitives.cpp",
-          "frontend_ns": 2753150000.0,
-          "backend_ns": 1318010000.0,
-          "total_ns": 4071160000.0,
+          "frontend_ns": 2548860000.0,
+          "backend_ns": 1168160000.0,
+          "total_ns": 3717020000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/primitives.cpp.80c6468c.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/render_window.cpp",
-          "frontend_ns": 2127129000.0,
-          "backend_ns": 873551000.0,
-          "total_ns": 3000680000.0,
+          "frontend_ns": 2674290000.0,
+          "backend_ns": 1146580000.0,
+          "total_ns": 3820870000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/render_window.cpp.1a5a1314.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/lib/morpheus/gfx/platform/x11/window_loop.cpp",
-          "frontend_ns": 1701420000.0,
-          "backend_ns": 347850000.0,
-          "total_ns": 2049270000.0,
+          "frontend_ns": 1600730000.0,
+          "backend_ns": 311880000.0,
+          "total_ns": 1912610000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/lib/morpheus/gfx/platform/x11/window_loop.cpp.3cae3faf.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/adapter.tests.cpp",
-          "frontend_ns": 1319790000.0,
-          "backend_ns": 42750000.0,
-          "total_ns": 1362540000.0,
+          "frontend_ns": 1304670000.0,
+          "backend_ns": 40370000.0,
+          "total_ns": 1345040000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/adapter.tests.cpp.8045be59.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/image.tests.cpp",
-          "frontend_ns": 1098080000.0,
-          "backend_ns": 9190000.0,
-          "total_ns": 1107270000.0,
+          "frontend_ns": 1046560000.0,
+          "backend_ns": 7710000.0,
+          "total_ns": 1054270000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/image.tests.cpp.6e9ab06c.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/monitor.tests.cpp",
-          "frontend_ns": 2736970000.0,
-          "backend_ns": 1585910000.0,
-          "total_ns": 4322880000.0,
+          "frontend_ns": 2607910000.0,
+          "backend_ns": 1561070000.0,
+          "total_ns": 4168980000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/monitor.tests.cpp.77a54224.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/render_window.tests.cpp",
-          "frontend_ns": 4871710000.0,
-          "backend_ns": 2067850000.0,
-          "total_ns": 6939560000.0,
+          "frontend_ns": 4915470000.0,
+          "backend_ns": 2113030000.0,
+          "total_ns": 7028500000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/render_window.tests.cpp.8d6754c8.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/vendor.tests.cpp",
-          "frontend_ns": 1386800000.0,
-          "backend_ns": 5480000.0,
-          "total_ns": 1392280000.0,
+          "frontend_ns": 1432830000.0,
+          "backend_ns": 6780000.0,
+          "total_ns": 1439610000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/vendor.tests.cpp.c164bb0f.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/window_loop.tests.cpp",
-          "frontend_ns": 1679170000.0,
-          "backend_ns": 287420000.0,
-          "total_ns": 1966590000.0,
+          "frontend_ns": 1811230000.0,
+          "backend_ns": 314240000.0,
+          "total_ns": 2125470000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/window_loop.tests.cpp.ce1b6271.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/x11/monitor.tests.cpp",
-          "frontend_ns": 1278600000.0,
+          "frontend_ns": 1339400000.0,
           "backend_ns": 0.0,
-          "total_ns": 1278600000.0,
+          "total_ns": 1339400000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/x11/monitor.tests.cpp.25010768.json.gz"
         },
         {
           "tu": "libraries/gfx/platform/tests/x11/render_window.tests.cpp",
-          "frontend_ns": 1964000000.0,
-          "backend_ns": 1418310000.0,
-          "total_ns": 3382310000.0,
+          "frontend_ns": 1948200000.0,
+          "backend_ns": 1296820000.0,
+          "total_ns": 3245020000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/platform/tests/x11/render_window.tests.cpp.cff28b7c.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/adapter.cpp",
-          "frontend_ns": 7934370000.0,
-          "backend_ns": 1870660000.0,
-          "total_ns": 9805030000.0,
+          "frontend_ns": 7700670000.0,
+          "backend_ns": 1996960000.0,
+          "total_ns": 9697630000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/adapter.cpp.0a74b129.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/error_codes.cpp",
-          "frontend_ns": 4360110000.0,
-          "backend_ns": 34500000.0,
-          "total_ns": 4394610000.0,
+          "frontend_ns": 4141820000.0,
+          "backend_ns": 32670000.0,
+          "total_ns": 4174490000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/error_codes.cpp.602abf8f.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_system.cpp",
-          "frontend_ns": 8202710000.0,
-          "backend_ns": 2366590000.0,
-          "total_ns": 10569300000.0,
+          "frontend_ns": 8059500000.0,
+          "backend_ns": 2248900000.0,
+          "total_ns": 10308400000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_system.cpp.c8be6459.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_window.cpp",
-          "frontend_ns": 6943020000.0,
-          "backend_ns": 1281980000.0,
-          "total_ns": 8225000000.0,
+          "frontend_ns": 7150860000.0,
+          "backend_ns": 1172380000.0,
+          "total_ns": 8323240000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/render_window.cpp.4576a228.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/video_mode.cpp",
-          "frontend_ns": 823514000.0,
+          "frontend_ns": 765331000.0,
           "backend_ns": 0.0,
-          "total_ns": 823514000.0,
+          "total_ns": 765331000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/lib/morpheus/gfx/vulkan/video_mode.cpp.6487e7b9.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/adapter.tests.cpp",
-          "frontend_ns": 6261170000.0,
-          "backend_ns": 104490000.0,
-          "total_ns": 6365660000.0,
+          "frontend_ns": 6117970000.0,
+          "backend_ns": 93130000.0,
+          "total_ns": 6211100000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/tests/adapter.tests.cpp.2a12b3bc.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/error_codes.tests.cpp",
-          "frontend_ns": 5940110000.0,
-          "backend_ns": 1355250000.0,
-          "total_ns": 7295360000.0,
+          "frontend_ns": 5705060000.0,
+          "backend_ns": 1317910000.0,
+          "total_ns": 7022970000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/tests/error_codes.tests.cpp.a2726f10.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/render_system.tests.cpp",
-          "frontend_ns": 6999010000.0,
-          "backend_ns": 638080000.0,
-          "total_ns": 7637090000.0,
+          "frontend_ns": 6926190000.0,
+          "backend_ns": 588440000.0,
+          "total_ns": 7514630000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/tests/render_system.tests.cpp.1c3aa0f1.json.gz"
         },
         {
           "tu": "libraries/gfx/vulkan/tests/version.tests.cpp",
-          "frontend_ns": 4634580000.0,
-          "backend_ns": 27620000.0,
-          "total_ns": 4662200000.0,
+          "frontend_ns": 4477550000.0,
+          "backend_ns": 18110000.0,
+          "total_ns": 4495660000.0,
           "trace_path": "pr-641/gcc-15/libraries/gfx/vulkan/tests/version.tests.cpp.b58e2105.json.gz"
         },
         {
           "tu": "libraries/visualisation/lib/morpheus/vis/render_system_factory.cpp",
-          "frontend_ns": 8870700000.0,
-          "backend_ns": 1664200000.0,
-          "total_ns": 10534900000.0,
+          "frontend_ns": 8595060000.0,
+          "backend_ns": 1525440000.0,
+          "total_ns": 10120500000.0,
           "trace_path": "pr-641/gcc-15/libraries/visualisation/lib/morpheus/vis/render_system_factory.cpp.ae900e07.json.gz"
         },
         {
           "tu": "libraries/visualisation/lib/morpheus/vis/tui.cpp",
-          "frontend_ns": 11561520000.0,
-          "backend_ns": 3241380000.0,
-          "total_ns": 14802900000.0,
+          "frontend_ns": 11270240000.0,
+          "backend_ns": 2908160000.0,
+          "total_ns": 14178400000.0,
           "trace_path": "pr-641/gcc-15/libraries/visualisation/lib/morpheus/vis/tui.cpp.83865742.json.gz"
         },
         {
           "tu": "libraries/visualisation/lib/morpheus/vis/visualisation.cpp",
-          "frontend_ns": 7147320000.0,
+          "frontend_ns": 6850090000.0,
           "backend_ns": 0.0,
-          "total_ns": 7147320000.0,
+          "total_ns": 6850090000.0,
           "trace_path": "pr-641/gcc-15/libraries/visualisation/lib/morpheus/vis/visualisation.cpp.8b7229e7.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/external_window_sdl.tests.cpp",
-          "frontend_ns": 9355800000.0,
-          "backend_ns": 1191200000.0,
-          "total_ns": 10547000000.0,
+          "frontend_ns": 8736710000.0,
+          "backend_ns": 1058830000.0,
+          "total_ns": 9795540000.0,
           "trace_path": "pr-641/gcc-15/libraries/visualisation/tests/external_window_sdl.tests.cpp.f7e26d0b.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/render_system_factory.tests.cpp",
-          "frontend_ns": 10725900000.0,
-          "backend_ns": 1487300000.0,
-          "total_ns": 12213200000.0,
+          "frontend_ns": 10242030000.0,
+          "backend_ns": 1296570000.0,
+          "total_ns": 11538600000.0,
           "trace_path": "pr-641/gcc-15/libraries/visualisation/tests/render_system_factory.tests.cpp.a63af658.json.gz"
         },
         {
           "tu": "libraries/visualisation/tests/tui.tests.cpp",
-          "frontend_ns": 11264380000.0,
-          "backend_ns": 3613020000.0,
-          "total_ns": 14877400000.0,
+          "frontend_ns": 10757700000.0,
+          "backend_ns": 2939700000.0,
+          "total_ns": 13697400000.0,
           "trace_path": "pr-641/gcc-15/libraries/visualisation/tests/tui.tests.cpp.a19f608e.json.gz"
         }
       ]
