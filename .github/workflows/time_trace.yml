@@ -224,3 +224,171 @@ jobs:
 
       - name: Cache Conan Save
         uses: ./.github/actions/conan-cache-save
+
+  gcc-time-trace:
+    name: GCC 15 Time Trace (${{ inputs.build_type || 'Release' }})
+    runs-on: ubuntu-latest # Matches cmake.yml Ubuntu GCC-15 cache key.
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
+      GCC_COMPILER_VERSION: 15
+      GCC_CPPSTD: "23"
+      GCC_STDLIB: libstdc++11
+      BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: GCC
+          compiler-version: ${{ env.GCC_COMPILER_VERSION }}
+          stdlib: ${{ env.GCC_STDLIB }}
+          os: Linux
+
+      - name: Install GCC Plugin Dev Headers
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-${GCC_COMPILER_VERSION}-plugin-dev
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Cache Conan Restore
+        uses: ./.github/actions/conan-cache-restore
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          conan-compiler: gcc
+          compiler-version: ${{ env.GCC_COMPILER_VERSION }}
+          cppstd: ${{ env.GCC_CPPSTD }}
+          stdlib: ${{ env.GCC_STDLIB }}
+
+      - name: Setup Conan
+        uses: ./.github/actions/setup-conan
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          compiler-type: GCC
+          compiler-version: ${{ env.GCC_COMPILER_VERSION }}
+          conan-compiler: gcc
+          stdlib: ${{ env.GCC_STDLIB }}
+          cppstd: ${{ env.GCC_CPPSTD }}
+
+      - name: Conan Install
+        shell: bash
+        run: |
+          conan install "${{ github.workspace }}" --build missing
+
+      - name: Configure CMake
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f "build/${BUILD_TYPE}/generators/conanbuild.sh" ]; then
+            source "build/${BUILD_TYPE}/generators/conanbuild.sh"
+          fi
+          cmake --preset "${{ env.CONAN_CONFIGURE_PRESET }}" -DENABLE_TIME_TRACE=ON
+
+      - name: Build
+        shell: bash
+        run: |
+          if [ -f build/generators/conanbuild.sh ]; then
+            source build/generators/conanbuild.sh
+          elif [ -f "build/${BUILD_TYPE}/generators/conanbuild.sh" ]; then
+            source "build/${BUILD_TYPE}/generators/conanbuild.sh"
+          fi
+          cmake --build --preset "${{ env.CONAN_BUILD_PRESET }}"
+
+      - name: Analyze and Package Externis Time Traces
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_DIR="build/${BUILD_TYPE}"
+          REPORT_DIR="${BUILD_DIR}/time_trace"
+          EXTERNIS_DIR="${REPORT_DIR}/gcc"
+
+          python3 .github/scripts/time_trace_to_bencher.py \
+            --externis-dir "${EXTERNIS_DIR}" \
+            --output "${REPORT_DIR}/bencher_results.json" \
+            --summary-output "${REPORT_DIR}/time_trace_report.txt"
+
+          cat "${REPORT_DIR}/time_trace_report.txt"
+
+          # Bundle per-translation-unit Externis .json traces for inspection in https://ui.perfetto.dev/
+          TRACE_LIST="$(mktemp)"
+          find "${EXTERNIS_DIR}" -maxdepth 1 -name '*.json' -print0 > "${TRACE_LIST}"
+          if [ -s "${TRACE_LIST}" ]; then
+            tar -czf "${REPORT_DIR}/time_trace_json.tar.gz" --null -T "${TRACE_LIST}"
+          fi
+          rm -f "${TRACE_LIST}"
+
+          {
+            echo "## Compile-Time Profile (GCC ${GCC_COMPILER_VERSION} / Externis, ${BUILD_TYPE})"
+            echo ""
+            echo '```text'
+            cat "${REPORT_DIR}/time_trace_report.txt"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Install Bencher
+        if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: bencherdev/bencher@v0.6.24
+
+      - name: Report Compile Times to Bencher
+        if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        env:
+          BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT || 'morpheus' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          BUILD_TYPE_LOWER="$(echo "${BUILD_TYPE}" | tr '[:upper:]' '[:lower:]')"
+          TESTBED="ubuntu-latest-gcc-${GCC_COMPILER_VERSION}-${BUILD_TYPE_LOWER}"
+          BMF_FILE="build/${BUILD_TYPE}/time_trace/bencher_results.json"
+
+          BENCHER_ARGS=(
+            --project "${BENCHER_PROJECT}"
+            --key "${BENCHER_API_KEY}"
+            --testbed "${TESTBED}"
+            --threshold-measure latency
+            --threshold-metric value
+            --threshold-test percentage
+            --threshold-max-sample-size 30
+            --threshold-upper-boundary 0.15
+            --adapter json
+            --file "${BMF_FILE}"
+            --github-actions "${GITHUB_TOKEN}"
+          )
+
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            BENCHER_ARGS+=(
+              --branch "${GITHUB_HEAD_REF}"
+              --hash "${PR_HEAD_SHA}"
+              --start-point "${GITHUB_BASE_REF}"
+              --start-point-hash "${PR_BASE_SHA}"
+              --start-point-reset
+            )
+          else
+            BENCHER_ARGS+=(
+              --branch "${GITHUB_REF_NAME}"
+              --hash "${GITHUB_SHA}"
+            )
+          fi
+
+          bencher run "${BENCHER_ARGS[@]}"
+
+      - name: Upload Time Trace Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-trace-gcc-${{ env.GCC_COMPILER_VERSION }}-${{ env.BUILD_TYPE }}
+          path: |
+            build/${{ env.BUILD_TYPE }}/time_trace/bencher_results.json
+            build/${{ env.BUILD_TYPE }}/time_trace/time_trace_report.txt
+            build/${{ env.BUILD_TYPE }}/time_trace/time_trace_json.tar.gz
+          if-no-files-found: warn
+
+      - name: Cache Conan Save
+        uses: ./.github/actions/conan-cache-save
