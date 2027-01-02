@@ -394,3 +394,164 @@ jobs:
 
       - name: Cache Conan Save
         uses: ./.github/actions/conan-cache-save
+
+  msvc-time-trace:
+    name: MSVC Time Trace (${{ inputs.build_type || 'Release' }})
+    runs-on: windows-latest # Matches cmake.yml Windows MSVC cache key.
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
+      MSVC_COMPILER_VERSION: 16
+      MSVC_CPPSTD: "23"
+      BENCHER_API_KEY: ${{ secrets.BENCHER_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Install Compiler
+        uses: ./.github/actions/setup-compiler
+        with:
+          compiler-type: VISUAL
+          compiler-version: ${{ env.MSVC_COMPILER_VERSION }}
+          os: windows-latest
+
+      - name: Setup Python
+        uses: ./.github/actions/setup-python
+
+      - name: Cache Conan Restore
+        uses: ./.github/actions/conan-cache-restore
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          conan-compiler: msvc
+          compiler-version: ${{ env.MSVC_COMPILER_VERSION }}
+          cppstd: ${{ env.MSVC_CPPSTD }}
+
+      - name: Setup Conan
+        uses: ./.github/actions/setup-conan
+        with:
+          build-type: ${{ env.BUILD_TYPE }}
+          compiler-type: VISUAL
+          compiler-version: ${{ env.MSVC_COMPILER_VERSION }}
+          conan-compiler: msvc
+          cppstd: ${{ env.MSVC_CPPSTD }}
+          generator: "Ninja Multi-Config"
+
+      - name: Detect Active MSVC Version
+        shell: bash
+        run: |
+          set -euo pipefail
+          DETECTED="$(grep -E '^compiler\.version=' .conan2/profiles/default 2>/dev/null | head -n 1 | cut -d= -f2 | tr -d '\r ' || true)"
+          if [ -z "${DETECTED}" ]; then
+            DETECTED="${MSVC_COMPILER_VERSION}"
+          fi
+          echo "Detected MSVC version: ${DETECTED}"
+          echo "DETECTED_MSVC_VERSION=${DETECTED}" >> "${GITHUB_ENV}"
+
+      - name: Conan Install
+        shell: bash
+        run: |
+          conan install "${{ github.workspace }}" --build missing -pr:b default
+
+      - name: Configure CMake
+        shell: cmd
+        run: |
+          if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
+          cmake --preset %CONAN_CONFIGURE_PRESET% -DENABLE_TIME_TRACE=ON
+
+      - name: Build with vcperf and /Bt+
+        shell: cmd
+        run: |
+          if exist build\generators\conanbuild.bat call build\generators\conanbuild.bat
+          if not exist build\time_trace mkdir build\time_trace
+
+          set VCPERF_ACTIVE=0
+          where vcperf >nul 2>&1 && vcperf /start MorpheusTimeTrace && set VCPERF_ACTIVE=1
+
+          cmake --build --preset %CONAN_BUILD_PRESET% > build\time_trace\msvc_build.log 2>&1
+          set BUILD_RC=%errorlevel%
+
+          if "%VCPERF_ACTIVE%"=="1" vcperf /stop MorpheusTimeTrace build\time_trace\msvc_trace.etl
+
+          type build\time_trace\msvc_build.log
+          exit /b %BUILD_RC%
+
+      - name: Analyze MSVC /Bt+ Timings
+        shell: bash
+        run: |
+          set -euo pipefail
+          REPORT_DIR="build/time_trace"
+
+          python .github/scripts/time_trace_to_bencher.py \
+            --msvc-log "${REPORT_DIR}/msvc_build.log" \
+            --output "${REPORT_DIR}/bencher_results.json" \
+            --summary-output "${REPORT_DIR}/time_trace_report.txt"
+
+          cat "${REPORT_DIR}/time_trace_report.txt"
+
+          {
+            echo "## Compile-Time Profile (MSVC ${DETECTED_MSVC_VERSION} /Bt+ & vcperf, ${BUILD_TYPE})"
+            echo ""
+            echo '```text'
+            cat "${REPORT_DIR}/time_trace_report.txt"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Install Bencher
+        if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: bencherdev/bencher@v0.6.24
+
+      - name: Report Compile Times to Bencher
+        if: env.BENCHER_API_KEY != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        env:
+          BENCHER_PROJECT: ${{ vars.BENCHER_PROJECT || 'morpheus' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          BUILD_TYPE_LOWER="$(echo "${BUILD_TYPE}" | tr '[:upper:]' '[:lower:]')"
+          TESTBED="windows-latest-msvc-${DETECTED_MSVC_VERSION}-${BUILD_TYPE_LOWER}"
+          BMF_FILE="build/time_trace/bencher_results.json"
+
+          BENCHER_ARGS=(
+            --project "${BENCHER_PROJECT}"
+            --key "${BENCHER_API_KEY}"
+            --testbed "${TESTBED}"
+            --threshold-measure latency
+            --threshold-metric value
+            --threshold-test t_test
+            --threshold-min-sample-size 10
+            --threshold-max-sample-size 64
+            --threshold-upper-boundary 0.99
+            --adapter json
+            --file "${BMF_FILE}"
+            --github-actions "${GITHUB_TOKEN}"
+          )
+
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            BENCHER_ARGS+=(
+              --branch "${GITHUB_HEAD_REF}"
+              --hash "${PR_HEAD_SHA}"
+              --start-point "${GITHUB_BASE_REF}"
+              --start-point-hash "${PR_BASE_SHA}"
+              --start-point-reset
+            )
+          else
+            BENCHER_ARGS+=(
+              --branch "${GITHUB_REF_NAME}"
+              --hash "${GITHUB_SHA}"
+            )
+          fi
+
+          bencher run "${BENCHER_ARGS[@]}"
+
+      - name: Upload Time Trace Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: time-trace-msvc-${{ env.DETECTED_MSVC_VERSION || env.MSVC_COMPILER_VERSION }}-${{ env.BUILD_TYPE }}
+          path: build/time_trace
+          if-no-files-found: warn
+
+      - name: Cache Conan Save
+        uses: ./.github/actions/conan-cache-save
