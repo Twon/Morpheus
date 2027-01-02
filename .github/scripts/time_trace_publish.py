@@ -48,6 +48,55 @@ def safe_tu_rel_path(tu_path: str) -> str:
     return f"{base}.{digest}"
 
 
+def _shorten_header_path(detail: str) -> str:
+    cleaned = detail.replace("\\", "/")
+    # Strip common CI / Conan / system prefixes so the header name fits on Perfetto slices
+    for marker in ("/include/", "/libraries/", "/examples/"):
+        idx = cleaned.rfind(marker)
+        if idx != -1:
+            return cleaned[idx + len(marker) :] if marker == "/include/" else cleaned[idx + 1 :]
+    return cleaned
+
+
+def enrich_trace_for_perfetto(raw_bytes: bytes) -> bytes:
+    """Promote Clang -ftime-trace args.detail into event names so Perfetto displays header/template names."""
+    try:
+        data = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return raw_bytes
+
+    if not isinstance(data, dict):
+        return raw_bytes
+    events = data.get("traceEvents")
+    if not isinstance(events, list):
+        return raw_bytes
+
+    modified = False
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        args = event.get("args")
+        if not isinstance(args, dict):
+            continue
+        detail = args.get("detail")
+        if not isinstance(detail, str) or not detail:
+            continue
+        name = str(event.get("name", ""))
+        if not name or name.startswith("Total "):
+            continue
+
+        display_detail = _shorten_header_path(detail) if name == "Source" else detail
+        if len(display_detail) > 160:
+            display_detail = display_detail[:159] + "…"
+        event.setdefault("cat", name)
+        event["name"] = f"{name}: {display_detail}"
+        modified = True
+
+    if not modified:
+        return raw_bytes
+    return json.dumps(data, separators=(",", ":")).encode("utf-8")
+
+
 def _find_tar_member(
     members_by_norm: dict[str, tarfile.TarInfo],
     members_by_name: dict[str, list[tarfile.TarInfo]],
@@ -125,8 +174,10 @@ def stage_pages_traces(
                 dest_path = output_dir / rel_trace_path
                 dest_path.parent.mkdir(parents=True, exist_ok=True)
 
+                raw_bytes = extracted.read()
+                enriched_bytes = enrich_trace_for_perfetto(raw_bytes)
                 with gzip.open(dest_path, "wb", compresslevel=6) as gz_out:
-                    shutil.copyfileobj(extracted, gz_out)
+                    gz_out.write(enriched_bytes)
 
                 manifest_tus.append(
                     {
