@@ -25,8 +25,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: gh-pages-deploy
-  queue: max
+  group: gh-pages-traces-cleanup-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 jobs:
   cleanup-pr-traces:

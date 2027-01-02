@@ -29,9 +29,6 @@ env:
 jobs:
   documentation:
     runs-on: ubuntu-latest
-    concurrency:
-      group: gh-pages-deploy
-      queue: max
     steps:
       - uses: actions/checkout@v6.0.2
 

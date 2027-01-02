@@ -578,9 +578,6 @@ jobs:
       contents: write
       checks: write
       pull-requests: write
-    concurrency:
-      group: gh-pages-deploy
-      queue: max
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
@@ -638,13 +635,43 @@ jobs:
         id: deploy_pages
         if: env.TRACE_RUN_SLUG != '' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
         continue-on-error: true
-        uses: peaceiris/actions-gh-pages@v3.9.3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./gh_pages_traces
-          destination_dir: traces
-          keep_files: true
-          commit_message: "Update compile-time traces (${{ env.TRACE_RUN_SLUG }})"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PAGES_WORK="$(mktemp -d)"
+          trap 'rm -rf "${PAGES_WORK}"' EXIT
+
+          git clone --depth=1 --branch gh-pages \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "${PAGES_WORK}"
+          git -C "${PAGES_WORK}" config user.name "github-actions[bot]"
+          git -C "${PAGES_WORK}" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          for attempt in 1 2 3; do
+            if [ "${attempt}" -gt 1 ]; then
+              git -C "${PAGES_WORK}" fetch origin gh-pages --depth=1
+              git -C "${PAGES_WORK}" reset --hard origin/gh-pages
+            fi
+            mkdir -p "${PAGES_WORK}/traces"
+            cp gh_pages_traces/viewer.html "${PAGES_WORK}/traces/viewer.html"
+            rm -rf "${PAGES_WORK}/traces/${TRACE_RUN_SLUG}"
+            cp -R "gh_pages_traces/${TRACE_RUN_SLUG}" "${PAGES_WORK}/traces/${TRACE_RUN_SLUG}"
+
+            git -C "${PAGES_WORK}" add traces/viewer.html "traces/${TRACE_RUN_SLUG}"
+            if git -C "${PAGES_WORK}" diff --cached --quiet; then
+              echo "No trace changes to publish for ${TRACE_RUN_SLUG}."
+              exit 0
+            fi
+            git -C "${PAGES_WORK}" commit -m "Update compile-time traces (${TRACE_RUN_SLUG})"
+            if git -C "${PAGES_WORK}" push origin gh-pages; then
+              exit 0
+            fi
+            echo "Push rejected (attempt ${attempt}/3); retrying against updated gh-pages..."
+          done
+          echo "Failed to push compile-time traces to gh-pages after 3 attempts." >&2
+          exit 1
 
       - name: Generate Compile-Time Breakdown Report
         shell: bash
