@@ -109,7 +109,7 @@ jobs:
     name: Time Trace
     needs: [pre-commit, integrity-checks]
     permissions:
-      contents: read
+      contents: write
       checks: write
       pull-requests: write
     uses: ./.github/workflows/time_trace.yml

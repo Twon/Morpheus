@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Morpheus Compile-Time Trace Viewer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --fg: #1f2328;
+      --muted: #656d76;
+      --card: #f6f8fa;
+      --border: #d0d7de;
+      --accent: #0969da;
+      --accent-hover: #0550ae;
+      --danger: #cf222e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --fg: #e6edf3;
+        --muted: #8b949e;
+        --card: #161b22;
+        --border: #30363d;
+        --accent: #2f81f7;
+        --accent-hover: #58a6ff;
+        --danger: #f85149;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      max-width: 1080px;
+      margin: 2rem auto;
+      padding: 0 1.25rem;
+      line-height: 1.5;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin: 1rem 0;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+    button, .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.55rem 1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    button:hover, .btn:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: transparent;
+      color: var(--fg);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: var(--border); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .error { color: var(--danger); font-weight: 600; }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+    input[type="search"], select {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.9rem;
+    }
+    input[type="search"] { flex: 1 1 280px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <h1>Morpheus Compile-Time Trace Viewer</h1>
+  <p class="muted">Loads same-origin <code>.json.gz</code> compiler traces and opens them directly in <a href="https://ui.perfetto.dev" target="_blank" rel="noopener">Perfetto UI</a> via <code>postMessage</code>.</p>
+  <div id="app" class="card">Loading…</div>
+
+  <script>
+    const PERFETTO_ORIGIN = "https://ui.perfetto.dev";
+    const SAFE_REL_PATH = /^[A-Za-z0-9_./+-]+$/;
+
+    function isSafeRelPath(p) {
+      return typeof p === "string" && p.length > 0 && SAFE_REL_PATH.test(p) && !p.startsWith("/") && !p.includes("..");
+    }
+
+    function fmtDuration(ns) {
+      const a = Math.abs(ns);
+      if (a >= 1e9) return (ns / 1e9).toFixed(2) + " s";
+      if (a >= 1e6) return Math.round(ns / 1e6) + " ms";
+      return Math.round(ns / 1e3) + " us";
+    }
+
+    async function fetchDecompressedTrace(relPath) {
+      const resp = await fetch("./" + relPath);
+      if (!resp.ok) {
+        throw new Error(`Failed to fetch trace (${resp.status} ${resp.statusText})`);
+      }
+      if (relPath.endsWith(".gz")) {
+        if (typeof DecompressionStream === "undefined") {
+          throw new Error("Browser does not support DecompressionStream('gzip'). Use the Download button instead.");
+        }
+        const stream = resp.body.pipeThrough(new DecompressionStream("gzip"));
+        return await new Response(stream).arrayBuffer();
+      }
+      return await resp.arrayBuffer();
+    }
+
+    function openInPerfetto(buffer, title, fileName, statusEl) {
+      const win = window.open(PERFETTO_ORIGIN);
+      if (!win) {
+        if (statusEl) {
+          statusEl.textContent = "Popup was blocked by the browser. Click 'Open in Perfetto UI' again to launch.";
+        }
+        return false;
+      }
+      if (statusEl) {
+        statusEl.textContent = "Waiting for Perfetto UI to initialize…";
+      }
+      const timer = setInterval(() => {
+        try {
+          win.postMessage("PING", PERFETTO_ORIGIN);
+        } catch (_) {
+          clearInterval(timer);
+        }
+      }, 50);
+
+      const onMessage = (evt) => {
+        if (evt.origin !== PERFETTO_ORIGIN || evt.data !== "PONG") return;
+        clearInterval(timer);
+        window.removeEventListener("message", onMessage);
+        win.postMessage(
+          {
+            perfetto: {
+              buffer: buffer.slice(0),
+              title,
+              fileName,
+            },
+          },
+          PERFETTO_ORIGIN
+        );
+        if (statusEl) {
+          statusEl.textContent = "Trace sent to Perfetto UI.";
+        }
+      };
+      window.addEventListener("message", onMessage);
+      setTimeout(() => {
+        clearInterval(timer);
+        window.removeEventListener("message", onMessage);
+      }, 30000);
+      return true;
+    }
+
+    function downloadBuffer(buffer, fileName) {
+      const blob = new Blob([buffer], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function renderSingleTrace(app, tracePath, title) {
+      app.textContent = "";
+      const heading = document.createElement("h2");
+      heading.textContent = title || tracePath;
+      app.appendChild(heading);
+
+      const pathP = document.createElement("p");
+      pathP.className = "muted";
+      const pathCode = document.createElement("code");
+      pathCode.textContent = tracePath;
+      pathP.appendChild(pathCode);
+      app.appendChild(pathP);
+
+      const status = document.createElement("p");
+      status.textContent = "Fetching and decompressing trace…";
+      app.appendChild(status);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const openBtn = document.createElement("button");
+      openBtn.textContent = "Open in Perfetto UI";
+      openBtn.disabled = true;
+      const dlBtn = document.createElement("button");
+      dlBtn.className = "secondary";
+      dlBtn.textContent = "Download .json";
+      dlBtn.disabled = true;
+      const rawLink = document.createElement("a");
+      rawLink.className = "btn";
+      rawLink.style.background = "transparent";
+      rawLink.style.color = "var(--fg)";
+      rawLink.style.border = "1px solid var(--border)";
+      rawLink.href = "./" + tracePath;
+      rawLink.download = tracePath.split("/").pop() || "trace.json.gz";
+      rawLink.textContent = tracePath.endsWith(".gz") ? "Download raw .json.gz" : "Download raw .json";
+      actions.append(openBtn, dlBtn, rawLink);
+      app.appendChild(actions);
+
+      const fileName = tracePath.split("/").pop().replace(/\.gz$/, "") || "trace.json";
+      try {
+        const buffer = await fetchDecompressedTrace(tracePath);
+        const mb = (buffer.byteLength / (1024 * 1024)).toFixed(2);
+        status.textContent = `Trace ready (${mb} MB decompressed). Click 'Open in Perfetto UI' to view the flame graph.`;
+        openBtn.disabled = false;
+        dlBtn.disabled = false;
+        openBtn.addEventListener("click", () => openInPerfetto(buffer, title || fileName, fileName, status));
+        dlBtn.addEventListener("click", () => downloadBuffer(buffer, fileName));
+      } catch (err) {
+        status.className = "error";
+        status.textContent = (err.message || String(err)) + " You can still download the raw trace file below.";
+      }
+    }
+
+    async function renderManifest(app, manifestPath) {
+      app.textContent = "Loading trace manifest…";
+      const resp = await fetch("./" + manifestPath);
+      if (!resp.ok) {
+        throw new Error(`Failed to fetch manifest (${resp.status} ${resp.statusText})`);
+      }
+      const manifest = await resp.json();
+      const compilers = manifest.compilers || [];
+      app.textContent = "";
+
+      const heading = document.createElement("h2");
+      heading.textContent = `Compile-Time Traces (${manifest.run_slug || manifestPath})`;
+      app.appendChild(heading);
+
+      const controls = document.createElement("div");
+      controls.className = "controls";
+      const search = document.createElement("input");
+      search.type = "search";
+      search.placeholder = "Filter translation units (e.g. serialisation, tui.cpp)…";
+      const select = document.createElement("select");
+      const allOpt = document.createElement("option");
+      allOpt.value = "";
+      allOpt.textContent = "All compilers";
+      select.appendChild(allOpt);
+      for (const c of compilers) {
+        const opt = document.createElement("option");
+        opt.value = c.slug;
+        opt.textContent = `${c.label} (${c.translation_units.length} TUs)`;
+        select.appendChild(opt);
+      }
+      controls.append(search, select);
+      app.appendChild(controls);
+
+      const status = document.createElement("p");
+      status.className = "muted";
+      app.appendChild(status);
+
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      for (const [text, isNum] of [
+        ["Compiler", false],
+        ["Translation Unit", false],
+        ["Frontend", true],
+        ["Backend", true],
+        ["Total", true],
+        ["Flame Graph", false],
+      ]) {
+        const th = document.createElement("th");
+        th.textContent = text;
+        if (isNum) th.className = "num";
+        headRow.appendChild(th);
+      }
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      table.appendChild(tbody);
+      app.appendChild(table);
+
+      const allRows = [];
+      for (const c of compilers) {
+        for (const tu of c.translation_units || []) {
+          allRows.push({ compiler: c.label, slug: c.slug, ...tu });
+        }
+      }
+      allRows.sort((a, b) => (b.total_ns || 0) - (a.total_ns || 0));
+
+      function redraw() {
+        const q = search.value.trim().toLowerCase();
+        const comp = select.value;
+        tbody.textContent = "";
+        let shown = 0;
+        for (const row of allRows) {
+          if (comp && row.slug !== comp) continue;
+          if (q && !row.tu.toLowerCase().includes(q) && !row.compiler.toLowerCase().includes(q)) continue;
+          shown++;
+          const tr = document.createElement("tr");
+
+          const tdComp = document.createElement("td");
+          tdComp.textContent = row.compiler;
+          const tdTu = document.createElement("td");
+          const code = document.createElement("code");
+          code.textContent = row.tu;
+          tdTu.appendChild(code);
+
+          const tdFe = document.createElement("td");
+          tdFe.className = "num";
+          tdFe.textContent = fmtDuration(row.frontend_ns || 0);
+          const tdBe = document.createElement("td");
+          tdBe.className = "num";
+          tdBe.textContent = fmtDuration(row.backend_ns || 0);
+          const tdTot = document.createElement("td");
+          tdTot.className = "num";
+          tdTot.textContent = fmtDuration(row.total_ns || 0);
+
+          const tdLink = document.createElement("td");
+          const a = document.createElement("a");
+          a.href = `?trace=${encodeURIComponent(row.trace_path)}&title=${encodeURIComponent(row.compiler + ": " + row.tu)}`;
+          a.textContent = "Perfetto";
+          tdLink.appendChild(a);
+
+          tr.append(tdComp, tdTu, tdFe, tdBe, tdTot, tdLink);
+          tbody.appendChild(tr);
+        }
+        status.textContent = `Showing ${shown} of ${allRows.length} translation units.`;
+      }
+
+      search.addEventListener("input", redraw);
+      select.addEventListener("change", redraw);
+      redraw();
+    }
+
+    (async () => {
+      const app = document.getElementById("app");
+      const params = new URLSearchParams(window.location.search);
+      const trace = params.get("trace");
+      const title = params.get("title") || "";
+      const manifest = params.get("manifest");
+
+      try {
+        if (trace) {
+          if (!isSafeRelPath(trace)) throw new Error("Invalid trace path parameter.");
+          await renderSingleTrace(app, trace, title);
+        } else if (manifest) {
+          if (!isSafeRelPath(manifest)) throw new Error("Invalid manifest path parameter.");
+          await renderManifest(app, manifest);
+        } else {
+          await renderManifest(app, "main/manifest.json");
+        }
+      } catch (err) {
+        app.textContent = "";
+        const p = document.createElement("p");
+        p.className = "error";
+        p.textContent = err.message || String(err);
+        app.appendChild(p);
+      }
+    })();
+  </script>
+</body>
+</html>
