@@ -189,9 +189,10 @@ jobs:
             --testbed "${TESTBED}"
             --threshold-measure latency
             --threshold-metric value
-            --threshold-test percentage
-            --threshold-max-sample-size 30
-            --threshold-upper-boundary 0.15
+            --threshold-test t_test
+            --threshold-min-sample-size 10
+            --threshold-max-sample-size 64
+            --threshold-upper-boundary 0.99
             --adapter json
             --file "${BMF_FILE}"
             --github-actions "${GITHUB_TOKEN}"
@@ -354,9 +355,10 @@ jobs:
             --testbed "${TESTBED}"
             --threshold-measure latency
             --threshold-metric value
-            --threshold-test percentage
-            --threshold-max-sample-size 30
-            --threshold-upper-boundary 0.15
+            --threshold-test t_test
+            --threshold-min-sample-size 10
+            --threshold-max-sample-size 64
+            --threshold-upper-boundary 0.99
             --adapter json
             --file "${BMF_FILE}"
             --github-actions "${GITHUB_TOKEN}"
@@ -517,9 +519,10 @@ jobs:
             --testbed "${TESTBED}"
             --threshold-measure latency
             --threshold-metric value
-            --threshold-test percentage
-            --threshold-max-sample-size 30
-            --threshold-upper-boundary 0.15
+            --threshold-test t_test
+            --threshold-min-sample-size 10
+            --threshold-max-sample-size 64
+            --threshold-upper-boundary 0.99
             --adapter json
             --file "${BMF_FILE}"
             --github-actions "${GITHUB_TOKEN}"
