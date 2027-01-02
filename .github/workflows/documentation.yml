@@ -29,6 +29,9 @@ env:
 jobs:
   documentation:
     runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6.0.2
 
@@ -91,7 +94,7 @@ jobs:
         with:
           github_token: ${{ github.token }}
           publish_dir: "./build/documentation/sphinx"
-          exclude_assets: "traces"
+          keep_files: true
 
       - name: Cache Conan Save
         uses: ./.github/actions/conan-cache-save

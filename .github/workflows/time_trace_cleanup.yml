@@ -25,7 +25,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: gh-pages-traces-cleanup
+  group: gh-pages-deploy
   cancel-in-progress: false
 
 jobs:
@@ -54,6 +54,22 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm -rf "${TARGET_DIR}"
-          git commit -m "Remove compile-time traces for closed PR #${PR_NUMBER}"
-          git push origin gh-pages
+
+          for attempt in 1 2 3; do
+            if [ "${attempt}" -gt 1 ]; then
+              git fetch origin gh-pages --depth=1
+              git reset --hard origin/gh-pages
+            fi
+            if [ ! -d "${TARGET_DIR}" ]; then
+              echo "No trace directory found at ${TARGET_DIR}; nothing to clean up."
+              exit 0
+            fi
+            git rm -rf "${TARGET_DIR}"
+            git commit -m "Remove compile-time traces for closed PR #${PR_NUMBER}"
+            if git push origin gh-pages; then
+              exit 0
+            fi
+            echo "Push rejected (attempt ${attempt}/3); retrying against updated gh-pages..."
+          done
+          echo "Failed to push gh-pages cleanup after 3 attempts." >&2
+          exit 1

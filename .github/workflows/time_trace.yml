@@ -37,7 +37,7 @@ on:
           - Debug
 
 permissions:
-  contents: write
+  contents: read
   checks: write
   pull-requests: write
 
@@ -574,6 +574,13 @@ jobs:
     needs: [clang-time-trace, gcc-time-trace, msvc-time-trace]
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: write
+      pull-requests: write
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
@@ -601,10 +608,16 @@ jobs:
         if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            PR_STATE="$(gh pr view "${PR_NUMBER}" --json state --jq '.state' 2>/dev/null || echo 'UNKNOWN')"
+            if [ "${PR_STATE}" != "OPEN" ]; then
+              echo "PR #${PR_NUMBER} is ${PR_STATE}; skipping GitHub Pages trace staging."
+              exit 0
+            fi
             RUN_SLUG="pr-${PR_NUMBER}"
           else
             RUN_SLUG="main"
@@ -622,7 +635,9 @@ jobs:
           echo "TRACE_PAGES_BASE_URL=${PAGES_BASE_URL}" >> "${GITHUB_ENV}"
 
       - name: Deploy Flame Graphs to GitHub Pages
+        id: deploy_pages
         if: env.TRACE_RUN_SLUG != '' && (github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        continue-on-error: true
         uses: peaceiris/actions-gh-pages@v3.9.3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -635,6 +650,7 @@ jobs:
         shell: bash
         env:
           RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          PAGES_DEPLOY_OUTCOME: ${{ steps.deploy_pages.outcome }}
         run: |
           set -euo pipefail
           REPORT_ARGS=(
@@ -643,10 +659,11 @@ jobs:
             --run-url "${RUN_URL}"
             --output time_trace_report.md
           )
-          if [ -n "${TRACE_PAGES_BASE_URL:-}" ] && [ -n "${TRACE_RUN_SLUG:-}" ]; then
+          if [ "${PAGES_DEPLOY_OUTCOME}" = "success" ] && [ -n "${TRACE_PAGES_BASE_URL:-}" ] && [ -n "${TRACE_RUN_SLUG:-}" ]; then
             REPORT_ARGS+=(
               --pages-base-url "${TRACE_PAGES_BASE_URL}"
               --run-slug "${TRACE_RUN_SLUG}"
+              --manifest "gh_pages_traces/${TRACE_RUN_SLUG}/manifest.json"
             )
           fi
           python3 .github/scripts/time_trace_report.py "${REPORT_ARGS[@]}"

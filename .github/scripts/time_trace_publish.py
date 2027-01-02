@@ -36,7 +36,12 @@ def slugify_compiler(label: str) -> str:
 
 def safe_tu_rel_path(tu_path: str) -> str:
     cleaned = tu_path.replace("\\", "/").lstrip("/")
-    parts = [p for p in cleaned.split("/") if p not in ("", ".", "..")]
+    parts = [
+        re.sub(r"[^A-Za-z0-9._+-]+", "_", p)
+        for p in cleaned.split("/")
+        if p not in ("", ".", "..")
+    ]
+    parts = [p for p in parts if p]
     return "/".join(parts) or "unknown"
 
 

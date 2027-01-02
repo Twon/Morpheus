@@ -202,7 +202,15 @@
       dlBtn.className = "secondary";
       dlBtn.textContent = "Download .json";
       dlBtn.disabled = true;
-      actions.append(openBtn, dlBtn);
+      const rawLink = document.createElement("a");
+      rawLink.className = "btn";
+      rawLink.style.background = "transparent";
+      rawLink.style.color = "var(--fg)";
+      rawLink.style.border = "1px solid var(--border)";
+      rawLink.href = "./" + tracePath;
+      rawLink.download = tracePath.split("/").pop() || "trace.json.gz";
+      rawLink.textContent = tracePath.endsWith(".gz") ? "Download raw .json.gz" : "Download raw .json";
+      actions.append(openBtn, dlBtn, rawLink);
       app.appendChild(actions);
 
       const fileName = tracePath.split("/").pop().replace(/\.gz$/, "") || "trace.json";
@@ -216,7 +224,7 @@
         dlBtn.addEventListener("click", () => downloadBuffer(buffer, fileName));
       } catch (err) {
         status.className = "error";
-        status.textContent = err.message || String(err);
+        status.textContent = (err.message || String(err)) + " You can still download the raw trace file below.";
       }
     }
 
