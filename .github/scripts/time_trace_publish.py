@@ -135,69 +135,77 @@ def stage_pages_traces(
 
     for summary_path in sorted(artifacts_dir.rglob("profile_summary.json")):
         artifact_root = summary_path.parent
-        tar_path = artifact_root / "time_trace_json.tar.gz"
-        if not tar_path.is_file():
-            continue
-
         profile = json.loads(summary_path.read_text(encoding="utf-8"))
         compiler_label = str(profile.get("compiler") or artifact_root.name)
         compiler_slug = slugify_compiler(compiler_label)
         tus: dict[str, dict[str, object]] = profile.get("translation_units", {})
-        if not tus:
-            continue
+
+        build_timeline_rel: str | None = None
+        cmake_trace_path = artifact_root / "cmake_build_trace.json"
+        if cmake_trace_path.is_file():
+            build_timeline_rel = f"{run_slug}/{compiler_slug}/build_timeline.json.gz"
+            dest_timeline = output_dir / build_timeline_rel
+            dest_timeline.parent.mkdir(parents=True, exist_ok=True)
+            with cmake_trace_path.open("rb") as src_f, gzip.open(
+                dest_timeline, "wb", compresslevel=6
+            ) as gz_out:
+                shutil.copyfileobj(src_f, gz_out)
 
         manifest_tus: list[dict[str, object]] = []
-        with tarfile.open(tar_path, "r:gz") as tf:
-            members_by_norm: dict[str, tarfile.TarInfo] = {}
-            members_by_name: dict[str, list[tarfile.TarInfo]] = {}
-            for member in tf.getmembers():
-                if not member.isfile():
-                    continue
-                norm = member.name.replace("\\", "/").lstrip("./")
-                members_by_norm[norm] = member
-                members_by_name.setdefault(norm.split("/")[-1], []).append(member)
+        tar_path = artifact_root / "time_trace_json.tar.gz"
+        if tar_path.is_file() and tus:
+            with tarfile.open(tar_path, "r:gz") as tf:
+                members_by_norm: dict[str, tarfile.TarInfo] = {}
+                members_by_name: dict[str, list[tarfile.TarInfo]] = {}
+                for member in tf.getmembers():
+                    if not member.isfile():
+                        continue
+                    norm = member.name.replace("\\", "/").lstrip("./")
+                    members_by_norm[norm] = member
+                    members_by_name.setdefault(norm.split("/")[-1], []).append(member)
 
-            for tu_key, stats in sorted(tus.items()):
-                trace_file = stats.get("trace_file")
-                if not isinstance(trace_file, str) or not trace_file:
-                    continue
-                member = _find_tar_member(members_by_norm, members_by_name, trace_file)
-                if member is None:
-                    continue
+                for tu_key, stats in sorted(tus.items()):
+                    trace_file = stats.get("trace_file")
+                    if not isinstance(trace_file, str) or not trace_file:
+                        continue
+                    member = _find_tar_member(members_by_norm, members_by_name, trace_file)
+                    if member is None:
+                        continue
 
-                extracted = tf.extractfile(member)
-                if extracted is None:
-                    continue
+                    extracted = tf.extractfile(member)
+                    if extracted is None:
+                        continue
 
-                rel_tu = safe_tu_rel_path(tu_key)
-                rel_trace_path = f"{run_slug}/{compiler_slug}/{rel_tu}.json.gz"
-                dest_path = output_dir / rel_trace_path
-                dest_path.parent.mkdir(parents=True, exist_ok=True)
+                    rel_tu = safe_tu_rel_path(tu_key)
+                    rel_trace_path = f"{run_slug}/{compiler_slug}/{rel_tu}.json.gz"
+                    dest_path = output_dir / rel_trace_path
+                    dest_path.parent.mkdir(parents=True, exist_ok=True)
 
-                raw_bytes = extracted.read()
-                enriched_bytes = enrich_trace_for_perfetto(raw_bytes)
-                with gzip.open(dest_path, "wb", compresslevel=6) as gz_out:
-                    gz_out.write(enriched_bytes)
+                    raw_bytes = extracted.read()
+                    enriched_bytes = enrich_trace_for_perfetto(raw_bytes)
+                    with gzip.open(dest_path, "wb", compresslevel=6) as gz_out:
+                        gz_out.write(enriched_bytes)
 
-                manifest_tus.append(
-                    {
-                        "tu": tu_key,
-                        "frontend_ns": stats.get("frontend_ns", 0.0),
-                        "backend_ns": stats.get("backend_ns", 0.0),
-                        "total_ns": stats.get("total_ns", 0.0),
-                        "trace_path": rel_trace_path,
-                    }
-                )
+                    manifest_tus.append(
+                        {
+                            "tu": tu_key,
+                            "frontend_ns": stats.get("frontend_ns", 0.0),
+                            "backend_ns": stats.get("backend_ns", 0.0),
+                            "total_ns": stats.get("total_ns", 0.0),
+                            "trace_path": rel_trace_path,
+                        }
+                    )
 
-        if manifest_tus:
-            manifest_compilers.append(
-                {
-                    "label": compiler_label,
-                    "slug": compiler_slug,
-                    "build_type": profile.get("build_type", "Release"),
-                    "translation_units": manifest_tus,
-                }
-            )
+        if manifest_tus or build_timeline_rel:
+            compiler_entry: dict[str, object] = {
+                "label": compiler_label,
+                "slug": compiler_slug,
+                "build_type": profile.get("build_type", "Release"),
+                "translation_units": manifest_tus,
+            }
+            if build_timeline_rel:
+                compiler_entry["build_timeline"] = build_timeline_rel
+            manifest_compilers.append(compiler_entry)
 
     manifest = {
         "run_slug": run_slug,

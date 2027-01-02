@@ -437,6 +437,25 @@ function(enable_time_trace)
     set(TIME_TRACE_REPORT_DIR "${CMAKE_BINARY_DIR}/time_trace")
     set(TIME_TRACE_CAPTURE_PATH "${TIME_TRACE_REPORT_DIR}/time_trace.bin")
 
+    # Enable CMake's built-in Instrumentation API to capture whole-build configure,
+    # generate, parallel compile, and link timelines in Google Trace JSON format.
+    set(_instrumentation_options
+        staticSystemInformation
+        dynamicSystemInformation
+        trace
+    )
+    set(_instrumentation_data_version "1.1")
+    if (CMAKE_VERSION VERSION_GREATER_EQUAL "4.5")
+        list(APPEND _instrumentation_options processMetrics)
+        set(_instrumentation_data_version "1.2")
+    endif()
+    cmake_instrumentation(
+        API_VERSION 1
+        DATA_VERSION ${_instrumentation_data_version}
+        HOOKS postCMakeBuild
+        OPTIONS ${_instrumentation_options}
+    )
+
     if (NOT TARGET TimeTrace)
         morpheus_add_library(
             NAME TimeTrace

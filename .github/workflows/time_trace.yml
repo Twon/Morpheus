@@ -141,11 +141,19 @@ jobs:
 
           ClangBuildAnalyzer --analyze "${REPORT_DIR}/time_trace.bin" | tee "${REPORT_DIR}/time_trace_report.txt"
 
+          CMAKE_TRACE_ARG=()
+          LATEST_CMAKE_TRACE="$(ls -t "${BUILD_DIR}/.cmake/instrumentation/v1/data/trace"/trace-*.json 2>/dev/null | head -n 1 || true)"
+          if [ -n "${LATEST_CMAKE_TRACE}" ]; then
+            cp "${LATEST_CMAKE_TRACE}" "${REPORT_DIR}/cmake_build_trace.json"
+            CMAKE_TRACE_ARG=(--cmake-trace "${REPORT_DIR}/cmake_build_trace.json")
+          fi
+
           python3 .github/scripts/time_trace_to_bencher.py \
             --input "${REPORT_DIR}/time_trace_report.txt" \
             --clang-build-dir "${BUILD_DIR}" \
             --compiler-label "Clang ${COMPILER_VERSION}" \
             --build-type "${BUILD_TYPE}" \
+            "${CMAKE_TRACE_ARG[@]}" \
             --output "${REPORT_DIR}/bencher_results.json" \
             --profile-output "${REPORT_DIR}/profile_summary.json"
 
@@ -312,11 +320,19 @@ jobs:
           REPORT_DIR="${BUILD_DIR}/time_trace"
           EXTERNIS_DIR="${REPORT_DIR}/gcc"
 
+          CMAKE_TRACE_ARG=()
+          LATEST_CMAKE_TRACE="$(ls -t "${BUILD_DIR}/.cmake/instrumentation/v1/data/trace"/trace-*.json 2>/dev/null | head -n 1 || true)"
+          if [ -n "${LATEST_CMAKE_TRACE}" ]; then
+            cp "${LATEST_CMAKE_TRACE}" "${REPORT_DIR}/cmake_build_trace.json"
+            CMAKE_TRACE_ARG=(--cmake-trace "${REPORT_DIR}/cmake_build_trace.json")
+          fi
+
           python3 .github/scripts/time_trace_to_bencher.py \
             --externis-dir "${EXTERNIS_DIR}" \
             --repo-root "${{ github.workspace }}" \
             --compiler-label "GCC ${GCC_COMPILER_VERSION}" \
             --build-type "${BUILD_TYPE}" \
+            "${CMAKE_TRACE_ARG[@]}" \
             --output "${REPORT_DIR}/bencher_results.json" \
             --summary-output "${REPORT_DIR}/time_trace_report.txt" \
             --profile-output "${REPORT_DIR}/profile_summary.json"
@@ -397,6 +413,7 @@ jobs:
           path: |
             build/${{ env.BUILD_TYPE }}/time_trace/bencher_results.json
             build/${{ env.BUILD_TYPE }}/time_trace/profile_summary.json
+            build/${{ env.BUILD_TYPE }}/time_trace/cmake_build_trace.json
             build/${{ env.BUILD_TYPE }}/time_trace/time_trace_report.txt
             build/${{ env.BUILD_TYPE }}/time_trace/time_trace_json.tar.gz
           if-no-files-found: warn
@@ -489,11 +506,19 @@ jobs:
           set -euo pipefail
           REPORT_DIR="build/time_trace"
 
+          CMAKE_TRACE_ARG=()
+          LATEST_CMAKE_TRACE="$(ls -t "build/.cmake/instrumentation/v1/data/trace"/trace-*.json 2>/dev/null | head -n 1 || true)"
+          if [ -n "${LATEST_CMAKE_TRACE}" ]; then
+            cp "${LATEST_CMAKE_TRACE}" "${REPORT_DIR}/cmake_build_trace.json"
+            CMAKE_TRACE_ARG=(--cmake-trace "${REPORT_DIR}/cmake_build_trace.json")
+          fi
+
           python .github/scripts/time_trace_to_bencher.py \
             --msvc-log "${REPORT_DIR}/msvc_build.log" \
             --repo-root "${{ github.workspace }}" \
             --compiler-label "MSVC ${DETECTED_MSVC_VERSION}" \
             --build-type "${BUILD_TYPE}" \
+            "${CMAKE_TRACE_ARG[@]}" \
             --output "${REPORT_DIR}/bencher_results.json" \
             --summary-output "${REPORT_DIR}/time_trace_report.txt" \
             --profile-output "${REPORT_DIR}/profile_summary.json"
