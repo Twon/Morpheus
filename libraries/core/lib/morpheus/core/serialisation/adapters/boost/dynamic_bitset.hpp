@@ -20,8 +20,7 @@ void serialise(Serialiser& serialiser, boost::dynamic_bitset<Block, AllocatorOrC
 
     if (serialiser.writer().isTextual())
     {
-        std::string str;
-        boost::to_string(bits, str);
+        auto const str = bits.to_string();
         serialiser.serialise(str);
     }
     else

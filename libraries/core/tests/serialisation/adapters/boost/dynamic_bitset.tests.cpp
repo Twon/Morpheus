@@ -24,17 +24,10 @@ using namespace std::literals::string_view_literals;
 
 using BitsetType = boost::dynamic_bitset<std::uint64_t>;
 
-std::string toString(BitsetType const& bits)
-{
-    std::string result;
-    boost::to_string(bits, result);
-    return result;
-}
-
 std::string toBitString(conf::ranges::range auto const& values)
 {
     BitsetType bits(values.begin(), values.end());
-    return toString(bits);
+    return bits.to_string();
 }
 
 TEST_CASE("Verify serialisation of boost::dynamic_bitset", "[morpheus.serialisation.boost.dynamic_bitset.serialise]")
@@ -107,7 +100,7 @@ TEST_CASE("Verify deserialisation of boost::dynamic_bitset", "[morpheus.serialis
             WHEN("Deserialising the boost::dynamic_bitset")
             {
                 auto const bitset = serialiser.deserialise<BitsetType>();
-                REQUIRE(toString(bitset) == expectedStringValue);
+                REQUIRE(bitset.to_string() == expectedStringValue);
             }
         }
     }
@@ -138,7 +131,7 @@ TEST_CASE("Verify deserialisation of boost::dynamic_bitset", "[morpheus.serialis
             WHEN("Deserialising the boost::dynamic_bitset")
             {
                 auto const bitset = serialiser.deserialise<BitsetType>();
-                REQUIRE(toString(bitset) == toBitString(actualValues));
+                REQUIRE(bitset.to_string() == toBitString(actualValues));
             }
         }
     }
