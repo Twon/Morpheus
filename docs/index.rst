@@ -39,6 +39,7 @@ Morpheus is a modern C++23 based game engine.
     :name: developmenttoc
 
     development/ci
+    development/ftlc
 
 .. toctree::
     :maxdepth: 1
